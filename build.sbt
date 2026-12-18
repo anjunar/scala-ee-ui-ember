@@ -2139,6 +2139,7 @@ lazy val crossModules = Seq(
   emberNote,
   emberAddin,
   emberAddinCdi,
+  emberSdt,
   emberField,
   emberMerge,
   emberAutocorrect,
@@ -2572,6 +2573,48 @@ lazy val emberBrowserAddin =
         allowedModules = uiModules
       )
     )
+
+// Regions: a page whose layout and content are apart (W1.4 of the add-ins' plan), with the two functions that put them
+// together and take them apart.
+lazy val emberSdt = projectMatrix
+  .in(file("ember-sdt"))
+  .withId("ember-sdt")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberFormat,
+    emberJson,
+    emberHtml,
+    emberField           % "test->compile",
+    emberLink            % "test->compile",
+    emberList            % "test->compile",
+    emberTable           % "test->compile",
+    emberDocumentFormats % "test->compile"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-sdt",
+    moduleName  := "scala-ee-ui-ember-sdt",
+    description := "Regions for Ember: a page from a layout per device and a content per language, and back."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    crossRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-json",
+        "ember-html",
+        "ember-field",
+        "ember-link",
+        "ember-list",
+        "ember-table",
+        "ember-document-formats"
+      ),
+      forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports :+ "ember.editor.markdown"
+    )
+  )
 
 // The add-ins of an application as beans (W1.3 of the add-ins' plan): the one module that knows a container. Its rows
 // differ: the JVM has the registry of `ember-addin`, Scala.js also the add-ins of `ember-browser-addin` with their

@@ -80,9 +80,20 @@ final case class FieldNode(
     marks: MarkSet = MarkSet.empty,
     cached: String = ""
 ) extends AtomNode
-    with MarkedNode:
+    with MarkedNode
+    with NodeReference:
 
   def withMarks(marks: MarkSet): FieldNode = copy(marks = marks)
+
+  /** What a cross-reference shows. */
+  def namedNodes: Set[NodeId] = field match
+    case FieldKind.CrossReference(target, _) => Set(target)
+    case _                                   => Set.empty
+
+  def withNamedNodes(rename: NodeId => NodeId): FieldNode = field match
+    case FieldKind.CrossReference(target, show) =>
+      copy(field = FieldKind.CrossReference(rename(target), show))
+    case _ => this
 
 object FieldNode extends NodeType[FieldNode]:
 

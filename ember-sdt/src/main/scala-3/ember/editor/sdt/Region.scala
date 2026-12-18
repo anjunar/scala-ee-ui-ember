@@ -1,0 +1,129 @@
+package ember.editor.sdt
+
+import ember.editor.core.*
+import ember.editor.format.*
+import ember.editor.richtext.ParagraphNode
+
+import scala.collection.mutable
+
+/** The content of one region, in one language: a document of its own.
+  *
+  * The document of a region of blocks has these blocks under its root, that of a region of text has
+  * one paragraph with the line. The document brings the numbering definitions its content names
+  * directly, so that a list is the same in both layouts; everything else of a head, styles above
+  * all, is the layout's.
+  *
+  * [[Region.of]] gives every content the same frame: the root is `root`, the head `head`, and the
+  * paragraph of a line `line` and without a format.
+  */
+final case class Region private (key: RegionKey, kind: RegionKind, content: Document):
+
+  /** Whether the region shows nothing: no block, or no text in its line. */
+  def isEmpty: Boolean = tops.isEmpty
+
+  /** The nodes the region has in a page: its blocks, or what stands in its line. */
+  private[sdt] def tops: Vector[NodeId] = kind match
+    case RegionKind.Block  => content.childrenOf(content.rootId)
+    case RegionKind.Inline => content.childrenOf(Region.LineId)
+
+  /** Everything the region has in a page. */
+  private[sdt] def nodes: Vector[EditorNode] =
+    tops.flatMap(content.subtreeOf).flatMap(content.node)
+
+object Region:
+
+  /** The root of every region's content. */
+  val RootId: NodeId = NodeId("root")
+
+  /** The head of a content that brings numbering definitions. */
+  val HeadId: NodeId = NodeId("head")
+
+  /** The paragraph of a region of text. */
+  val LineId: NodeId = NodeId("line")
+
+  private[sdt] val reserved: Set[NodeId] = Set(RootId, HeadId, LineId, NumberingSheetNode.fixedId)
+
+  /** The region with the body of this document as its content. A region of text takes an empty body
+    * or one paragraph, whose format is the layout's to give.
+    */
+  def of(key: RegionKey, kind: RegionKind, content: Document): Either[SdtError, Region] =
+    val blocks = content.childrenOf(content.rootId)
+    val tops   = kind match
+      case RegionKind.Block  => Right(blocks)
+      case RegionKind.Inline =>
+        blocks.flatMap(content.node) match
+          case Vector()                    => Right(Vector.empty)
+          case Vector(line: ParagraphNode) => Right(line.children)
+          case _                           => Left(SdtError.NotOneLine(key))
+    tops.flatMap { ids =>
+      val names = NodeNames.kept(ids.flatMap(content.subtreeOf), mutable.Set.from(reserved))
+      of(key, kind, content, ids, names, names)
+    }
+
+  /** An empty region. */
+  def empty(key: RegionKey, kind: RegionKind, schema: Schema): Region =
+    Region(key, kind, unsafe(key, body(schema, kind, Vector.empty, Vector.empty, Vector.empty)))
+
+  /** The region with these nodes of a document, under new names.
+    *
+    * @param names
+    *   the new ids of the nodes themselves
+    * @param references
+    *   the new ids of everything the nodes may name
+    */
+  private[sdt] def of(
+      key: RegionKey,
+      kind: RegionKind,
+      source: Document,
+      tops: Vector[NodeId],
+      names: Map[NodeId, NodeId],
+      references: Map[NodeId, NodeId]
+  ): Either[SdtError, Region] =
+    val nodes = tops.flatMap(source.subtreeOf).flatMap(source.node)
+    nodes.collectFirst { case region @ (_: RegionNode | _: RegionRestNode) => region.id } match
+      case Some(region) => Left(SdtError.RegionInRegion(key, region))
+      case None         =>
+        body(
+          source.schema,
+          kind,
+          tops.map(names),
+          nodes.map(NodeNames.renamed(source.schema, _, names, references)),
+          Numberings.named(source, nodes)
+        ).left.map(SdtError.Invalid(_)).map(new Region(key, kind, _))
+
+  private def body(
+      schema: Schema,
+      kind: RegionKind,
+      tops: Vector[NodeId],
+      nodes: Vector[EditorNode],
+      numberings: Vector[NumberingDefinitionNode]
+  ): Either[Vector[Violation], Document] =
+    val frame = kind match
+      case RegionKind.Block  => Vector(RootNode(RootId, tops))
+      case RegionKind.Inline =>
+        Vector(RootNode(RootId, Vector(LineId)), ParagraphNode(LineId, tops))
+    val head =
+      if numberings.isEmpty then Vector.empty
+      else
+        Vector(
+          HeadNode(HeadId, Vector(NumberingSheetNode.fixedId)),
+          NumberingSheetNode.of(numberings)
+        ) ++ numberings
+    Document.build(
+      schema,
+      RootId,
+      frame ++ nodes ++ head,
+      Option.when(numberings.nonEmpty)(HeadId)
+    )
+
+  private def unsafe(
+      key: RegionKey,
+      document: Either[Vector[Violation], Document]
+  ): Document =
+    document.fold(
+      violations =>
+        throw EditorContractViolation(
+          s"The empty region `${key.value}`: ${violations.map(_.render).mkString("; ")}"
+        ),
+      identity
+    )
