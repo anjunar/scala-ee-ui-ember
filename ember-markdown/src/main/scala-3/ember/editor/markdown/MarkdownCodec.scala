@@ -193,8 +193,14 @@ object MarkdownCodec:
             .collectFirst { case Some(produced) => produced } match
             case Some(produced) => Some(produced)
             case None           =>
-              failure = Some(MarkdownError.NoNodeRule(node.id, node.getClass.getSimpleName))
-              None
+              node match
+                case described: DescribedNode =>
+                  Some(
+                    MarkdownBlock.Paragraph(sink.fresh(), sink.nowhere, inWords(described))
+                  )
+                case _ =>
+                  failure = Some(MarkdownError.NoNodeRule(node.id, node.getClass.getSimpleName))
+                  None
       }
 
     /** Whether a node's children are blocks rather than inline content.
@@ -274,8 +280,18 @@ object MarkdownCodec:
           .collectFirst { case Some(produced) => produced } match
           case Some(produced) => produced
           case None           =>
-            failure = Some(MarkdownError.NoNodeRule(node.id, node.getClass.getSimpleName))
-            Vector.empty
+            node match
+              case described: DescribedNode => inWords(described)
+              case _                        =>
+                failure = Some(MarkdownError.NoNodeRule(node.id, node.getClass.getSimpleName))
+                Vector.empty
+
+    /** A node no rule writes and that says in words what it stands for: these words, and a loss. */
+    private def inWords(node: DescribedNode): Vector[MarkdownInline] =
+      sink.lost(s"`${node.id.value}` (${node.getClass.getSimpleName}) is written as its words.")
+      // One line: a blank line in the words would end the paragraph they stand in.
+      val words = node.alternativeText.split("\\s+").filter(_.nonEmpty).mkString(" ")
+      Option.when(words.nonEmpty)(MarkdownInline.Text(sink.fresh(), sink.nowhere, words)).toVector
 
   private def describe(block: MarkdownBlock): String   = block.getClass.getSimpleName
   private def describe(inline: MarkdownInline): String = inline.getClass.getSimpleName

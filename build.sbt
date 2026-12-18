@@ -548,6 +548,44 @@ lazy val emberField = projectMatrix
     )
   )
 
+// Add-ins: the modules of an application as parts of a document (ember-addin/README.md): the contract, the registry, one node
+// for a block and one in a line of text with the part's name and settings, their commands, the rule that keeps settings
+// readable, JSON and HTML. A document with parts loads without their add-in. Headless and without CDI: views come from
+// `ember-browser-addin` and `ember-fx-addin`, the registry from beans with `ember-addin-cdi`.
+lazy val emberAddin = projectMatrix
+  .in(file("ember-addin"))
+  .withId("ember-addin")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberJson,
+    emberHtml,
+    emberHistory         % "test->compile",
+    emberClipboardCore   % "test->compile",
+    emberDocumentFormats % "test->compile"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-addin",
+    moduleName  := "scala-ee-ui-ember-addin",
+    description := "Add-ins for Ember: parts of an application's modules in a document, with their settings."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    crossRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-json",
+        "ember-html",
+        "ember-history",
+        "ember-clipboard-core",
+        "ember-document-formats"
+      ),
+      forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports :+ "ember.editor.markdown"
+    )
+  )
+
 // WL10: the mail merge's Finish & Merge (docs/WORD-LEVEL-PLAN.md, 5.13): a main document with the values of its
 // recipients, each record on new pages of a section of its own, and recipients from CSV or tab-separated text. Headless;
 // the Mailings group of `ember-page-actions` offers it.
@@ -2065,6 +2103,7 @@ lazy val emberSearchJS          = emberSearch.js(scalaV)
 lazy val emberSectionJS         = emberSection.js(scalaV)
 lazy val emberNoteJS            = emberNote.js(scalaV)
 lazy val emberFieldJS           = emberField.js(scalaV)
+lazy val emberAddinJS           = emberAddin.js(scalaV)
 lazy val emberMergeJS           = emberMerge.js(scalaV)
 lazy val emberAutocorrectJS     = emberAutocorrect.js(scalaV)
 lazy val emberReviewJS          = emberReview.js(scalaV)
@@ -2098,6 +2137,7 @@ lazy val crossModules = Seq(
   emberSearch,
   emberSection,
   emberNote,
+  emberAddin,
   emberField,
   emberMerge,
   emberAutocorrect,

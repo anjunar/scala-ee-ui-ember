@@ -19,7 +19,7 @@ final class ClipboardCodec(
     html: HtmlSupport,
     htmlImport: HtmlImportSupport,
     val maxSourceChars: Int = 1024 * 1024,
-    atomText: EditorNode => String = _ => "\uFFFC",
+    atomText: EditorNode => String = ClipboardCodec.atomText,
     htmlPolicy: HtmlImportPolicy = HtmlImportPolicy.default
 ):
   require(profile.nonEmpty && maxSourceChars > 0)
@@ -211,3 +211,12 @@ final class ClipboardCodec(
     values(document.rootId)
 
   private def render(document: Document): Option[String] = HtmlExport.render(document, html)
+
+object ClipboardCodec:
+
+  /** What an atom is in plain text: the words of one that says what it stands for, else the object
+    * replacement character.
+    */
+  val atomText: EditorNode => String =
+    case described: DescribedNode => described.alternativeText
+    case _                        => "\uFFFC"

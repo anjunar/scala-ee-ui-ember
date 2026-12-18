@@ -1,0 +1,142 @@
+package ember.editor.addin
+
+import ember.editor.core.{EditorContractViolation, Extension, NodeIdGenerator}
+import ember.editor.html.HtmlSupport
+import ember.editor.json.JsonSupport
+
+/** What an add-in is called.
+  *
+  * @param version
+  *   the version of the code, for people; documents carry the version of each part's settings
+  * @param name
+  *   the name people see
+  */
+final case class AddInManifest(id: AddInId, version: String, name: String)
+
+/** A module of an application in Ember's documents: the parts it offers, without a view.
+  *
+  * A document stores parts by their names and settings, and this says what they mean. The same
+  * value serves the editor, a page and a server that checks what it stores. Views, ribbon and panes
+  * are added per platform (`BrowserAddIn` in `ember-browser-addin`).
+  *
+  * An add-in holds no state of a user. An application gives its add-ins to an [[AddInRegistry]], by
+  * hand or through CDI (`ember-addin-cdi`).
+  */
+trait AddIn:
+
+  def manifest: AddInManifest
+
+  def parts: Vector[PartType[?]] = Vector.empty
+
+  /** Nodes of its own, for the rare add-in whose content has an inside the editor edits. Most need
+    * none: a part covers what only the add-in changes. A document with such nodes does not load
+    * where the add-in is missing, unless the reader preserves unknown nodes.
+    */
+  def extensions(generator: NodeIdGenerator): Vector[Extension] = Vector.empty
+
+  /** The JSON of [[extensions]]' nodes. */
+  def json: JsonSupport = JsonSupport.of()
+
+  /** The HTML of [[extensions]]' nodes. */
+  def html: HtmlSupport = HtmlSupport.empty
+
+/** Which of the known parts an application offers.
+  *
+  * Known means the code can show a part; offered means an author can insert it. A part that is
+  * known and not offered still shows in a document that has it.
+  */
+trait AddInFilter:
+  def offers(addIn: AddIn, part: PartType[?]): Boolean
+
+object AddInFilter:
+
+  /** Everything that is known. */
+  val all: AddInFilter = (_, _) => true
+
+/** What a payload means to an application. */
+enum PartReading:
+
+  /** A part this application knows, with its settings. Settings of an older version are read into
+    * today's; the document keeps the old ones until the part is changed.
+    */
+  case Known[S](part: PartType[S], settings: S) extends PartReading
+
+  /** No such add-in here, or it has no such part. */
+  case Unknown
+
+  /** The settings were written by a newer version of the part. */
+  case Newer(part: PartType[?])
+
+  /** The part cannot read its settings. */
+  case Invalid(part: PartType[?], error: PartSettingsError)
+
+/** Settings a part cannot read. */
+final case class PartSettingsError(key: PartKey, reason: ember.editor.core.EditorError)
+    extends ember.editor.core.EditorError:
+  def message: String = s"The settings of the part `$key` cannot be read: ${reason.render}"
+
+/** The add-ins an application knows. */
+final class AddInRegistry private (
+    val addIns: Vector[AddIn],
+    byKey: Map[PartKey, (AddIn, PartType[?])]
+):
+
+  def part(key: PartKey): Option[PartType[?]] = byKey.get(key).map(_._2)
+
+  def addInOf(key: PartKey): Option[AddIn] = byKey.get(key).map(_._1)
+
+  /** The parts an application offers, in the order of its add-ins. */
+  def offered(filter: AddInFilter): Vector[(AddIn, PartType[?])] =
+    for
+      addIn <- addIns
+      part  <- addIn.parts
+      if filter.offers(addIn, part)
+    yield (addIn, part)
+
+  /** The name a part is shown with: its title, or its key where the part is unknown. */
+  def titleOf(key: PartKey): String = part(key).fold(key.value)(_.title)
+
+  def read(payload: PartPayload): PartReading = part(payload.key) match
+    case None       => PartReading.Unknown
+    case Some(part) => readAs(part, payload)
+
+  private def readAs[S](part: PartType[S], payload: PartPayload): PartReading =
+    if payload.version > part.version then PartReading.Newer(part)
+    else
+      part.codec.decode(
+        payload.version,
+        payload.settings,
+        ember.editor.core.DiagnosticPath.field("settings")
+      ) match
+        case Right(settings) => PartReading.Known(part, settings)
+        case Left(error)     => PartReading.Invalid(part, PartSettingsError(part.key, error))
+
+object AddInRegistry:
+
+  val empty: AddInRegistry = new AddInRegistry(Vector.empty, Map.empty)
+
+  /** The registry of these add-ins. Two add-ins of one id, two parts of one key and a part that
+    * does not carry its add-in's id are mistakes of the application and throw.
+    */
+  def of(addIns: Iterable[AddIn]): AddInRegistry =
+    val all   = addIns.toVector
+    val parts = all.flatMap(addIn => addIn.parts.map(part => (addIn, part)))
+
+    val problems =
+      repeated(all.map(_.manifest.id.value)).map(id => s"the add-in `$id` is there twice") ++
+        repeated(parts.map(_._2.key.value)).map(key => s"the part `$key` is there twice") ++
+        parts.collect {
+          case (addIn, part) if part.key.addIn != addIn.manifest.id =>
+            s"the part `${part.key}` belongs to another add-in than `${addIn.manifest.id.value}`"
+        }
+    if problems.nonEmpty then
+      throw EditorContractViolation(
+        problems.mkString("The add-ins do not fit together: ", ", ", ".")
+      )
+
+    new AddInRegistry(all, parts.map((addIn, part) => part.key -> (addIn, part)).toMap)
+
+  def apply(addIns: AddIn*): AddInRegistry = of(addIns)
+
+  private def repeated(names: Vector[String]): Vector[String] =
+    names.diff(names.distinct).distinct

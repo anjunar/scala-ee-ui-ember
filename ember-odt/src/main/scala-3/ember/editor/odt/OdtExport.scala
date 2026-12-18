@@ -683,6 +683,9 @@ object OdtExport:
         case other: ElementNode =>
           lose(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
           blocks(other.children, story, align)
+        // A block that says in words what it stands for: a paragraph of these words.
+        case described: DescribedNode =>
+          this.paragraph(ParagraphNode(described.id, Vector(described.id)), None, story, align)
         case other =>
           lose(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
           Vector.empty
@@ -957,6 +960,12 @@ object OdtExport:
         case other: ElementNode =>
           lose(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
           inlines(other.children, story, spaces)
+        case described: DescribedNode =>
+          lose(
+            DocxLossKind.DroppedContent,
+            s"${described.getClass.getSimpleName}, written as its words"
+          )
+          marked(described, story, characters(described.alternativeText, spaces))
         case other =>
           lose(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
           Vector.empty

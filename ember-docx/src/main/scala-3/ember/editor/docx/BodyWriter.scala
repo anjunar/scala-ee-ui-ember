@@ -241,6 +241,10 @@ private[docx] final class BodyWriter(
     case other: ElementNode =>
       losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
       other.children.flatMap(document.node).flatMap(block(_))
+    // A block that says in words what it stands for: a paragraph of these words.
+    case described: DescribedNode =>
+      val content = inlines(Vector(described.id))
+      Vector(Wrapped(paragraphElement(None, Vector.empty, content), Vector.empty))
     case other =>
       losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
       Vector.empty
@@ -813,6 +817,16 @@ private[docx] final class BodyWriter(
       case other: ElementNode =>
         losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
         items(other.children)
+      case described: DescribedNode =>
+        losses.add(
+          DocxLossKind.DroppedContent,
+          s"${described.getClass.getSimpleName}, written as its words"
+        )
+        val marks = described match
+          case found: MarkedNode => found.marks
+          case _                 => MarkSet.empty
+        if described.alternativeText.isEmpty then Vector.empty
+        else Vector(Wrapped(run(marks, textContent(described.alternativeText)), wrapsOf(marks)))
       case other =>
         losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
         Vector.empty
