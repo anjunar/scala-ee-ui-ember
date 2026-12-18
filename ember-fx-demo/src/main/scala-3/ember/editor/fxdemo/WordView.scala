@@ -4,7 +4,11 @@ import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.javafx.layout.VBox
 import ember.editor.actions.{ActionText, DocumentViewOption, RibbonOptions}
+import ember.editor.addin.AddInRegistry
+import ember.editor.demo.addin.NoticeAddIn
 import ember.editor.demo.word.{WordFile, WordSample}
+import ember.editor.document.DocumentProfile
+import ember.editor.fxaddin.FxAddIns
 import ember.editor.fxdocumentcontrol.{FxDocumentEditor, FxDocumentEditorOptions}
 import ember.editor.fxhandles.FxHandles
 import ember.editor.fxpage.{FxPageOptions, FxPageViews}
@@ -120,6 +124,8 @@ final class WordView extends VBox {
 
 object WordView {
 
+  private val addIns = FxAddIns(AddInRegistry(NoticeAddIn))
+
   /** German actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
     * actions, the review's (WL8), Compare with the document as opened, Restrict Editing, the
     * AutoCorrect options and the template gallery (WL10), the typo checker. The view adds its File
@@ -129,7 +135,7 @@ object WordView {
     text = ActionText.German,
     view = DocumentViewOption.Page,
     pages = Some(FxPageViews.pages(FxPageOptions(desk = Color.web("#d9d9d9")))),
-    profile = WordFile.profile(WordPictures.media),
+    profile = withAddIns(WordFile.profile(WordPictures.media)),
     additions = Vector(
       PageActions,
       HeaderFooterActions,
@@ -142,6 +148,8 @@ object WordView {
       new TemplateAddition(),
       // The handles of pictures and tables, and their context menus (WL11).
       new FxHandles(),
+      // The example add-in: placeholders here, components in the browser's demo.
+      addIns,
       FxEditorRibbon.addition(
         // The File tab stands first, and one starts writing on the next, as in Word.
         RibbonOptions()
@@ -152,6 +160,9 @@ object WordView {
     ),
     spelling = Some(WordSample.spelling)
   )
+
+  private def withAddIns(profile: DocumentProfile): DocumentProfile =
+    new DocumentProfile(media = profile.media, additions = profile.additions :+ addIns.profile)
 
   /** The profile the editor has with its pages: what a file is read for. */
   private def profile = options.pages.get.profile(options.profile)

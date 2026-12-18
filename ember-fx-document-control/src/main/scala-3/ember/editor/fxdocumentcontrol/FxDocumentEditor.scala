@@ -436,7 +436,10 @@ final class FxDocumentEditor private (
 
   // The editable view of the session, in pages or as one continuous view, and what hangs on it.
   private def mountView(pages: Boolean): Unit =
-    val base    = FxDocumentViews.of(profile).support
+    // The first view of a node counts: an addition's before the editor's own.
+    val base = options.additionsInUse
+      .collect { case addition: FxNodeViewAddition => addition.views }
+      .foldRight(FxDocumentViews.of(profile).support)(_ ++ _)
     val support = pageSupport.fold(base)(addition =>
       if pages then addition.paged(base, profile, options.text.language)
       else addition.flow(base, profile, options.text.language)

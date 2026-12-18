@@ -2138,6 +2138,7 @@ lazy val crossModules = Seq(
   emberSection,
   emberNote,
   emberAddin,
+  emberAddinCdi,
   emberField,
   emberMerge,
   emberAutocorrect,
@@ -2571,6 +2572,52 @@ lazy val emberBrowserAddin =
         allowedModules = uiModules
       )
     )
+
+// The add-ins of an application as beans (W1.3 of the add-ins' plan): the one module that knows a container. Its rows
+// differ: the JVM has the registry of `ember-addin`, Scala.js also the add-ins of `ember-browser-addin` with their
+// views, so each row has its own boundary instead of `crossRows`.
+lazy val emberAddinCdi = projectMatrix
+  .in(file("ember-addin-cdi"))
+  .withId("ember-addin-cdi")
+  .dependsOn(emberCore, emberJson, emberAddin)
+  .enablePlugins(ScalaEeCdiPlugin)
+  .settings(
+    name        := "scala-ee-ui-ember-addin-cdi",
+    moduleName  := "scala-ee-ui-ember-addin-cdi",
+    description := "The add-ins of an application as beans of Scala EE CDI.",
+    reflectionScope               := ReflectionScope.Annotated,
+    ReflectTest / reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-cdi-api"     % scalaEeUiV,
+      // The suites start a container.
+      "com.anjunar" %% "scala-ee-cdi-runtime" % scalaEeUiV % Test
+    )
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .defaultAxes(scalaJsFirst*)
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    axisValues = Nil,
+    configure = (_: Project)
+      .dependsOn(emberBrowserAddin)
+      .settings(commonJsSettings ++ domSettings ++ uiCoreSettings ++ platformSources("js"))
+      .settings(
+        boundarySettings(
+          allowedProjects = Seq("ember-core", "ember-json", "ember-addin", "ember-browser-addin"),
+          forbiddenImports = Seq("org.scalajs.dom", "ember.editor.documentcontrol"),
+          allowedModules = uiModules
+        )
+      )
+  )
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = platformSources("jvm") ++ boundarySettings(
+      allowedProjects = Seq("ember-coreJVM", "ember-jsonJVM", "ember-addinJVM"),
+      forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports ++ crossForbiddenImports :+ "scala.scalajs",
+      forbiddenModules = forbiddenArtifacts ++ crossForbiddenModules ++ Seq("scalajs-dom", "org.scala-js:")
+    )
+  )
 
 // RB3: the ribbon in the browser (docs/RIBBON-PLAN.md, section 13): the renderer of `ember-ribbon-core`'s model in
 // the place of the document editor's toolbar. The document control does not know it: an application that wants a
@@ -3763,6 +3810,50 @@ lazy val emberFxControl =
 
 // FX6: the runnable JavaFX demo, not published: `sbt ember-fx-demo/run`. An application, so it brings OpenJFX's native
 // jars of this platform at run time, which the libraries leave to their users.
+// Add-ins in the JavaFX document editor: their parts as placeholders, or with a view of their own.
+lazy val emberFxAddin =
+  Project(id = "ember-fx-addin", base = file("ember-fx-addin"))
+    .dependsOn(
+      emberAddin.jvm(scalaV),
+      emberFx,
+      emberFxDocumentControl,
+      emberDocumentFormats.jvm(scalaV),
+      emberCore.jvm(scalaV),
+      emberActions.jvm(scalaV)  % "test->compile",
+      emberRichText.jvm(scalaV) % "test->compile",
+      emberHistory.jvm(scalaV)  % "test->compile",
+      emberJson.jvm(scalaV)     % "test->compile",
+      emberFxPage               % "test->compile",
+      emberFxTestkit            % "test->compile"
+    )
+    .settings(
+      name        := "scala-ee-ui-ember-fx-addin",
+      moduleName  := "scala-ee-ui-ember-fx-addin",
+      description := "The parts of add-ins in Ember's JavaFX document editor."
+    )
+    .settings(testSettings)
+    .settings(publishSettings)
+    .settings(fxSettings)
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq(
+          "ember-addinJVM",
+          "ember-fx",
+          "ember-fx-document-control",
+          "ember-document-formatsJVM",
+          "ember-coreJVM",
+          "ember-actionsJVM",
+          "ember-rich-textJVM",
+          "ember-historyJVM",
+          "ember-jsonJVM",
+          "ember-fx-page",
+          "ember-fx-testkit"
+        ),
+        forbiddenImports = fxForbiddenImports,
+        forbiddenModules = fxForbiddenModules
+      )
+    )
+
 lazy val emberFxDemo =
   Project(id = "ember-fx-demo", base = file("ember-fx-demo"))
     // The demo's model is marked @reflect; the plug-in describes it for the form.
@@ -3785,6 +3876,7 @@ lazy val emberFxDemo =
       emberTemplates.jvm(scalaV),
       // The example add-in, which the browser demo has too.
       emberAddin.jvm(scalaV),
+      emberFxAddin,
       emberFxTestkit % "test->compile"
     )
     .settings(
@@ -3818,6 +3910,7 @@ lazy val fxModules =
     emberFxPage,
     emberFxReview,
     emberFxHandles,
+    emberFxAddin,
     emberFxRibbon,
     emberFxDemo
   )
@@ -3875,6 +3968,8 @@ lazy val root = Project(id = "ember-root", base = file("."))
         emberFxSpelling.id,
         emberFxPage.id,
         emberFxReview.id,
+        emberFxHandles.id,
+        emberFxAddin.id,
         emberFxRibbon.id
       ))
         .map(_ + "/publishLocal")

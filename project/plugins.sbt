@@ -8,3 +8,5 @@ addSbtPlugin("ch.epfl.scala"  % "sbt-scalafix" % "0.14.9")
 // Scala EE UI's port (UI8): a form over a model binds through the model's description. The editor's suites mark their
 // model @reflect. The same release as Scala EE UI's Reflection.
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.1.0")
+// ember-addin-cdi declares beans: the container's plug-in lists them for the modules that assemble an application.
+addSbtPlugin("com.anjunar" % "sbt-scala-ee-cdi" % "1.1.0")
