@@ -50,6 +50,15 @@ exactly what this design avoids. Whoever holds the children is the UI runtime;
 Editor-only attributes never exist in `RenderProfile.Content` in the first place, rather than
 being stripped afterward — so exchanged content is safe by construction.
 
+## A layout over the nodes
+
+A `HtmlLayout` arranges a document that is laid out differently from how it is stored, as a web page is
+([`ember-web`](../ember-web/README.md)): `arrange` holds some children of an element in elements of their own
+(`HtmlChild.Group`), `refine` sees each node's shape last, and `opens` names nodes whose children stand in the text.
+`HtmlSupport.laidOutBy(layout)` adds one; the export, the views and the hydration of the editor all read it, so a
+server's page and the editor's are the same. `withoutLayout` is what the clipboard writes. `CssLayout` builds the
+declarations a layout needs; unlike `Css`'s, they are never read back from pasted HTML.
+
 ## A text run is an element, never raw text
 
 ```scala

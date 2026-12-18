@@ -387,7 +387,8 @@ object DocxExport:
         val node = section.node.flatMap(document.node).collect { case found: SectionSetupNode =>
           found
         }
-        val setup   = node.fold(FormatSet.empty)(_.setup)
+        val setup = node.fold(FormatSet.empty)(_.setup)
+        Exports.foreign(setup).foreach(losses.add(DocxLossKind.DroppedProperty, _))
         val carrier = DocxSections.carrierOf(setup, limits)
         val first   = section.index == 0
         val own     = node.toVector.flatMap(found => HeaderFooters.own(document, found.id))

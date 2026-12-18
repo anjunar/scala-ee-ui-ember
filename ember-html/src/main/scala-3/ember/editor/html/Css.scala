@@ -58,7 +58,30 @@ object CssProperty:
   val Transform       = new CssProperty("transform")
   val ClipPath        = new CssProperty("clip-path")
 
-  /** Every property, in the order a declaration list is written. */
+  // 3.6: the layout of a web page, which `ember-web` writes. No import reads them, so they are not in `all`.
+  val MaxWidth           = new CssProperty("max-width")
+  val MinWidth           = new CssProperty("min-width")
+  val MinHeight          = new CssProperty("min-height")
+  val BackgroundImage    = new CssProperty("background-image")
+  val BackgroundPosition = new CssProperty("background-position")
+  val BackgroundSize     = new CssProperty("background-size")
+  val BackgroundRepeat   = new CssProperty("background-repeat")
+  val BorderRadius       = new CssProperty("border-radius")
+  val BoxShadow          = new CssProperty("box-shadow")
+  val BoxSizing          = new CssProperty("box-sizing")
+  val ColumnGap          = new CssProperty("column-gap")
+  val RowGap             = new CssProperty("row-gap")
+  val GridColumns        = new CssProperty("grid-template-columns")
+  val GridColumn         = new CssProperty("grid-column")
+  val GridRow            = new CssProperty("grid-row")
+  val JustifyContent     = new CssProperty("justify-content")
+  val Float              = new CssProperty("float")
+  val Position           = new CssProperty("position")
+  val Top                = new CssProperty("top")
+  val Bottom             = new CssProperty("bottom")
+  val ZIndex             = new CssProperty("z-index")
+
+  /** Every property a presentation is read with, in the order a declaration list is written. */
   val all: Vector[CssProperty] = Vector(
     TextAlign,
     MarginTop,

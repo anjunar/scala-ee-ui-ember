@@ -41,7 +41,7 @@ final class DocumentProjection private[ui] (
     profile: RenderProfile
 ):
 
-  private type Group = KeyedChildren[NodeId, EditorNode, AbstractComponent]
+  private type Group = ChildGroup
 
   private val main                             = new Backend(None)
   private val engine                           = new KeyedProjection[AbstractComponent, Group](main)
@@ -196,13 +196,16 @@ final class DocumentProjection private[ui] (
     ): Group =
       view match
         case container: ContainerElement =>
-          val group = new KeyedChildren[NodeId, EditorNode, AbstractComponent](
-            items,
-            _.id,
-            build,
-            update
-          )
-          container.attach(group)
+          val group = support.layout match
+            case None       => new PlainChildren(items, build, update)
+            case Some(html) =>
+              new ArrangedChildren(
+                items,
+                nodes => html.arrange(elementNow(element), nodes.map(_.id), current, profile),
+                build,
+                update
+              )
+          container.attach(group.component)
           container.setCaretProbe(() => terminalLine(engine, element.id).getOrElse(true))
           group
         case _ =>
@@ -225,6 +228,10 @@ final class DocumentProjection private[ui] (
     ): Unit = view match
       case opaque: OpaqueElement => opaque.showSubtree(element, document)
       case _                     => ()
+
+    // An element as the document has it now: its group outlives the value it was built for.
+    private def elementNow(element: ElementNode): ElementNode =
+      current.node(element.id).collect { case now: ElementNode => now }.getOrElse(element)
 
     def setItems(group: Group, items: Vector[EditorNode]): Unit = group.setItems(items)
 
@@ -262,9 +269,19 @@ final class DocumentProjection private[ui] (
         case _ => ()
 
     /** A render-only BR gives an empty block or a trailing newline its line box; every changed
-      * block and its ancestors check whether they need one now.
+      * block and its ancestors check whether they need one now. Before that the elements around
+      * children are brought up to date: what they say may follow from a node that is no child, as a
+      * first section's setup in the head.
       */
     override def applied(changed: collection.Set[NodeId]): Unit =
+      if support.layout.isDefined then
+        changed.foreach { id =>
+          engine.groupFor(id).foreach {
+            case group: ArrangedChildren =>
+              group.arrangeAgain(current.childrenOf(id).flatMap(current.node))
+            case _: PlainChildren => ()
+          }
+        }
       changed.foreach { id =>
         engine.viewFor(id).collect { case container: ContainerElement =>
           container.refreshCaretPlaceholder()

@@ -41,7 +41,14 @@ object HtmlAttribute:
     // (`CodeSupport`). §19.1 schliesst "beliebige CSS-Strings als Dokumentformat" aus -- der
     // Name steht hier, der Wert kommt aus einem Adapter, und die Sprache selbst ist geprueft.
     // Ein Importparser (P24) entscheidet gesondert, was er davon uebernimmt.
-    "class"
+    "class",
+    // 3.6: a picture's sizes and when it is loaded, and whether a `details` is open. Written by a page's layout
+    // ([[HtmlLayout]]), read by no import.
+    "srcset",
+    "sizes",
+    "loading",
+    "decoding",
+    "open"
   )
 
   private val editorPrefix = "data-ember-"

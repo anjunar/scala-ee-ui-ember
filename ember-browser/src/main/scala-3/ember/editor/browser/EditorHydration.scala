@@ -136,21 +136,35 @@ object EditorHydration:
               fail(HydrationProblem.TextMismatch(node.id, expected, actual))
 
           case HtmlShape.Element(_, _, inner, textBlock, _) =>
-            val children = childrenOf(node, document)
-            var content  = element
-            inner.foreach { tag =>
-              elementChildren(content).headOption match
-                case Some(child) if child.tagName.equalsIgnoreCase(tag) => content = child
-                case _ => fail(HydrationProblem.TagMismatch(node.id, tag, content.tagName))
-            }
+            val content  = within(node, inner, element)
             val elements = elementChildren(content).filterNot(child =>
               profile == RenderProfile.Editor && textBlock &&
                 child.tagName.equalsIgnoreCase("br") && child.hasAttribute("data-ember-caret")
             )
+            hold(node, childrenOf(node, document, support, profile), elements)
 
-            if children.length != elements.length then
-              fail(HydrationProblem.ChildCount(node.id, children.length, elements.length))
-            else children.zip(elements).foreach((child, host) => walk(child, host))
+    // The element below the inner tags, which holds the children.
+    def within(node: EditorNode, inner: Vector[String], element: dom.Element): dom.Element =
+      inner.foldLeft(element) { (content, tag) =>
+        elementChildren(content).headOption match
+          case Some(child) if child.tagName.equalsIgnoreCase(tag) => child
+          case _                                                  =>
+            fail(HydrationProblem.TagMismatch(node.id, tag, content.tagName))
+            content
+      }
+
+    // The children of `node` as a page's layout holds them, one element each: its own or that around several.
+    def hold(node: EditorNode, children: Vector[HtmlChild], elements: Vector[dom.Element]): Unit =
+      if children.length != elements.length then
+        fail(HydrationProblem.ChildCount(node.id, children.length, elements.length))
+      else
+        children.zip(elements).foreach {
+          case (HtmlChild.Node(id), host)                => document.node(id).foreach(walk(_, host))
+          case (HtmlChild.Group(_, shape, inside), host) =>
+            if !host.tagName.equalsIgnoreCase(shape.tag) then
+              fail(HydrationProblem.TagMismatch(node.id, shape.tag, host.tagName.toLowerCase))
+            else hold(node, inside, elementChildren(within(node, shape.inner, host)))
+        }
 
     document.node(document.rootId) match
       case None        => found += HydrationProblem.NoSemantics(document.rootId)
@@ -166,10 +180,16 @@ object EditorHydration:
     */
   private val MaxProblems = 8
 
-  private def childrenOf(node: EditorNode, document: Document): Vector[EditorNode] =
+  private def childrenOf(
+      node: EditorNode,
+      document: Document,
+      support: HtmlSupport,
+      profile: RenderProfile
+  ): Vector[HtmlChild] =
     node match
-      case element: ElementNode => element.children.flatMap(document.node)
-      case _                    => Vector.empty
+      case element: ElementNode =>
+        support.arrange(element, element.children.filter(document.contains), document, profile)
+      case _ => Vector.empty
 
   /** Element children only.
     *

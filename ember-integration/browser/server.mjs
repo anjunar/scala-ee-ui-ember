@@ -91,6 +91,13 @@ window.regions = regionFixtures
 window.ready = true
 </script></body></html>`
 
+// A page of the web profile: the HTML a server writes of it, and the document editor over the same page.
+const webHtml = (body) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="/toolbar.css"><style>body {font-family: system-ui, sans-serif; margin: 0}</style></head><body><div id="root">${body}</div><script type="module">
+import { webFixtures } from '/main.js'
+window.web = webFixtures
+window.ready = true
+</script></body></html>`
+
 const pagesHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${pagesFontFaces} body {font-family: ${pagesFont}; font-size: 16px; line-height: 1.4; margin: 0} p {margin: 0 0 .5em}</style></head><body><div id="root"></div><script type="module">
 import { pageFixtures } from '/main.js'
 window.pages = pageFixtures
@@ -119,7 +126,7 @@ window.ready = true
 // Das Modul im Serverprozess laden, um damit zu rendern. Genau das, was §15.2 zusichert -- ein
 // Import darf weder `window` noch `document` lesen --, und ohne diese Zusicherung gaebe es
 // kein serverseitig gerendertes Feld zum Absenden.
-const { formFixtures, mediaFixtures, addInFixtures } = await import(new URL('main.js', output).href)
+const { formFixtures, mediaFixtures, addInFixtures, webFixtures } = await import(new URL('main.js', output).href)
 
 /** Die Seite fuer den No-JS-Test: ein echtes Formular um das gerenderte Feld.
  *
@@ -277,6 +284,16 @@ const server = createServer(async (request, response) => {
   if (path === '/regions') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(regionsHtml)
+    return
+  }
+  if (path === '/web' || path === '/web/page' || path === '/web/editor') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(webHtml(path === '/web' ? webFixtures.html() : path === '/web/page' ? webFixtures.renderPage() : ''))
+    return
+  }
+  if (path === '/picture.svg') {
+    response.writeHead(200, { 'content-type': 'image/svg+xml' })
+    response.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#4060a0"/></svg>')
     return
   }
   if (path === '/handles') {

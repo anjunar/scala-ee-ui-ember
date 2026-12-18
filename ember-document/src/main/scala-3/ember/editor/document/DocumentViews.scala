@@ -26,7 +26,7 @@ object DocumentViews:
 
   /** The views of a profile, sharing its resolver. */
   def of(profile: DocumentProfile): ViewSupport =
-    ViewSupport.of(ViewSupport.semantic(profile.html).views.map(tabbed)*)
+    ViewSupport.of(ViewSupport.semantic(profile.html).views.map(tabbed)*).laidOutAs(profile.html)
 
   /** Whether the tabs of a run are shown one by one: in a paragraph and in a heading. */
   def tabsOneByOne(node: EditorNode, document: DocumentRead): Boolean =

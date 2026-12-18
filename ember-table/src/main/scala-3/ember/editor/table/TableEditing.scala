@@ -24,6 +24,14 @@ object TableEditing:
       scope: TransformScope,
       generator: NodeIdGenerator,
       size: TableSize
+  ): CommandResult = insertTable(scope, generator, size, FormatSet.empty)
+
+  /** The same with a format for the new table. */
+  def insertTable(
+      scope: TransformScope,
+      generator: NodeIdGenerator,
+      size: TableSize,
+      format: FormatSet
   ): CommandResult =
     if size.rows < 1 || size.columns < 1 then CommandResult.Pass
     else
@@ -38,7 +46,8 @@ object TableEditing:
         ids.head,
         Vector.empty,
         size.header,
-        Vector.fill(size.columns)(ColumnAlignment.Default)
+        Vector.fill(size.columns)(ColumnAlignment.Default),
+        format
       )
       val rows = (0 until size.rows).map { row =>
         val from = 1 + row * (1 + size.columns * Tables.idsPerCell)

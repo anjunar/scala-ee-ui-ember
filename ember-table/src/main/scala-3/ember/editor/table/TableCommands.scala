@@ -9,6 +9,10 @@ object TableCommands:
   /** Inserts a table after the block at the caret, or in place of an empty paragraph. */
   val InsertTable: EditorCommand[TableSize] = EditorCommand.of[TableSize]("table.insert")
 
+  /** [[InsertTable]] with a format for the new table. */
+  val InsertFormattedTable: EditorCommand[TableInsert] =
+    EditorCommand.of[TableInsert]("table.insert-formatted")
+
   /** A row above the topmost or below the bottommost selected row. */
   val InsertRow: EditorCommand[RowPosition] = EditorCommand.of[RowPosition]("table.insert-row")
 

@@ -600,6 +600,9 @@ private[docx] final class BodyWriter(
   private def attributesOf(shell: Option[XElem]): Vector[XAttr] =
     shell.fold(Vector.empty[XAttr])(_.attributes)
 
+  private def loseForeign(format: FormatSet): Unit =
+    Exports.foreign(format).foreach(losses.add(DocxLossKind.DroppedProperty, _))
+
   private def lose(values: Vector[FormatProperty]): Unit =
     values.foreach(value => losses.add(DocxLossKind.DroppedProperty, Exports.nameOf(value)))
 
@@ -818,6 +821,7 @@ private[docx] final class BodyWriter(
             losses.add(DocxLossKind.DroppedContent, "a note outside the text of the body")
             Vector.empty
       case box: TextBoxNode =>
+        loseForeign(box.format)
         // The run the file had, or a new one, with the box's text written in it (WL9, D-WL226).
         val carrier = box.format
           .get(DocxDrawing.propertyId)
@@ -825,6 +829,7 @@ private[docx] final class BodyWriter(
           .flatMap(fragment)
         Vector(Wrapped(TextBoxes.run(box, blocks(box.children), carrier), Vector.empty))
       case image: ImageNode =>
+        loseForeign(image.format)
         // Placed in the body, and wherever it floats (F-WL9-2).
         val place = image.format.get(Floating).isDefined ||
           ember.editor.richtext.Flow.storyOf(document, image.id) == document.rootId
@@ -1029,7 +1034,7 @@ private[docx] final class BodyWriter(
     XElem(Wml.w("r"), shell.fold(Vector.empty[XAttr])(_.attributes), rPr.toVector ++ content)
 
 /** Helpers of the export. */
-private[docx] object Exports:
+private[editor] object Exports:
 
   /** The name of a value for the loss report: its wire id, never its content. */
   def nameOf(value: Any): String = value match
@@ -1037,3 +1042,14 @@ private[docx] object Exports:
     case mark: TextMark           => mark.markId.value
     case property: FormatProperty => property.propertyId.value
     case other                    => other.getClass.getSimpleName
+
+  // The modules whose properties these formats have a place for, or a way to keep.
+  private val vocabularies =
+    Vector("format", "section", "document", "table", "list", "docx").map(name => s"ember.$name.")
+
+  /** The properties of a section, a picture or a text box that come from outside the Word profile,
+    * as those of a web page do: no file of Word or OpenDocument has a place for them, and an export
+    * reports each.
+    */
+  def foreign(format: FormatSet): Vector[String] =
+    format.properties.map(nameOf).filterNot(name => vocabularies.exists(name.startsWith))

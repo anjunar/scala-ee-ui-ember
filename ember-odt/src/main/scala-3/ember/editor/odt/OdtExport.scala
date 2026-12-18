@@ -346,6 +346,10 @@ object OdtExport:
         Option.when(runs.nonEmpty)(element(style("text-properties"), runs*)())
       ).flatten
 
+    /** Reports what comes from outside the Word profile, as the properties of a web page do. */
+    private def loseForeign(format: FormatSet): Unit =
+      Exports.foreign(format).foreach(lose(DocxLossKind.DroppedProperty, _))
+
     private def reportBlock(properties: Vector[FormatProperty]): Unit =
       properties.foreach { property =>
         if isCarrier(property.propertyId) then
@@ -464,6 +468,10 @@ object OdtExport:
       if index == 0 then "Standard" else s"Section_$index"
 
     private def masterPages: Vector[(XElem, XElem)] =
+      document.nodes.foreach {
+        case setup: SectionSetupNode => loseForeign(setup.setup)
+        case _                       => ()
+      }
       sections.map { section =>
         val index                                                       = section.index
         val setup                                                       = section.setup
@@ -1011,6 +1019,7 @@ object OdtExport:
           lose(DocxLossKind.DroppedContent, "a picture whose bytes the media store does not have")
           Vector.empty
         case Some(bytes) =>
+          loseForeign(image.format)
           if image.format.get(Floating).nonEmpty then
             lose(
               DocxLossKind.DroppedProperty,
@@ -1109,6 +1118,7 @@ object OdtExport:
       }
 
     private def textBox(box: TextBoxNode, story: Story): XElem =
+      loseForeign(box.format)
       if box.format.get(Floating).nonEmpty then
         lose(DocxLossKind.DroppedProperty, "the place of a floating text box, written in the line")
       frames += 1
@@ -1383,6 +1393,7 @@ object OdtExport:
     // -----------------------------------------------------------------------------------------
 
     private def tableElement(node: TableNode, story: Story): XElem =
+      loseForeign(node.format)
       val rows  = node.children.flatMap(document.node).collect { case row: TableRowNode => row }
       val cells =
         rows.map(_.children.flatMap(document.node).collect { case cell: TableCellNode => cell })
@@ -1480,6 +1491,7 @@ object OdtExport:
           if cell.format.contains(CoveredType.propertyId) then
             element(table("covered-table-cell"))()
           else
+            loseForeign(cell.format)
             val cellPlace                   = place.copy(column = columnIndex)
             val format                      = resolver.cell(cellPlace, cell.format).format
             val span                        = cell.format.get(ColumnSpan).fold(1)(_.columns)

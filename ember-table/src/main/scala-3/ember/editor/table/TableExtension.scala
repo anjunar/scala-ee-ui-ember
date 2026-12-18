@@ -35,6 +35,9 @@ final class TableExtension private (generator: NodeIdGenerator) extends Extensio
         CommandRegistration(TableCommands.InsertTable) { (scope, size) =>
           TableEditing.insertTable(scope, generator, size)
         },
+        CommandRegistration(TableCommands.InsertFormattedTable) { (scope, table) =>
+          TableEditing.insertTable(scope, generator, table.size, table.format)
+        },
         CommandRegistration(TableCommands.InsertRow) { (scope, position) =>
           TableEditing.insertRow(scope, generator, position)
         },

@@ -2113,6 +2113,8 @@ lazy val emberNoteJS            = emberNote.js(scalaV)
 lazy val emberFieldJS           = emberField.js(scalaV)
 lazy val emberAddinJS           = emberAddin.js(scalaV)
 lazy val emberSdtJS             = emberSdt.js(scalaV)
+lazy val emberWebJS             = emberWeb.js(scalaV)
+lazy val emberWebActionsJS      = emberWebActions.js(scalaV)
 lazy val emberMergeJS           = emberMerge.js(scalaV)
 lazy val emberAutocorrectJS     = emberAutocorrect.js(scalaV)
 lazy val emberReviewJS          = emberReview.js(scalaV)
@@ -2149,6 +2151,8 @@ lazy val crossModules = Seq(
   emberAddin,
   emberAddinCdi,
   emberSdt,
+  emberWeb,
+  emberWebActions,
   emberField,
   emberMerge,
   emberAutocorrect,
@@ -2633,6 +2637,99 @@ lazy val emberSdt = projectMatrix
     )
   )
 
+// The Word profile as a web page (W2.2 of the add-ins' plan): a section as a band, a table as a grid, text boxes in the
+// text, lengths in pixels. Its tests write the page as DOCX and ODT too, to see both report what they have no place for.
+lazy val emberWeb = projectMatrix
+  .in(file("ember-web"))
+  .withId("ember-web")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberFormat,
+    emberJson,
+    emberHtml,
+    emberLink,
+    emberList,
+    emberImage,
+    emberTable,
+    emberSection,
+    emberDocumentFormats,
+    emberHistory % "test->compile",
+    emberDocx    % "test->compile",
+    emberOdt     % "test->compile"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-web",
+    moduleName  := "scala-ee-ui-ember-web",
+    description := "Web pages for Ember's Word profile: bands, grids, web properties and lengths in pixels."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    crossRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-json",
+        "ember-html",
+        "ember-link",
+        "ember-list",
+        "ember-image",
+        "ember-table",
+        "ember-section",
+        "ember-document-formats",
+        "ember-history",
+        "ember-docx",
+        "ember-odt"
+      ),
+      forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports :+ "ember.editor.markdown"
+    )
+  )
+
+// What an author does to a web page's layout (W2.2 of the add-ins' plan, 12.2): the Layout tab with bands, grids and looks.
+lazy val emberWebActions = projectMatrix
+  .in(file("ember-web-actions"))
+  .withId("ember-web-actions")
+  .dependsOn(
+    emberWeb % "compile->compile;test->test",
+    emberCore,
+    emberRichText,
+    emberFormat,
+    emberImage,
+    emberTable,
+    emberSection,
+    emberActions,
+    emberRibbonCore,
+    emberToolbarCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-web-actions",
+    moduleName  := "scala-ee-ui-ember-web-actions",
+    description := "The Layout tab of a web page: bands, grids and looks, with their dialogs, on any platform."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    crossRows(
+      allowedProjects = Seq(
+        "ember-web",
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-image",
+        "ember-table",
+        "ember-section",
+        "ember-actions",
+        "ember-ribbon-core",
+        "ember-toolbar-core"
+      ),
+      forbiddenImports = forbiddenJfxImports ++
+        forbiddenUpwardImports.filterNot(Set("ember.editor.toolbar")) ++
+        Seq("ember.editor.standard", "ember.editor.markdown", "ember.editor.html")
+    )
+  )
+
 // A page's regions in the browser's document editor (W2.1 of the add-ins' plan): the commands, the frames and the
 // question before a region goes for good.
 lazy val emberBrowserSdt =
@@ -2917,7 +3014,10 @@ lazy val emberIntegration =
       emberBrowserAddin,
       // A page's regions.
       emberSdtJS,
-      emberBrowserSdt
+      emberBrowserSdt,
+      // A document as a web page, and its Layout tab.
+      emberWebJS,
+      emberWebActionsJS
     )
     .settings(
       name                            := "scala-ee-ui-ember-integration",
@@ -2978,6 +3078,8 @@ lazy val emberIntegration =
           "ember-page-actions",
           "ember-docx",
           "ember-sdt",
+          "ember-web",
+          "ember-web-actions",
           "ember-odt",
           "ember-review",
           "ember-review-actions",

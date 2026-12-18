@@ -1,0 +1,65 @@
+package ember.editor.web
+
+import ember.editor.core.*
+import ember.editor.document.ProfileAddition
+import ember.editor.html.HtmlSupport
+import ember.editor.image.MediaUrlPolicy
+import ember.editor.json.JsonSupport
+import ember.editor.section.{SectionExtension, SectionHtml, SectionJsonCodecs}
+
+/** The web properties as an extension, with the commands of [[WebCommands]] and the [[WebIndex]].
+  * It stands on the sections, whose nodes carry the bands.
+  */
+final class WebExtension private (generator: NodeIdGenerator) extends Extension:
+
+  val id: ExtensionId = WebExtension.id
+
+  override val dependsOn: Vector[ExtensionId] =
+    Vector(SectionExtension.id, ExtensionId("ember.format"))
+
+  override def contribute: ExtensionContributions =
+    ExtensionContributions(
+      fields = Vector(WebIndex),
+      properties = WebProperties.all,
+      commands = Vector(
+        CommandRegistration(WebCommands.InsertBand)((scope, setup) =>
+          WebEditing.insertBand(scope, generator, setup)
+        ),
+        CommandRegistration(WebCommands.DeleteBand)((scope, _) => WebEditing.deleteBand(scope)),
+        CommandRegistration(WebCommands.MoveBand)((scope, move) => WebEditing.moveBand(scope, move))
+      )
+    )
+
+object WebExtension:
+
+  val id: ExtensionId = ExtensionId("ember.web")
+
+  def apply(generator: NodeIdGenerator): WebExtension = new WebExtension(generator)
+
+/** What turns the Word profile into that of a web page (W2.2 of the add-ins' plan, 10.1). The
+  * profile itself, and every profile without this addition, stays as it is and knows none of it.
+  */
+object WebProfile:
+
+  /** The addition for a profile.
+    *
+    * @param media
+    *   which background pictures a document may name: the profile's own policy
+    * @param sections
+    *   `false` where another addition brings the sections already, as that of the pages does
+    */
+  def addition(
+      options: WebOptions = WebOptions(),
+      media: MediaUrlPolicy = MediaUrlPolicy.default,
+      sections: Boolean = true
+  ): ProfileAddition =
+    val json = JsonSupport.empty.withProperties(WebJsonCodecs.properties(media))
+    val html = HtmlSupport.empty.laidOutBy(WebLayout(options))
+    if sections then
+      ProfileAddition(
+        "web",
+        generator => Vector(SectionExtension(generator), WebExtension(generator)),
+        SectionJsonCodecs.json ++ json,
+        SectionHtml.html ++ html
+      )
+    else ProfileAddition("web", generator => Vector(WebExtension(generator)), json, html)

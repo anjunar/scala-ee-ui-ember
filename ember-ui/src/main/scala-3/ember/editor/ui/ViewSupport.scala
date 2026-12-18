@@ -8,12 +8,25 @@ import com.anjunar.scalaee.ui.browser.{DomNodes, HostElement}
 import com.anjunar.scalaee.ui.component.HostNode
 
 /** Registry der Adapter. Heterogen, mit dem Deskriptor als Typzeugen. */
-final class ViewSupport private (val views: Vector[NodeView[?]]):
+final class ViewSupport private (
+    val views: Vector[NodeView[?]],
+    private[ui] val layout: Option[HtmlSupport]
+):
+
+  private def this(views: Vector[NodeView[?]]) = this(views, None)
 
   def viewFor(node: EditorNode): Option[NodeView[?]] =
     views.find(_.nodeType.project(node).isDefined)
 
-  def ++(other: ViewSupport): ViewSupport = new ViewSupport(views ++ other.views)
+  def ++(other: ViewSupport): ViewSupport =
+    new ViewSupport(views ++ other.views, layout.orElse(other.layout))
+
+  /** These views with elements around children as `support`'s layout says (3.6,
+    * [[HtmlSupport.arrange]]): what [[ViewSupport.semantic]] gives of itself, for views made of its
+    * views one by one.
+    */
+  def laidOutAs(support: HtmlSupport): ViewSupport =
+    new ViewSupport(views, Option.when(support.arranges)(support).orElse(layout))
 
   /** The component of a node in its document, without its children: what a projection mounts.
     * Public for a projection other than the flow view's, as the page view is (C-WL10).
@@ -74,7 +87,7 @@ object ViewSupport:
 
   /** Leitet die Adapter aus einer Menge semantischer Beschreibungen ab. */
   def semantic(support: HtmlSupport): ViewSupport =
-    new ViewSupport(support.entries.map(fromSemantics(_, support)))
+    new ViewSupport(support.entries.map(fromSemantics(_, support))).laidOutAs(support)
 
   // A view of one description, with the support's refinements on its shape in a document: the
   // review's `<ins>` and `<del>` in the editor as in its HTML (C-WL18, D-WL200).

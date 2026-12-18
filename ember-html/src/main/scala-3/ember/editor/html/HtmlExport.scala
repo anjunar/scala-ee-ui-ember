@@ -12,7 +12,8 @@ import scala.collection.mutable
   * is not written, only what it holds, so that the result can be pasted or placed in a page as it
   * is; the head is never written, its effect is in the presentation. An opaque element is written
   * as its own shape, without what it holds: a section break without its headers, a note's reference
-  * without its text (docs/WORD-LEVEL-PLAN.md, D-WL170).
+  * without its text (docs/WORD-LEVEL-PLAN.md, D-WL170), unless the support's layout opens it. A
+  * layout's elements around children are written as well ([[HtmlLayout]]).
   */
 object HtmlExport:
 
@@ -28,10 +29,26 @@ object HtmlExport:
     def collect(id: NodeId): Unit = document.node(id).foreach { node =>
       body += node
       node match
-        case _: OpaqueElementNode => ()
+        case opaque: OpaqueElementNode if !support.opens(opaque) => ()
         case element: ElementNode => element.children.foreach(collect)
         case _                    => ()
     }
+    def held(parent: NodeId): Vector[HtmlFragment] =
+      def written(child: HtmlChild): Option[HtmlFragment] = child match
+        case HtmlChild.Node(id)                  => values.get(id)
+        case HtmlChild.Group(_, shape, children) =>
+          val inside = shape.inner.foldRight(children.flatMap(written))((tag, within) =>
+            Vector(HtmlFragment.Element(tag, children = within))
+          )
+          Some(
+            HtmlFragment.Element(shape.tag, exported(shape.attributes), inside, shape.presentation)
+          )
+      document.node(parent) match
+        case Some(element: ElementNode) if support.arranges =>
+          support
+            .arrange(element, element.children, document, RenderProfile.Content)
+            .flatMap(written)
+        case _ => document.childrenOf(parent).flatMap(values.get)
     document.childrenOf(document.rootId).foreach(collect)
     body.result().reverseIterator.foreach { node =>
       support.shapeIn(node, document, RenderProfile.Content) match
@@ -51,16 +68,19 @@ object HtmlExport:
           // reader that does not know `hidden`, a mail client for one, would show it.
           ()
         case Some(HtmlShape.Element(tag, attributes, inner, _, presentation)) =>
-          val content = document.childrenOf(node.id).flatMap(values.get)
+          val content = held(node.id)
           val wrapped = inner.foldRight(content)((tag, children) =>
             Vector(HtmlFragment.Element(tag, children = children))
           )
           values(node.id) = HtmlFragment.Element(
             tag,
-            attributes.filterNot(_.name.startsWith("data-ember-")),
+            exported(attributes),
             wrapped,
             presentation
           )
         case None => complete = false
     }
-    Option.when(complete)(document.childrenOf(document.rootId).flatMap(values.get))
+    Option.when(complete)(held(document.rootId))
+
+  private def exported(attributes: Vector[HtmlAttribute]): Vector[HtmlAttribute] =
+    attributes.filterNot(_.name.startsWith("data-ember-"))

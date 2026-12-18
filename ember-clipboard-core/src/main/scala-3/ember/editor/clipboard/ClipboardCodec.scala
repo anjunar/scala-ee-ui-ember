@@ -210,7 +210,9 @@ final class ClipboardCodec(
     }
     values(document.rootId)
 
-  private def render(document: Document): Option[String] = HtmlExport.render(document, html)
+  // Another program gets the document's meaning, not how a page lays it out.
+  private def render(document: Document): Option[String] =
+    HtmlExport.render(document, html.withoutLayout)
 
 object ClipboardCodec:
 

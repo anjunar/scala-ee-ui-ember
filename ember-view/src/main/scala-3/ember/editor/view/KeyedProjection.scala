@@ -57,6 +57,9 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
   /** How many nodes have a view. */
   def size: Int = views.size
 
+  /** The group of a node's children, while its view holds them. */
+  def groupFor(nodeId: NodeId): Option[G] = groups.get(nodeId)
+
   /** The document the views show, after [[mount]] and until [[clear]]. */
   def document: Option[Document] = Option(current)
 
