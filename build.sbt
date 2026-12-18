@@ -2886,6 +2886,48 @@ def editorProfile(profile: String): Project =
         (LocalRootProject / baseDirectory).value / "target" / "editor-profiles" / profile
     )
 
+// M1 of the CMS plan (Ember add-ins, section 16): what a visitor's page needs of Ember, and what an author's page adds.
+// `benchmarks/display.mjs` measures both, the render of a page on Node with them.
+lazy val editorDisplayProfile =
+  Project(id = "ember-profile-display", base = file("benchmarks/profiles/display"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(emberDocument, emberSectionJS, emberNoteJS, emberFieldJS)
+    .settings(commonJsSettings)
+    .settings(uiCoreSettings)
+    .settings(domSettings)
+    .settings(
+      publish / skip := true,
+      Compile / unmanagedSourceDirectories +=
+        (LocalRootProject / baseDirectory).value / "benchmarks" / "profiles" / "page",
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+        (LocalRootProject / baseDirectory).value / "target" / "editor-profiles" / "display"
+    )
+
+lazy val editorDocumentProfile =
+  Project(id = "ember-profile-document", base = file("benchmarks/profiles/document"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(
+      emberDocument,
+      emberSectionJS,
+      emberNoteJS,
+      emberFieldJS,
+      emberDocumentControl,
+      emberRibbon,
+      emberBrowserHandles,
+      emberBrowserReview,
+      emberDocxJS
+    )
+    .settings(commonJsSettings)
+    .settings(uiCoreSettings)
+    .settings(domSettings)
+    .settings(
+      publish / skip := true,
+      Compile / unmanagedSourceDirectories +=
+        (LocalRootProject / baseDirectory).value / "benchmarks" / "profiles" / "page",
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+        (LocalRootProject / baseDirectory).value / "target" / "editor-profiles" / "document"
+    )
+
 lazy val editorTextProfile     = editorProfile("text")
 lazy val editorMarkdownProfile = editorProfile("markdown")
 lazy val editorStandardProfile = editorProfile("standard")
@@ -3689,6 +3731,8 @@ lazy val root = Project(id = "ember-root", base = file("."))
       editorTextProfile,
       editorMarkdownProfile,
       editorStandardProfile,
+      editorDisplayProfile,
+      editorDocumentProfile,
       emberStandard,
       emberDocument,
       emberDocumentControl,
