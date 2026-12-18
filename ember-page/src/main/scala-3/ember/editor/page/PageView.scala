@@ -10,8 +10,8 @@ import ember.editor.note.{NoteIndex, NoteLabels, NoteNode, NoteValue}
 import ember.editor.richtext.{BreakKind, BreakNode, Flow, StructuralElementNode}
 import ember.editor.image.ImageNode
 import ember.editor.section.{FloatWrap, Floating, HeaderFooterNode, Hyphenation, LineNumbering, Section, SectionNode, Sections, TextBoxNode}
-import ember.editor.ui.{ContainerElement, OpaqueElement, ProjectedView, TextRunElement, ViewSupport}
-import com.anjunar.scalaee.ui.browser.{DomNodes, DomRoot, UiBrowser}
+import ember.editor.ui.{ContainerElement, OpaqueElement, ProjectedView, TextRunElement, ViewPlace, ViewSupport}
+import com.anjunar.scalaee.ui.browser.{DomNodes, UiBrowser}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment}
 import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
 import org.scalajs.dom
@@ -81,7 +81,8 @@ final class PageView private (
     surface: dom.Element,
     documentProfile: DocumentProfile,
     val options: PageOptions,
-    environment: UiEnvironment
+    environment: UiEnvironment,
+    owner: Option[AbstractComponent]
 ) extends PagedDocumentView:
 
   private val profile  = RenderProfile.Editor
@@ -437,6 +438,8 @@ final class PageView private (
       layouts = Vector.empty
       if rootComponent != null && !rootComponent.isDisposed then Runtime.unmount(rootComponent)
       if measureRoot != null && !measureRoot.isDisposed then Runtime.unmount(measureRoot)
+      places.foreach(_.dispose())
+      places = Vector.empty
       if measureHost != null && measureHost.parentNode != null then
         measureHost.parentNode.removeChild(measureHost): Unit
       val sheetElement = printSheet
@@ -456,10 +459,18 @@ final class PageView private (
   // Mounting
   // -----------------------------------------------------------------------------------------
 
+  // The surface and the measuring box, as branches of the owner's tree where the editor has one.
+  private var places = Vector.empty[ViewPlace]
+
+  private def placeIn(element: dom.Element): ViewPlace =
+    val place = ViewPlace.of(element, owner, environment)
+    places :+= place
+    place
+
   private def mount(): Unit =
     PageStyle.install(surface, options.gap, options.desk)
     StoryViews.install(surface)
-    rootComponent = Runtime.mountRoot(new PageElement("div"), new DomRoot(surface), environment)
+    rootComponent = placeIn(surface).mount(new PageElement("div"))
     rootComponent.setAttribute("class", "ember-pages")
 
     // The measuring box: beside the host, never inside it, so that nothing in it is ever a place of
@@ -468,7 +479,7 @@ final class PageView private (
     measureHost.setAttribute("class", (surface.getAttribute("class") + " ember-page-measure").trim)
     measureHost.setAttribute("aria-hidden", "true")
     Option(surface.parentNode).foreach(_.insertBefore(measureHost, surface.nextSibling))
-    measureRoot = Runtime.mountRoot(new PageElement("div"), new DomRoot(measureHost), environment)
+    measureRoot = placeIn(measureHost).mount(new PageElement("div"))
     measureRoot.setAttribute("class", "ember-pages")
     val sheet = Runtime.mount(new PageElement("div"), measureRoot)
     sheet.setAttribute("class", "ember-page")
@@ -3642,7 +3653,25 @@ object PageView:
       language: String,
       environment: UiEnvironment = UiBrowser.environment()
   ): PageView =
-    val view = new PageView(session, surface, profile, options, environment)
+    mounted(new PageView(session, surface, profile, options, environment, None), language)
+
+  /** [[mountIn]] for an editor that belongs to `owner`, whose tree what stands in the pages is a
+    * branch of (`ViewPlace`).
+    */
+  def mountFor(
+      owner: AbstractComponent,
+      session: EditorSession,
+      surface: dom.Element,
+      profile: DocumentProfile,
+      options: PageOptions,
+      language: String
+  ): PageView =
+    mounted(
+      new PageView(session, surface, profile, options, owner.environment, Some(owner)),
+      language
+    )
+
+  private def mounted(view: PageView, language: String): PageView =
     view.language = language
     view.mount()
     view

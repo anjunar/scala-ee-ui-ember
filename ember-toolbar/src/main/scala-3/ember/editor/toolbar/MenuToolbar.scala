@@ -175,11 +175,11 @@ final class MenuToolbar(
                 item.onHandler("mousedown") { event =>
                   val mouse = event.raw.asInstanceOf[dom.MouseEvent]
                   if mouse.button == 0 && selection.scope.focusWithin then
-                    selection.importNative(): Unit
+                    selection.importPendingNative()
                     event.preventDefault()
                 }
                 item.onHandler("click") { _ =>
-                  if selection.scope.focusWithin then selection.importNative(): Unit
+                  if selection.scope.focusWithin then selection.importPendingNative()
                   if action.state().enabled && !session.isDisposed then
                     action.activate().fold(error => announce(error.message), _ => announce(""))
                   refresh()

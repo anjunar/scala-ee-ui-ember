@@ -10,8 +10,10 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
 import ember.editor.actions.{ActionText, DocumentViewOption, RibbonOptions}
 import ember.editor.demo.word.{WordFile, WordSample}
+import ember.editor.browseraddin.BrowserAddIns
 import ember.editor.browserhandles.BrowserHandles
 import ember.editor.browserreview.BrowserReview
+import ember.editor.document.DocumentProfile
 import ember.editor.documentcontrol.{DocumentEditor, DocumentEditorOptions}
 import ember.editor.page.{PageOptions, PageViews}
 import ember.editor.pageactions.{HeaderFooterActions, MailingsActions, PageActions, ReferenceActions}
@@ -107,7 +109,8 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
   private def mount(element: dom.Element): Unit =
     if !isDisposed then
       hostElement = element
-      DocumentEditor.mount(
+      DocumentEditor.mountFor(
+        this,
         element,
         state.json.orElse(WordSample.json.toOption),
         // The File tab first: the templates then stand before its groups and the options after them.
@@ -135,6 +138,13 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
 
 object DemoWordPage:
 
+  /** The add-ins of the page. */
+  private val addIns = BrowserAddIns(NoticeViews)
+
+  private val profile: DocumentProfile =
+    val base = WordFile.profile(DemoWordFiles.media)
+    new DocumentProfile(media = base.media, additions = base.additions :+ addIns.profile)
+
   /** German actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
     * actions, the review's (WL8), Compare with the document as opened, Restrict Editing, the
     * AutoCorrect options and the template gallery (WL10); spelling is the browser's. The page adds
@@ -146,7 +156,7 @@ object DemoWordPage:
     name = "Word-Dokument",
     // The desk around the sheets is the demo's, light or dark; the sheets stay paper.
     pages = Some(PageViews.pages(PageOptions(desk = "var(--desk)"))),
-    profile = WordFile.profile(DemoWordFiles.media),
+    profile = profile,
     additions = Vector(
       PageActions,
       HeaderFooterActions,
@@ -159,6 +169,8 @@ object DemoWordPage:
       new TemplateAddition(),
       // The handles of pictures and tables, and their context menus (WL11).
       new BrowserHandles(),
+      // The example add-in: its parts under Insert, their settings and its pane.
+      addIns.editing,
       EditorRibbon.addition(
         // The File tab stands first, and one starts writing on the next, as in Word.
         RibbonOptions().withIcons(WordFile.icons).withState(new RibbonState(tab = Some("home")))

@@ -81,9 +81,12 @@ object ViewSupport:
   private def fromSemantics[N <: EditorNode](
       semantics: HtmlSemantics[N],
       support: HtmlSupport
-  ): NodeView[?] =
-    NodeView.semantic(new HtmlSemantics[N]:
-      def nodeType: NodeType[N]                               = semantics.nodeType
-      def shapeOf(node: N, profile: RenderProfile): HtmlShape = semantics.shapeOf(node, profile)
-      override def shapeIn(node: N, document: DocumentRead, profile: RenderProfile): HtmlShape =
-        support.refine(node, document, profile, semantics.shapeIn(node, document, profile)))
+  ): NodeView[?] = semantics match
+    // A node a component of its own shows, in the place its description has in the profile.
+    case own: ComponentSemantics[N] => ComponentSemantics.view(own, support)
+    case _                          =>
+      NodeView.semantic(new HtmlSemantics[N]:
+        def nodeType: NodeType[N]                               = semantics.nodeType
+        def shapeOf(node: N, profile: RenderProfile): HtmlShape = semantics.shapeOf(node, profile)
+        override def shapeIn(node: N, document: DocumentRead, profile: RenderProfile): HtmlShape =
+          support.refine(node, document, profile, semantics.shapeIn(node, document, profile)))

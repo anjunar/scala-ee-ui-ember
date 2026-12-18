@@ -21,7 +21,9 @@ or `None` for an empty document with the default template. `DocumentEditorOption
 view (`DocumentViewOption`), the surface's accessible name and the profile, a dictionary (`spelling`), the page
 module's view (`pages = Some(PageViews.pages())` of [`ember-page`](../ember-page/README.md)) and toolbar groups
 an application adds (`additions`, such as `PageActions` of [`ember-page-actions`](../ember-page-actions/README.md),
-Word's Layout group and the ruler).
+Word's Layout group and the ruler). `DocumentEditor.mountFor(owner, container, document, options)` does the same for a
+component of the application: components in the document, such as the parts of add-ins
+([`ember-browser-addin`](../ember-browser-addin/README.md)), find what the owner's tree provides.
 
 | Member | Role |
 | --- | --- |

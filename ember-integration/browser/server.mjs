@@ -76,6 +76,14 @@ const pagesFontFaces = pagesFontFiles
     return `@font-face {font-family: '${family}'; src: url('/pages-fonts/${name}'); font-weight: ${/Bold/.test(style) ? 700 : 400}; font-style: ${/Italic|Oblique/.test(style) ? 'italic' : 'normal'}}`
   })
   .join(' ')
+// The add-ins: `/addins` is the page as Node renders it, for the browser to take over, `/addins/editor` the document
+// editor over the same page. Both have the toolbar's stylesheet, for the editor's dialogs.
+const addInsHtml = (body) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="/toolbar.css"><style>body {font-family: system-ui, sans-serif; margin: 1rem} .offers {border: 1px solid #888; padding: .5rem}</style></head><body><div id="root">${body}</div><script type="module">
+import { addInFixtures } from '/main.js'
+window.addins = addInFixtures
+window.ready = true
+</script></body></html>`
+
 const pagesHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${pagesFontFaces} body {font-family: ${pagesFont}; font-size: 16px; line-height: 1.4; margin: 0} p {margin: 0 0 .5em}</style></head><body><div id="root"></div><script type="module">
 import { pageFixtures } from '/main.js'
 window.pages = pageFixtures
@@ -104,7 +112,7 @@ window.ready = true
 // Das Modul im Serverprozess laden, um damit zu rendern. Genau das, was §15.2 zusichert -- ein
 // Import darf weder `window` noch `document` lesen --, und ohne diese Zusicherung gaebe es
 // kein serverseitig gerendertes Feld zum Absenden.
-const { formFixtures, mediaFixtures } = await import(new URL('main.js', output).href)
+const { formFixtures, mediaFixtures, addInFixtures } = await import(new URL('main.js', output).href)
 
 /** Die Seite fuer den No-JS-Test: ein echtes Formular um das gerenderte Feld.
  *
@@ -252,6 +260,11 @@ const server = createServer(async (request, response) => {
   if (pagesFontDir && path.startsWith('/pages-fonts/') && pagesFontFiles.includes(path.slice('/pages-fonts/'.length))) {
     response.writeHead(200, { 'content-type': 'font/ttf' })
     response.end(readFileSync(join(pagesFontDir, path.slice('/pages-fonts/'.length))))
+    return
+  }
+  if (path === '/addins' || path === '/addins/editor') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(addInsHtml(path === '/addins' ? addInFixtures.renderPage(url.searchParams.get('off') ?? '') : ''))
     return
   }
   if (path === '/handles') {

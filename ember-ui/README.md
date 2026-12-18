@@ -136,6 +136,18 @@ checked attributes; never rewrites what hasn't changed), `ContainerElement` (add
 rather than silently rendered without children — the same for a tag change under an unchanged ID,
 which is an explicit view replacement this module does not yet have.
 
+## A node a component shows
+
+A node whose look is a component of the application, with its own state and its own events, has a description that
+extends `ComponentSemantics`: `frameIn` is the element that stands for the node, `componentIn` what stands in it. It is
+an entry of a profile's `HtmlSupport` like any other, so every view of the profile shows the component, a page a server
+renders among them; an export, the clipboard and a mail still take the description's words (`shapeIn`). In an editor
+the element is one unit for the caret and what is in it is `inert`. The parts of add-ins are built this way
+([`ember-browser-addin`](../ember-browser-addin/README.md)).
+
+A view in an element of its own that belongs to a component elsewhere is mounted at a `ViewPlace`
+(`DocumentView.mountAt`): the components in it find what that component's tree provides.
+
 ## EditorProperties
 
 A read-only bridge from session state to UI properties — for a toolbar showing "can undo," or a

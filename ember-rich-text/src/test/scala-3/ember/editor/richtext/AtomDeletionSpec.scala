@@ -282,4 +282,14 @@ final class AtomDeletionSpec extends AnyFlatSpec with Matchers {
 
     fixture.session.selection should not be empty
   }
+
+  it should "leave the caret where it stood" in {
+    val fixture = new Fixture
+    fixture.selectAtom()
+
+    fixture.delete() shouldBe true
+
+    // The two runs around it are one now.
+    fixture.caret shouldBe Some(("t0", 6))
+  }
 }

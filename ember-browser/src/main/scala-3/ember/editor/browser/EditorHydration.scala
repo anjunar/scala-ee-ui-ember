@@ -2,6 +2,7 @@ package ember.editor.browser
 
 import ember.editor.core.*
 import ember.editor.html.*
+import ember.editor.ui.ComponentSemantics
 import org.scalajs.dom
 
 import scala.collection.mutable
@@ -86,11 +87,15 @@ object EditorHydration:
     def walk(node: EditorNode, element: dom.Element): Unit =
       if found.length >= MaxProblems then ()
       else
-        support.shapeIn(node, document, profile) match
-          case None        => fail(HydrationProblem.NoSemantics(node.id))
-          case Some(shape) => compare(node, shape, element)
+        // What a component of its own shows is the component's: the element around it is checked.
+        ComponentSemantics.frameOf(support, node, document, profile) match
+          case Some(frame) => compare(node, frame, element, inside = false)
+          case None        =>
+            support.shapeIn(node, document, profile) match
+              case None        => fail(HydrationProblem.NoSemantics(node.id))
+              case Some(shape) => compare(node, shape, element, inside = true)
 
-    def compare(node: EditorNode, shape: HtmlShape, element: dom.Element): Unit =
+    def compare(node: EditorNode, shape: HtmlShape, element: dom.Element, inside: Boolean): Unit =
       val expectedTag = shape match
         case HtmlShape.Element(tag, _, _, _, _) => tag
         case HtmlShape.TextRun(tag, _, _, _, _) => tag
@@ -121,6 +126,8 @@ object EditorHydration:
         }
 
         shape match
+          case _ if !inside => ()
+
           case HtmlShape.TextRun(_, expected, _, _, _) =>
             // §17.5 nennt den Textinhalt ausdruecklich. Ein Lauf mit richtiger ID und anderem
             // Text ist der Fall, den eine reine Strukturpruefung durchlaesst.

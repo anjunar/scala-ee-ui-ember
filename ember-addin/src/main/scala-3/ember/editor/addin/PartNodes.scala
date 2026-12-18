@@ -29,6 +29,14 @@ object PartNode:
       .collect { case part: PartNode => part }
       .toVector
 
+  /** The part a selection names, if it names one part and nothing else. */
+  def selected(document: DocumentRead, selection: Option[Selection]): Option[PartNode] =
+    selection.flatMap {
+      case nodes: NodeSelection if nodes.nodes.size == 1 =>
+        document.node(nodes.nodes.head).collect { case part: PartNode => part }
+      case _ => None
+    }
+
 /** A part that stands as a block. */
 final case class PartBlockNode(
     id: NodeId,

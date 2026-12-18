@@ -2516,6 +2516,62 @@ lazy val emberBrowserHandles =
       )
     )
 
+// Add-ins in the browser: the parts of `ember-addin` as components of Scala EE UI in every view of a profile, and for
+// the document editor their catalogue, their settings, a frame around the selected one and their panes.
+lazy val emberBrowserAddin =
+  Project(id = "ember-browser-addin", base = file("ember-browser-addin"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(
+      emberAddinJS,
+      emberDocumentControl,
+      emberDocument,
+      emberPage,
+      emberBrowser,
+      emberUi,
+      emberToolbar,
+      emberActionsJS,
+      emberRibbonCoreJS,
+      emberToolbarCoreJS,
+      emberDocumentFormatsJS,
+      emberInputJS,
+      emberHtmlJS,
+      emberRichTextJS,
+      emberCoreJS
+    )
+    .settings(
+      name        := "scala-ee-ui-ember-browser-addin",
+      moduleName  := "scala-ee-ui-ember-browser-addin",
+      description := "Add-ins in the browser: their parts as components, and their catalogue, settings and panes in the document editor."
+    )
+    .settings(testSettings)
+    .settings(domSettings)
+    .settings(commonJsSettings)
+    .settings(publishSettings)
+    .settings(uiCoreSettings)
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq(
+          "ember-addin",
+          "ember-document-control",
+          "ember-document",
+          "ember-page",
+          "ember-browser",
+          "ember-ui",
+          "ember-toolbar",
+          "ember-actions",
+          "ember-ribbon-core",
+          "ember-toolbar-core",
+          "ember-document-formats",
+          "ember-input",
+          "ember-html",
+          "ember-rich-text",
+          "ember-core"
+        ),
+        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+        allowedModules = uiModules
+      )
+    )
+
 // RB3: the ribbon in the browser (docs/RIBBON-PLAN.md, section 13): the renderer of `ember-ribbon-core`'s model in
 // the place of the document editor's toolbar. The document control does not know it: an application that wants a
 // ribbon names `EditorRibbon.addition`, and one that does not links none of it.
@@ -2704,7 +2760,10 @@ lazy val emberIntegration =
       emberAutocorrectJS,
       emberTemplatesJS,
       // The handles of pictures and tables (WL11).
-      emberBrowserHandles
+      emberBrowserHandles,
+      // Add-ins and their parts as components.
+      emberAddinJS,
+      emberBrowserAddin
     )
     .settings(
       name                            := "scala-ee-ui-ember-integration",
@@ -2774,7 +2833,9 @@ lazy val emberIntegration =
           "ember-autocorrect",
           "ember-templates",
           "ember-handles",
-          "ember-browser-handles"
+          "ember-browser-handles",
+          "ember-addin",
+          "ember-browser-addin"
         ),
         // Wie bei `standard` fehlt `ember.editor.ui` mit Absicht: der Harness haengt an der
         // Projektion, das ist seit P09 sein Zweck. Seit P19b faehrt er ausserdem das
@@ -2837,7 +2898,10 @@ lazy val emberDemo =
       // Autocorrect and its options (WL10).
       emberAutocorrectJS,
       // The template gallery (WL10).
-      emberTemplatesJS
+      emberTemplatesJS,
+      // An example add-in on the Word page.
+      emberAddinJS,
+      emberBrowserAddin
     )
     .settings(
       name                                 := "scala-ee-ui-ember-demo",
@@ -2893,7 +2957,9 @@ lazy val emberDemo =
           "ember-icons",
           "ember-docx",
           "ember-autocorrect",
-          "ember-templates"
+          "ember-templates",
+          "ember-addin",
+          "ember-browser-addin"
         ),
         forbiddenImports = forbiddenUpwardImports
           .filterNot(name =>
@@ -3717,6 +3783,8 @@ lazy val emberFxDemo =
       emberDocx.jvm(scalaV),
       emberAutocorrect.jvm(scalaV),
       emberTemplates.jvm(scalaV),
+      // The example add-in, which the browser demo has too.
+      emberAddin.jvm(scalaV),
       emberFxTestkit % "test->compile"
     )
     .settings(
@@ -3778,6 +3846,7 @@ lazy val root = Project(id = "ember-root", base = file("."))
       emberDocumentControl,
       emberBrowserReview,
       emberBrowserHandles,
+      emberBrowserAddin,
       emberRibbon,
       emberPage,
       emberIntegration,

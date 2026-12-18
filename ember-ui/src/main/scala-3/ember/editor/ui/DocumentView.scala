@@ -183,6 +183,19 @@ object DocumentView:
     view.mountInto(Runtime.mountRoot(_, root, environment))
     view
 
+  /** Mounts a session as the content of a [[ViewPlace]]: in an element whose components belong to
+    * another tree, as an editor's do to the application around it.
+    */
+  def mountAt(
+      session: EditorSession,
+      place: ViewPlace,
+      views: ViewSupport,
+      profile: RenderProfile
+  ): DocumentView =
+    val view = new DocumentView(session, new DocumentProjection(views, profile))
+    view.mountInto(place.mount(_))
+    view
+
   /** Haengt eine Sitzung unter `parent`, an dessen Ende.
     *
     * Steht die Ansicht in einer groesseren Anwendung, gehoert sie deren Komponente: dann raeumt ein

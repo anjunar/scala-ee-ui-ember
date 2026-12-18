@@ -285,3 +285,17 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .mail-host .ember-document-editor__chrome { position: sticky; top: 0; z-index: 6; }
 .mail-host .ember-document-editor__status { display: none; }
 .mail-host .ember-document-editor__surface { min-height: 18rem; padding: 1.25rem 1.5rem; background: #fff; color: #000; color-scheme: light; }
+
+/* The example add-in (NoticeViews): a notice in a box, a progress bar in a line, and the pane of ready notices. The sheet
+   is paper in both themes, so the box has its own colours. */
+.demo-notice { margin: .75rem 0; padding: .6rem .9rem; color: #1f2430; background: #eef4fb; border-inline-start: 4px solid #2b579a; border-radius: 3px; }
+.demo-notice--tip { background: #edf7ee; border-color: #2e7d32; }
+.demo-notice--warning { background: #fdf3e4; border-color: #b45309; }
+.demo-notice__tone { font-size: .8em; text-transform: uppercase; letter-spacing: .04em; }
+.demo-notice__title { margin: .15rem 0 0; font-weight: 600; }
+.demo-notice__text { margin: .25rem 0 0; white-space: pre-line; }
+.demo-progress { display: inline-flex; align-items: center; gap: .4em; vertical-align: baseline; }
+.demo-progress__bar { width: 8em; height: .7em; accent-color: #2b579a; }
+.demo-progress__value { font-variant-numeric: tabular-nums; }
+.demo-notices { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.demo-notices button { width: 100%; padding: .5rem .75rem; font: inherit; text-align: start; color: inherit; background: none; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }

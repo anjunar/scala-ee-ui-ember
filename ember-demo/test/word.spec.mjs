@@ -431,3 +431,51 @@ test('the File tab saves the document as DOCX and opens it again', async ({ page
   expect(sent).toEqual([])
   expect(errors).toEqual([])
 })
+
+// The example add-in (`ember-browser-addin`): its parts stand in the document as components, an author inserts, sets,
+// copies and deletes them.
+test('an add-in: a notice is inserted, set, copied and deleted', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await open(page)
+  const notices = sheets(page).locator('.demo-notice')
+  await expect(notices).toHaveCount(0)
+  await page.locator('.word-host .ember-document-editor__surface').first().press('Control+Home')
+  await tab(page, 'Einfügen').click()
+  await choose(page, 'part-insert', 'Hinweis')
+
+  // A notice without words asks for them.
+  const dialog = page.locator('dialog.ember-part-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Titel').fill('Frist')
+  await dialog.getByLabel('Art').selectOption('warning')
+  await dialog.getByLabel('Text').fill('Bis Freitag.')
+  await dialog.getByRole('button', { name: 'OK' }).click()
+  await expect(notices).toHaveCount(1)
+  await expect(notices).toContainText('Achtung')
+  await expect(notices).toContainText('Bis Freitag.')
+
+  // The selected part has its tab and its bar; the settings open again with the part's values.
+  await page.locator('.ember-part-bar [data-part-action="settings"]').click()
+  await expect(dialog.getByLabel('Titel')).toHaveValue('Frist')
+  await dialog.getByLabel('Titel').fill('Neue Frist')
+  await dialog.getByRole('button', { name: 'OK' }).click()
+  await expect(notices).toContainText('Neue Frist')
+
+  // A pane with ready notices puts one in beside it.
+  await command(page, 'pane-demo-ready').click()
+  await page.locator('.ember-part-pane').getByRole('button', { name: 'Hinweis: Entwurf' }).click()
+  await expect(notices).toHaveCount(2)
+  await page.locator('.ember-part-pane [data-pane="close"]').click()
+
+  // Copied and pasted with the keys, then deleted.
+  await page.keyboard.press('ControlOrMeta+c')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(notices).toHaveCount(3)
+  await page.evaluate(() => [...document.querySelectorAll('.word-host .ember-document-editor__surface:not(.ember-page-measure) [data-ember-part]')][0].scrollIntoView({ block: 'center' }))
+  await sheets(page).locator('[data-ember-part="demo.notice"]').first().click()
+  await page.keyboard.press('Delete')
+  await expect(notices).toHaveCount(2)
+  expect(errors).toEqual([])
+})

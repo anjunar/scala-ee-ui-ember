@@ -1,5 +1,6 @@
 package ember.editor.document
 
+import com.anjunar.scalaee.ui.component.AbstractComponent
 import ember.editor.core.*
 import ember.editor.ui.{ProjectedView, ViewSupport}
 import org.scalajs.dom
@@ -50,6 +51,16 @@ trait DocumentPages:
       surface: dom.Element,
       profile: DocumentProfile
   ): PagedDocumentView
+
+  /** [[mount]] for an editor that belongs to a component: what stands in the pages finds what
+    * `owner`'s tree provides (`ViewPlace`). A page module from before 3.6 mounts without it.
+    */
+  def mountFor(
+      owner: AbstractComponent,
+      session: EditorSession,
+      surface: dom.Element,
+      profile: DocumentProfile
+  ): PagedDocumentView = mount(session, surface, profile)
 
   /** Makes the continuous view show what the pages add beyond the body, and follow `session`: the
     * notes listed after it (WL6). Nothing by default.

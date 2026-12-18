@@ -136,6 +136,14 @@ object PageViews:
         profile: DocumentProfile
     ): PagedDocumentView = PageView.mountIn(session, surface, profile, options, language)
 
+    override def mountFor(
+        owner: AbstractComponent,
+        session: EditorSession,
+        surface: dom.Element,
+        profile: DocumentProfile
+    ): PagedDocumentView =
+      PageView.mountFor(owner, session, surface, profile, options, language)
+
     override def attachFlow(
         view: ProjectedView,
         session: EditorSession,

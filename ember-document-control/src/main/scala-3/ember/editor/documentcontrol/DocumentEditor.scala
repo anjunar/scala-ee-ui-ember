@@ -1,7 +1,7 @@
 package ember.editor.documentcontrol
 
-import com.anjunar.scalaee.ui.browser.{DomNodes, DomRoot, UiBrowser}
-import com.anjunar.scalaee.ui.component.Runtime
+import com.anjunar.scalaee.ui.browser.{DomNodes, UiBrowser}
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import ember.editor.actions.*
 import ember.editor.browser.*
 import ember.editor.browserdecoration.BrowserDecorations
@@ -16,7 +16,7 @@ import ember.editor.search.FindReplace
 import ember.editor.input.*
 import ember.editor.json.DocumentJson
 import ember.editor.toolbar.{EditorToolbar, ToolbarGroup}
-import ember.editor.ui.{DocumentView, ProjectedView}
+import ember.editor.ui.{DocumentView, ProjectedView, ViewPlace}
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -93,7 +93,11 @@ final class DocumentEditor private (
     document: Document,
     val options: DocumentEditorOptions,
     resolved: ResolvedExtensions,
-    val history: History
+    val history: History,
+    /** The component the editor belongs to, if it was mounted for one
+      * ([[DocumentEditor.mountFor]]).
+      */
+    val owner: Option[AbstractComponent]
 ):
 
   private val holder      = new CompositionHolder()
@@ -196,7 +200,9 @@ final class DocumentEditor private (
   // A page view at the editor's zoom.
   private def mountPages(): Option[PagedDocumentView] =
     pageSupport.map { addition =>
-      val paged = addition.mount(session, surface, profile)
+      val paged = owner match
+        case Some(component) => addition.mountFor(component, session, surface, profile)
+        case None            => addition.mount(session, surface, profile)
       if zoomLevel != 1.0 then paged.setZoom(zoomLevel)
       paged
     }
@@ -204,10 +210,12 @@ final class DocumentEditor private (
   // Everything that hangs on the view the editor shows: built again when it shows the other one.
   private final class Shown(val pages: Option[PagedDocumentView]):
 
+    private val place = ViewPlace.of(surface, owner)
+
     val view: ProjectedView = pages.getOrElse(
-      DocumentView.mount(
+      DocumentView.mountAt(
         session,
-        new DomRoot(surface),
+        place,
         pageSupport.fold(DocumentViews.of(profile))(addition =>
           addition.flowViews(options.text.language) ++ DocumentViews.of(profile)
         ),
@@ -305,7 +313,9 @@ final class DocumentEditor private (
       labels.dispose()
       pages match
         case Some(paged) => paged.dispose()
-        case None        => view.asInstanceOf[DocumentView].dispose()
+        case None        =>
+          view.asInstanceOf[DocumentView].dispose()
+          place.dispose()
 
   private var shown: Shown =
     new Shown(if options.view == DocumentViewOption.Page then mountPages() else None)
@@ -439,7 +449,7 @@ final class DocumentEditor private (
     if !disposed && on != showsPages && pageSupport.isDefined && shown.input.composition.isEmpty
     then
       val focused = shown.selection.scope.focusWithin
-      if focused then shown.selection.importNative(): Unit
+      if focused then shown.selection.importPendingNative()
       shown.dispose()
       shown = new Shown(if on then mountPages() else None)
       shown.attachAdditions()
@@ -672,6 +682,25 @@ object DocumentEditor:
       container: dom.Element,
       document: Option[String] = None,
       options: DocumentEditorOptions = DocumentEditorOptions()
+  ): Either[String, DocumentEditor] = build(None, container, document, options)
+
+  /** [[mount]] for an editor that belongs to `owner`, a mounted component of an application: the
+    * components in the document, such as the parts of add-ins, and the ones additions open find
+    * what `owner`'s tree provides -- its beans, its language -- and go when it goes. The
+    * application still disposes the editor, when `owner` is disposed at the latest.
+    */
+  def mountFor(
+      owner: AbstractComponent,
+      container: dom.Element,
+      document: Option[String] = None,
+      options: DocumentEditorOptions = DocumentEditorOptions()
+  ): Either[String, DocumentEditor] = build(Some(owner), container, document, options)
+
+  private def build(
+      owner: Option[AbstractComponent],
+      container: dom.Element,
+      document: Option[String],
+      options: DocumentEditorOptions
   ): Either[String, DocumentEditor] =
     val generator = NodeIdGenerator.random("d")
     val history   = new History()
@@ -693,4 +722,4 @@ object DocumentEditor:
             .emptyDocument(resolved.schema, generator)
             .left
             .map(_.map(_.toString).mkString("; "))
-    yield new DocumentEditor(container, initial, options, resolved, history)
+    yield new DocumentEditor(container, initial, options, resolved, history, owner)

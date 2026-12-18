@@ -28,7 +28,7 @@ final class EditorDialogHost(
     if disposed || opened.nonEmpty then
       Left(ToolbarFailure("Ein Dialog ist bereits geöffnet oder geschlossen."))
     else
-      if selection.scope.focusWithin then selection.importNative(): Unit
+      if selection.scope.focusWithin then selection.importPendingNative()
       service.capture().map { target =>
         val wasEditor = selection.scope.focusWithin
         val previous  = Option(container.ownerDocument.asInstanceOf[dom.HTMLDocument].activeElement)

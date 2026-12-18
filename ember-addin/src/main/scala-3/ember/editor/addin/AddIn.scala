@@ -42,8 +42,10 @@ trait AddIn:
 
 /** Which of the known parts an application offers.
   *
-  * Known means the code can show a part; offered means an author can insert it. A part that is
-  * known and not offered still shows in a document that has it.
+  * Known means the code can show a part; offered means this application does: an author finds it in
+  * the catalogue and a reader sees it. A part that is known and not offered stays in a document
+  * that has it. There an editor shows a placeholder and a reader nothing, until it is offered
+  * again.
   */
 trait AddInFilter:
   def offers(addIn: AddIn, part: PartType[?]): Boolean
@@ -69,6 +71,23 @@ enum PartReading:
 
   /** The part cannot read its settings. */
   case Invalid(part: PartType[?], error: PartSettingsError)
+
+object PartReading:
+
+  /** The settings of a payload as `part` reads them, for a caller that has the part itself, such as
+    * a view of it. The payload is one of this part's.
+    */
+  def settingsOf[S](part: PartType[S], payload: PartPayload): Either[PartReading, S] =
+    if payload.version > part.version then Left(PartReading.Newer(part))
+    else
+      part.codec
+        .decode(
+          payload.version,
+          payload.settings,
+          ember.editor.core.DiagnosticPath.field("settings")
+        )
+        .left
+        .map(error => PartReading.Invalid(part, PartSettingsError(part.key, error)))
 
 /** Settings a part cannot read. */
 final case class PartSettingsError(key: PartKey, reason: ember.editor.core.EditorError)
@@ -101,15 +120,7 @@ final class AddInRegistry private (
     case Some(part) => readAs(part, payload)
 
   private def readAs[S](part: PartType[S], payload: PartPayload): PartReading =
-    if payload.version > part.version then PartReading.Newer(part)
-    else
-      part.codec.decode(
-        payload.version,
-        payload.settings,
-        ember.editor.core.DiagnosticPath.field("settings")
-      ) match
-        case Right(settings) => PartReading.Known(part, settings)
-        case Left(error)     => PartReading.Invalid(part, PartSettingsError(part.key, error))
+    PartReading.settingsOf(part, payload).fold(identity, PartReading.Known(part, _))
 
 object AddInRegistry:
 

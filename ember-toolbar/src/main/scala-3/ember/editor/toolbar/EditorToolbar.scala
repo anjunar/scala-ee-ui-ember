@@ -244,12 +244,12 @@ final class EditorToolbar(
         // Only a primary mouse press from the editor preserves its focus. Keyboard and
         // touch activation keep their native focus semantics.
         if mouse.button == 0 && selection.scope.focusWithin then
-          selection.importNative(): Unit
+          selection.importPendingNative()
           event.preventDefault()
       }
       button.onClickHandler { _ =>
         val focused = selection.scope.focusWithin
-        if focused then selection.importNative(): Unit
+        if focused then selection.importPendingNative()
         if action.state().enabled && !session.isDisposed then
           action.activate().fold(error => announce(error.message), _ => announce(""))
           // A command may have moved the caret, into a new note or a header: the editor that kept

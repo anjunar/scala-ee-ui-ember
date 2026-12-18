@@ -815,9 +815,7 @@ object TextEditing:
     val document = scope.document
     val ordered  = selection.normalized(document).nodes.toVector
 
-    val caret = ordered.headOption
-      .flatMap(document.parentOf)
-      .map(parent => Point.childrenBefore(parent, 0))
+    val caret = ordered.headOption.flatMap(caretWithout(document, _, ordered.toSet))
 
     val seams = ordered.flatMap(id =>
       document.parentOf(id).map(parent => (parent, document.childrenOf(parent).indexOf(id)))
@@ -833,6 +831,38 @@ object TextEditing:
         }
       )
       .flatMap(_ => caret.fold(Right(()))(point => scope.select(RangeSelection.caret(point))))
+
+  /** Where the caret stands once `removed` are gone, the first of them being `first`: at its place.
+    * In a line that is behind the text before it; among blocks the start of the next block's text,
+    * or the end of the one before where nothing follows.
+    */
+  private def caretWithout(
+      document: DocumentRead,
+      first: NodeId,
+      removed: Set[NodeId]
+  ): Option[Point] =
+    for
+      parent <- document.parentOf(first)
+      siblings = document.childrenOf(parent)
+      index    = siblings.indexOf(first)
+      if index >= 0
+    yield
+      val before = siblings.take(index).filterNot(removed)
+      val after  = siblings.drop(index).filterNot(removed)
+
+      def start = after.headOption.flatMap(runAtEdge(document, _, first = true))
+      def end   = before.lastOption.flatMap(runAtEdge(document, _, first = false))
+
+      def behind(run: NodeId) = Point.textBefore(run, textOf(document, run).length)
+
+      before.lastOption.flatMap(document.node) match
+        case Some(text: TextNode) => behind(text.id)
+        case _                    =>
+          val inLine = after.headOption.flatMap(document.node).exists(_.isInstanceOf[TextNode])
+          val text   =
+            if inLine then None
+            else start.map(Point.textBefore(_, 0)).orElse(end.map(behind))
+          text.getOrElse(Point.childrenBefore(parent, before.length))
 
   private def currentRange(scope: TransformScope): Option[RangeSelection] =
     scope.selection.collect { case range: RangeSelection => range }
