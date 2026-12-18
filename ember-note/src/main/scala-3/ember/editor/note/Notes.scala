@@ -55,10 +55,12 @@ object NoteNode extends ElementNodeType[NoteNode]:
     val anchored = document.parentOf(node.id).flatMap(document.node) match
       case Some(_: ParagraphNode | _: HeadingNode | _: InlineElementNode) => Vector.empty
       case _ => Vector(Violation.reject(node, "A note is anchored in a block's text.", document))
+    // Or in text the head keeps aside and nobody sees, a region a layout hides.
     val body =
-      document.parentOf(node.id) match
-        case Some(parent) if Flow.storyOf(document, parent) == document.rootId => Vector.empty
-        case _                                                                 =>
+      document.parentOf(node.id).map(Flow.storyOf(document, _)) match
+        case Some(story) if story == document.rootId || document.headId.contains(story) =>
+          Vector.empty
+        case _ =>
           Vector(Violation.reject(node, "A note stands in the text of the body.", document))
     content ++ anchored ++ body
 

@@ -5,12 +5,13 @@ import { test, expect } from '@playwright/test'
 // spacing, the style gallery, boxes for the font and its size, colour lists and the font and
 // paragraph dialogs. The JavaFX editor (`FxDocumentEditorSpec`) runs the same actions.
 
-async function open(page, { sample = false, language = 'de' } = {}) {
+async function open(page, { sample = false, language = 'de', pages = false } = {}) {
   await page.goto('/document-editor')
   await page.waitForFunction(() => window.ready === true)
   const error = await page.evaluate(
-    ([sample, language]) => window.documentEditor.mount(document.getElementById('root'), language, sample),
-    [sample, language]
+    ([sample, language, pages]) =>
+      window.documentEditor.mount(document.getElementById('root'), language, sample, undefined, pages ? 'page' : undefined),
+    [sample, language, pages]
   )
   expect(error).toBe('')
   await page.evaluate(() => document.fonts.ready)
@@ -386,3 +387,56 @@ test('without a dictionary the browser checks, in the document\'s language, and 
   expect(prevented).toBe(false)
   expect(await texts(page)).toEqual(['One house.'])
 })
+
+// An empty line has no text node yet, so an engine writes a composition beside the run: Chromium in the place of the
+// `<br>` that keeps the line open. A phone's keyboard composes every word.
+for (const pages of [false, true]) {
+  const where = pages ? 'on a page' : 'in the flow'
+
+  async function emptyLine(page) {
+    await open(page, { pages })
+    expect(await page.evaluate(() => window.documentEditor.showsPages())).toBe(pages)
+    await caretInto(page, 0, 0)
+    await page.keyboard.type('Eins')
+    await page.keyboard.press('Enter')
+    expect(await texts(page)).toEqual(['Eins', ''])
+    await expect(page.locator(`${surface}[contenteditable="true"] br[data-ember-caret]`)).toHaveCount(1)
+  }
+
+  async function goesOn(page, word) {
+    await expect.poll(() => texts(page)).toEqual(['Eins', word])
+    await page.keyboard.type('!')
+    expect(await texts(page)).toEqual(['Eins', `${word}!`])
+    // The line's element shows the text once.
+    const shown = page.locator(`${surface}[contenteditable="true"]`)
+    await expect(shown).toContainText(`${word}!`)
+    expect((await shown.innerText()).split(word)).toHaveLength(2)
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await texts(page)).toEqual(['Eins', ''])
+    await expect(page.locator(`${surface}[contenteditable="true"] br[data-ember-caret]`)).toHaveCount(1)
+  }
+
+  test(`takes what is composed in an empty line ${where}`, async ({ page }) => {
+    await emptyLine(page)
+    await page.evaluate(() => {
+      const line = document.querySelector('br[data-ember-caret]').parentNode
+      line.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+      line.querySelector('br').remove()
+      const text = line.appendChild(document.createTextNode('Haus'))
+      getSelection().collapse(text, 4)
+      line.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertCompositionText', data: 'Haus' }))
+      line.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Haus' }))
+    })
+    await goesOn(page, 'Haus')
+  })
+
+  test(`takes what Chromium's input method writes in an empty line ${where}`, { tag: '@chromium' }, async ({ page }) => {
+    await emptyLine(page)
+    const client = await page.context().newCDPSession(page)
+    await client.send('Input.imeSetComposition', { text: 'H', selectionStart: 1, selectionEnd: 1 })
+    await client.send('Input.imeSetComposition', { text: 'Hau', selectionStart: 3, selectionEnd: 3 })
+    await client.send('Input.insertText', { text: 'Haus' })
+    await goesOn(page, 'Haus')
+  })
+}

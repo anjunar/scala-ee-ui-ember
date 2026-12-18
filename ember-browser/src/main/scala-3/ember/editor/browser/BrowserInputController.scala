@@ -342,8 +342,35 @@ final class BrowserInputController private (
             InputOutcome.Unimported(error.render)
 
       case NativeImport.Unimportable(reason, _) =>
+        reader.besideEmptyRun(session.document) match
+          // Its elements are the input method's as long as it writes; the end takes the text.
+          case Some(_) if current.isDefined => InputOutcome.Idle(currentState)
+          case Some(beside)                 => importBeside(beside, meta)
+          case None                         =>
+            enterRecovery()
+            InputOutcome.Unimported(reason)
+
+  /** Takes the text an empty line got beside its run: the line is built again as the document has
+    * it, and the text then comes into it as any other.
+    */
+  private def importBeside(
+      beside: NativeInputReader.Beside,
+      meta: TransactionMeta
+  ): InputOutcome =
+    view.rebuild(beside.element)
+    val splice = TextSplice(0, 0, beside.text)
+    session.update(meta) { transaction =>
+      transaction.spliceText(beside.run, splice.start, splice.deleteCount, splice.inserted): Unit
+      transaction.select(
+        RangeSelection.caret(Point.textBefore(beside.run, beside.text.length))
+      ): Unit
+    } match
+      case Right(_) =>
+        port.sync(WriteIntent.Explicit): Unit
+        InputOutcome.Imported(beside.run, splice)
+      case Left(error) =>
         enterRecovery()
-        InputOutcome.Unimported(reason)
+        InputOutcome.Unimported(error.render)
 
   private def readNative(hint: Option[NodeId]): NativeImport =
     val document = session.document

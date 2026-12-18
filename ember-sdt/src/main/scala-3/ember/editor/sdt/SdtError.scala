@@ -26,6 +26,9 @@ enum SdtError extends EditorError:
   /** Content stands beside the regions of the rest, in none of them. */
   case NotInARegion(nodes: Vector[NodeId])
 
+  /** Text stands in the layout, in no region. It would be the same in every language. */
+  case FreeText(nodes: Vector[NodeId])
+
   /** The content of a region holds a region or the rest. */
   case RegionInRegion(key: RegionKey, node: NodeId)
 
@@ -46,6 +49,8 @@ enum SdtError extends EditorError:
       s"The places of the region `${key.value}` show different content."
     case NotInARegion(nodes) =>
       s"Content stands in no region: ${nodes.map(_.value).mkString(", ")}."
+    case FreeText(nodes) =>
+      s"Text stands in the layout, in no region: ${nodes.map(_.value).mkString(", ")}."
     case RegionInRegion(key, node) =>
       s"The content of the region `${key.value}` holds a region: `${node.value}`."
     case NotOneLine(key)     => s"The region `${key.value}` holds one line of text."
@@ -57,6 +62,7 @@ enum SdtError extends EditorError:
 
   override def path: DiagnosticPath = this match
     case NotALayout(node)        => DiagnosticPath.node(node.value)
+    case FreeText(Vector(only))  => DiagnosticPath.node(only.value)
     case RegionInRegion(_, node) => DiagnosticPath.node(node.value)
     case Invalid(Vector(only))   => only.path
     case _                       => DiagnosticPath.Root

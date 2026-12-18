@@ -101,11 +101,20 @@ final class RegionsSpec extends AnyFlatSpec with Matchers:
     shown.contains(HiddenRegionsNode.fixedId) shouldBe false
   }
 
-  it should "leave a region empty for which this language has no content" in {
+  it should "leave a region empty for which this language has no content, but for a place to write" in {
     val placed = placing(Vector(region("a", "more")))
     val page   = right(Regions.compose(placed, Vector(title)))
-    page.childrenOf(NodeId("a")) shouldBe empty
+    page.childrenOf(NodeId("a")).map(page.subtreeOf(_).length) shouldBe Vector(2)
+    words(page, NodeId("a")) shouldBe ""
     Regions.split(page) shouldBe Right((placed, Vector(title)))
+    right(Regions.display(placed, Vector(title))).childrenOf(NodeId("a")) shouldBe empty
+  }
+
+  it should "have a first region to write in where there is none" in {
+    val page = right(Regions.compose(plain, Vector.empty))
+    RegionNode.all(page).map(_.key) shouldBe Vector(keyed("text"))
+    Regions.split(page) shouldBe Right((plain, Vector.empty))
+    RegionNode.all(right(Regions.display(plain, Vector.empty))) shouldBe empty
   }
 
   it should "show a region twice with different ids" in {
@@ -125,8 +134,12 @@ final class RegionsSpec extends AnyFlatSpec with Matchers:
     val page = right(Regions.compose(plain, Vector(title)))
     Regions.compose(page, Vector(title)) shouldBe
       Left(SdtError.NotALayout(RegionRestNode.fixedId))
-    Regions.compose(right(Regions.compose(plain, Vector.empty)), Vector.empty) shouldBe
-      Left(SdtError.NotALayout(ComposedNode.fixedId))
+    val empty = placing(Vector(region("a", "more")))
+    val shown = changed(
+      right(Regions.compose(empty, Vector.empty)),
+      Operation.Remove(NodeId("blank-more"))
+    )
+    Regions.compose(shown, Vector.empty) shouldBe Left(SdtError.NotALayout(ComposedNode.fixedId))
   }
 
   it should "place each region as what it is, and the content have each key once" in {

@@ -4,6 +4,7 @@ import ember.editor.core.*
 import ember.editor.format.*
 import ember.editor.list.{ListItemNode, ListKind, ListNode, ListNumbering, NumberingIndex}
 import ember.editor.richtext.ParagraphNode
+import ember.editor.sdt.{RegionBlockNode, RegionRestNode}
 import ember.editor.note.{NoteIndex, NoteNode}
 import ember.editor.section.{FirstSectionNode, HeaderFooterNode, SectionNode}
 import ember.editor.table.{TableCellNode, TableNode, TableRowNode}
@@ -15,13 +16,14 @@ import scala.collection.mutable
   *
   * ==Which paragraphs become a list==
   *
-  * A run of siblings in the root or in a table cell, each a paragraph (no heading) with a numbering
-  * of its own of one definition at a level that definition has, beginning at the first level and
-  * going at most one level deeper from one paragraph to the next. Such a run is a clean nest: it
-  * becomes one list, whose items each hold one paragraph and the nested list that follows it, the
-  * level being the depth. A paragraph that starts its counter again ([[NumberingRestart]]) can only
-  * be the first of a list; elsewhere it ends the run. What does not nest so stays a numbered
-  * paragraph: levels that skip, numbered headings, paragraphs their style numbers.
+  * A run of siblings in the root, in a table cell or in a region, each a paragraph (no heading)
+  * with a numbering of its own of one definition at a level that definition has, beginning at the
+  * first level and going at most one level deeper from one paragraph to the next. Such a run is a
+  * clean nest: it becomes one list, whose items each hold one paragraph and the nested list that
+  * follows it, the level being the depth. A paragraph that starts its counter again
+  * ([[NumberingRestart]]) can only be the first of a list; elsewhere it ends the run. What does not
+  * nest so stays a numbered paragraph: levels that skip, numbered headings, paragraphs their style
+  * numbers.
   *
   * ==Where a list starts==
   *
@@ -137,11 +139,13 @@ private[docx] object DocxLists:
             open = Vector(next)
           case _ =>
             close()
-            table(node)
+            inside(node)
       }
       close()
-    def table(node: EditorNode): Unit = node match
-      case found: TableNode =>
+    def inside(node: EditorNode): Unit = node match
+      case region: RegionBlockNode => container(region.id, region.children)
+      case rest: RegionRestNode    => container(rest.id, rest.children)
+      case found: TableNode        =>
         found.children.flatMap(document.node).foreach {
           case row: TableRowNode =>
             row.children.flatMap(document.node).foreach {
@@ -265,7 +269,11 @@ private[docx] object DocxLists:
         case Some(story: HeaderFooterNode) =>
           out(story.id) = story.copy(children = children(story.children))
         case Some(note: NoteNode) => out(note.id) = note.copy(children = children(note.children))
-        case _                    => ()
+        case Some(region: RegionBlockNode) =>
+          out(region.id) = region.copy(children = children(region.children))
+        case Some(rest: RegionRestNode) =>
+          out(rest.id) = rest.copy(children = children(rest.children))
+        case _ => ()
     }
     (out.toMap, added.toVector.map(out))
 

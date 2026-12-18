@@ -219,6 +219,10 @@ that exists when it finally runs). On completion: release the lease, read once (
 input method left unsplice-able structure, write the selection back only if focus is still in the
 editor, then release the queue with every entry re-validated.
 
+An empty line has no text node, so an engine writes a composition beside its run: Chromium in the place of the `<br>`
+that keeps the line open, and a phone's keyboard composes every word. At the end the line is built again and takes the
+text into its run.
+
 ## Foreign mutations and recovery
 
 Not the browser while typing — that's the native input path — but everything else that writes into

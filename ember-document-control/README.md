@@ -57,6 +57,13 @@ The pointer drags a marker or a stop onto the grid (Alt drops it anywhere), a cl
 stop dragged off the ruler goes away; each drop is one step of the history. The continuous surface has no ruler: it
 follows the window, not a page. Keyboard users set the same in the Paragraph dialog.
 
+### Drawing over the document
+
+A `DocumentViewAddition` is attached to each view the editor shows. `ViewLayer` is what it takes to draw frames and labels
+over the document without writing into its elements: a layer in the page's body, drawn again when the document, the
+selection, the window or a size changes, and cut to what the editor shows ([`ember-browser-addin`](../ember-browser-addin/README.md),
+[`ember-browser-sdt`](../ember-browser-sdt/README.md)).
+
 ### Another command surface
 
 An addition may bring the editor's command surface: an `EditorChromeAddition`, such as the ribbon of

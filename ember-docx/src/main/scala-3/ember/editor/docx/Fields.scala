@@ -175,7 +175,10 @@ private[docx] object Fields:
         marks.markIds.exists(ember.editor.review.ReviewMarks.changeIds)
       case box: Inline.TextBox =>
         box.marks.markIds.exists(ember.editor.review.ReviewMarks.changeIds)
-      case Inline.Link(_, children) => marked(children)
+      case Inline.Link(_, children)   => marked(children)
+      case Inline.Region(_, children) => marked(children)
+      case Inline.Part(_, marks)      =>
+        marks.markIds.exists(ember.editor.review.ReviewMarks.changeIds)
     }
     blocks.exists {
       case paragraph: Block.Paragraph =>
@@ -196,6 +199,7 @@ private[docx] object Fields:
       case link: Inline.Link =>
         val url = link.target.url.value
         Option.when(url.startsWith("#"))(url.drop(1)).toVector ++ codes(link.children)
+      case region: Inline.Region                                           => codes(region.children)
       case foreign: Inline.Foreign if foreign.tag.startsWith("instrText:") =>
         namedInCode.findAllMatchIn(foreign.tag).map(_.group(1)).toVector
       case field: Inline.Field =>
@@ -259,7 +263,8 @@ private[docx] object Fields:
         val rest = tag.stripPrefix("bookmarkStart:")
         names(rest.drop(rest.takeWhile(_ != ':').length + 1).toLowerCase)
       def starts(items: Vector[Inline]): Unit = items.foreach {
-        case link: Inline.Link => starts(link.children)
+        case link: Inline.Link     => starts(link.children)
+        case region: Inline.Region => starts(region.children)
         case foreign: Inline.Foreign if foreign.tag.startsWith("bookmarkStart:") =>
           val id = foreign.tag.stripPrefix("bookmarkStart:").takeWhile(_ != ':')
           if owned(foreign.tag) then ids += id else others += id
@@ -267,8 +272,10 @@ private[docx] object Fields:
       }
       def visit(blocks: Vector[Block]): Unit = blocks.foreach {
         case paragraph: Block.Paragraph => starts(paragraph.inlines)
-        case table: Block.Table => table.rows.foreach(_.cells.foreach(cell => visit(cell.blocks)))
-        case _                  => ()
+        case table: Block.Table   => table.rows.foreach(_.cells.foreach(cell => visit(cell.blocks)))
+        case region: Block.Region => visit(region.blocks)
+        case rest: Block.Rest     => visit(rest.blocks)
+        case _                    => ()
       }
       visit(blocks)
       def gone(item: Inline): Boolean = item match
@@ -280,21 +287,22 @@ private[docx] object Fields:
         case _ => false
       var lost                                           = false
       def inlines(items: Vector[Inline]): Vector[Inline] = items.flatMap {
-        case link: Inline.Link => Vector(link.copy(children = inlines(link.children)))
-        case other             =>
+        case link: Inline.Link     => Vector(link.copy(children = inlines(link.children)))
+        case region: Inline.Region => Vector(region.copy(children = inlines(region.children)))
+        case other                 =>
           if gone(other) then
             lost = true
             Vector.empty
           else Vector(other)
       }
-      def again(items: Vector[Inline]): Vector[Inline] = lines(
+      def again(items: Vector[Inline], inLink: Boolean = false): Vector[Inline] = lines(
         items.map {
-          case link: Inline.Link =>
-            link.copy(children = lines(link.children, context, inLink = true))
-          case other => other
+          case link: Inline.Link     => link.copy(children = again(link.children, inLink = true))
+          case region: Inline.Region => region.copy(children = again(region.children, inLink))
+          case other                 => other
         },
         context,
-        inLink = false
+        inLink
       )
       def rewrite(blocks: Vector[Block]): Vector[Block] = blocks.map {
         case paragraph: Block.Paragraph =>
@@ -307,14 +315,23 @@ private[docx] object Fields:
               row.copy(cells = row.cells.map(cell => cell.copy(blocks = rewrite(cell.blocks))))
             )
           )
-        case other => other
+        case region: Block.Region => region.copy(blocks = rewrite(region.blocks))
+        case rest: Block.Rest     => rest.copy(blocks = rewrite(rest.blocks))
+        case other                => other
       }
       if ids.isEmpty then blocks else rewrite(blocks)
 
-  // The items of a line with the ones in its links, in their order.
+  // The items of a line with the ones in its links and regions, in their order.
   private def flat(items: Vector[Inline]): Vector[Inline] = items.flatMap {
-    case link: Inline.Link => flat(link.children)
-    case other             => Vector(other)
+    case link: Inline.Link     => flat(link.children)
+    case region: Inline.Region => flat(region.children)
+    case other                 => Vector(other)
+  }
+
+  private def holdsLink(items: Vector[Inline]): Boolean = items.exists {
+    case _: Inline.Link        => true
+    case region: Inline.Region => holdsLink(region.children)
+    case _                     => false
   }
 
   // The table of contents a paragraph begins with.
@@ -367,7 +384,7 @@ private[docx] object Fields:
     Option
       .when(
         words.headOption.exists(_.equalsIgnoreCase("HYPERLINK")) && result.nonEmpty &&
-          !result.exists(_.isInstanceOf[Inline.Link])
+          !holdsLink(result)
       )(words.tail)
       .flatMap { rest =>
         var url     = Option.empty[String]

@@ -1,0 +1,161 @@
+package ember.editor.documentcontrol
+
+import ember.editor.core.*
+import org.scalajs.dom
+
+import scala.scalajs.js
+
+/** A layer over the document a view of the editor shows, for the frames and labels of an addition
+  * ([[DocumentViewAddition]]).
+  *
+  * Nothing is written into the document's elements. The layer stands in the page's body, above
+  * them, and is drawn again when the document, the selection, the window or the document's size
+  * changes, at most once per frame. A layer over pages also has to [[redraw]] when they are laid
+  * out. What it draws is cut to what the editor shows of the document.
+  *
+  * @param name
+  *   the layer's attribute, `data-ember-<name>`
+  * @param style
+  *   the layer's class
+  */
+abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String):
+
+  protected val editor: DocumentEditor  = shown.editor
+  protected val session: EditorSession  = editor.session
+  protected val surface: dom.Element    = shown.surface
+  protected val owner: dom.HTMLDocument =
+    shown.container.ownerDocument.asInstanceOf[dom.HTMLDocument]
+
+  private var listeners = Vector.empty[() => Unit]
+  private var gone      = false
+  private var frame     = 0
+
+  /** The layer's element; what is drawn goes into it. */
+  protected val root: dom.HTMLElement =
+    val element = owner.createElement("div").asInstanceOf[dom.HTMLElement]
+    element.setAttribute(s"data-ember-$name", "")
+    element.className = style
+    owner.body.appendChild(element)
+    element
+
+  /** Draws the layer as it is to be now. */
+  protected def draw(): Unit
+
+  protected def isDisposed: Boolean = gone
+
+  /** Whether the document can be edited now. */
+  protected def available: Boolean = editor.editable && !session.isDisposed
+
+  /** Ends with the layer. */
+  protected def keep(subscription: Subscription): Unit =
+    listeners :+= (() => subscription.dispose())
+
+  protected def listen[E <: dom.Event](target: dom.EventTarget, name: String, capture: Boolean)(
+      handler: E => Unit
+  ): Unit =
+    val function: js.Function1[dom.Event, Unit] = event => handler(event.asInstanceOf[E])
+    target.addEventListener(name, function, capture)
+    listeners :+= (() => target.removeEventListener(name, function, capture))
+
+  /** Draws with the next frame. */
+  protected def redraw(): Unit =
+    if !gone && frame == 0 then
+      frame = dom.window.requestAnimationFrame { _ =>
+        frame = 0
+        if !gone then draw()
+      }
+
+  /** The element that shows a node, if the view shows it. */
+  protected def elementOf(id: NodeId): Option[dom.Element] =
+    val key = id.value.replace("\\", "\\\\").replace("\"", "\\\"")
+    Option(surface.querySelector(s"""[data-ember-node="$key"]"""))
+
+  protected def element(tag: String, style: String): dom.HTMLElement =
+    val made = owner.createElement(tag).asInstanceOf[dom.HTMLElement]
+    made.className = style
+    made
+
+  /** A button that leaves the focus, and with it the selection it is about, in the document. An
+    * error is announced.
+    */
+  protected def button(style: String, label: String)(
+      run: () => Either[EditorError, Unit]
+  ): dom.HTMLElement =
+    val made = element("button", style)
+    made.setAttribute("type", "button")
+    made.textContent = label
+    made.addEventListener(
+      "mousedown",
+      ((event: dom.Event) => event.preventDefault()): js.Function1[dom.Event, Unit]
+    )
+    made.addEventListener(
+      "click",
+      (
+          (_: dom.Event) =>
+            if available then
+              run().left.foreach(error => editor.announce(error.message))
+              editor.refreshCommands()
+      ): js.Function1[dom.Event, Unit]
+    )
+    made
+
+  protected def place(element: dom.HTMLElement, left: Double, top: Double): Unit =
+    element.style.left = s"${left}px"
+    element.style.top = s"${top}px"
+
+  /** The part of the window that shows the document: the surface's box, cut by every scrolling box
+    * around it.
+    */
+  protected def visible: ViewLayer.Box =
+    val box                        = surface.getBoundingClientRect()
+    var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
+    var around                     = parentOf(surface)
+    while around.exists(_ ne owner.body) do
+      around.foreach { element =>
+        val style = owner.defaultView.getComputedStyle(element)
+        if style.overflowX != "visible" || style.overflowY != "visible" then
+          val cut = element.getBoundingClientRect()
+          left = math.max(left, cut.left)
+          top = math.max(top, cut.top)
+          right = math.min(right, cut.right)
+          bottom = math.min(bottom, cut.bottom)
+      }
+      around = around.flatMap(parentOf)
+    ViewLayer.Box(left, top, math.max(left, right), math.max(top, bottom))
+
+  private def parentOf(element: dom.Element): Option[dom.Element] = element.parentNode match
+    case parent: dom.Element => Some(parent)
+    case _                   => None
+
+  /** Shows of the layer what lies over the visible part, and `above` pixels more on its top. */
+  protected def cutTo(box: ViewLayer.Box, above: Double): Unit =
+    root.style.clipPath = s"polygon(${box.left}px ${box.top - above}px, " +
+      s"${box.right}px ${box.top - above}px, ${box.right}px ${box.bottom}px, " +
+      s"${box.left}px ${box.bottom}px)"
+
+  keep(session.onCommit(_ => redraw()))
+  listen[dom.Event](owner, "scroll", capture = true)(_ => redraw())
+  listen[dom.Event](owner.defaultView, "resize", capture = false)(_ => redraw())
+
+  // A component grows when its data is there: what is drawn follows its element.
+  private val sizes =
+    val observer = js.Dynamic.global.ResizeObserver
+    if js.isUndefined(observer) then None
+    else
+      val made = js.Dynamic.newInstance(observer)((() => redraw()): js.Function0[Unit])
+      made.observe(surface)
+      Some(made)
+
+  def dispose(): Unit =
+    if !gone then
+      gone = true
+      if frame != 0 then dom.window.cancelAnimationFrame(frame)
+      sizes.foreach(_.disconnect())
+      listeners.foreach(_())
+      listeners = Vector.empty
+      if root.parentNode != null then root.parentNode.removeChild(root)
+
+object ViewLayer:
+
+  /** A box in the window, in pixels. */
+  final case class Box(left: Double, top: Double, right: Double, bottom: Double)

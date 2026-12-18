@@ -1470,6 +1470,8 @@ lazy val emberDocx = projectMatrix
     emberNote,
     emberField,
     emberReview,
+    emberAddin,
+    emberSdt,
     emberHistory % "test->compile"
   )
   .settings(
@@ -1500,7 +1502,9 @@ lazy val emberDocx = projectMatrix
         "ember-section",
         "ember-note",
         "ember-field",
-        "ember-review"
+        "ember-review",
+        "ember-addin",
+        "ember-sdt"
       ),
       forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports
     )
@@ -1544,7 +1548,9 @@ lazy val emberOdt = projectMatrix
         "ember-note",
         "ember-field",
         "ember-review",
-        "ember-docx"
+        "ember-docx",
+        "ember-addin",
+        "ember-sdt"
       ),
       forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports
     )
@@ -1599,6 +1605,8 @@ lazy val emberTemplates = projectMatrix
         "ember-field",
         "ember-review",
         "ember-docx",
+        "ember-addin",
+        "ember-sdt",
         "ember-odt",
         "ember-actions",
         "ember-toolbar-core",
@@ -2104,6 +2112,7 @@ lazy val emberSectionJS         = emberSection.js(scalaV)
 lazy val emberNoteJS            = emberNote.js(scalaV)
 lazy val emberFieldJS           = emberField.js(scalaV)
 lazy val emberAddinJS           = emberAddin.js(scalaV)
+lazy val emberSdtJS             = emberSdt.js(scalaV)
 lazy val emberMergeJS           = emberMerge.js(scalaV)
 lazy val emberAutocorrectJS     = emberAutocorrect.js(scalaV)
 lazy val emberReviewJS          = emberReview.js(scalaV)
@@ -2585,9 +2594,13 @@ lazy val emberSdt = projectMatrix
     emberFormat,
     emberJson,
     emberHtml,
+    emberClipboardCore   % "test->compile",
     emberField           % "test->compile",
+    emberHistory         % "test->compile",
     emberLink            % "test->compile",
     emberList            % "test->compile",
+    emberNote            % "test->compile",
+    emberReview          % "test->compile",
     emberTable           % "test->compile",
     emberDocumentFormats % "test->compile"
   )
@@ -2606,15 +2619,63 @@ lazy val emberSdt = projectMatrix
         "ember-format",
         "ember-json",
         "ember-html",
+        "ember-clipboard-core",
         "ember-field",
+        "ember-history",
         "ember-link",
         "ember-list",
+        "ember-note",
+        "ember-review",
         "ember-table",
         "ember-document-formats"
       ),
       forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports :+ "ember.editor.markdown"
     )
   )
+
+// A page's regions in the browser's document editor (W2.1 of the add-ins' plan): the commands, the frames and the
+// question before a region goes for good.
+lazy val emberBrowserSdt =
+  Project(id = "ember-browser-sdt", base = file("ember-browser-sdt"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(
+      emberSdtJS,
+      emberDocumentControl,
+      emberPage,
+      emberActionsJS,
+      emberRibbonCoreJS,
+      emberToolbarCoreJS,
+      emberDocumentFormatsJS,
+      emberRichTextJS,
+      emberCoreJS
+    )
+    .settings(
+      name        := "scala-ee-ui-ember-browser-sdt",
+      moduleName  := "scala-ee-ui-ember-browser-sdt",
+      description := "A page's regions in the document editor: commands, frames, and the question before one is deleted."
+    )
+    .settings(testSettings)
+    .settings(domSettings)
+    .settings(commonJsSettings)
+    .settings(publishSettings)
+    .settings(uiCoreSettings)
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq(
+          "ember-sdt",
+          "ember-document-control",
+          "ember-page",
+          "ember-actions",
+          "ember-ribbon-core",
+          "ember-toolbar-core",
+          "ember-document-formats",
+          "ember-rich-text",
+          "ember-core"
+        ),
+        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+        allowedModules = uiModules
+      )
+    )
 
 // The add-ins of an application as beans (W1.3 of the add-ins' plan): the one module that knows a container. Its rows
 // differ: the JVM has the registry of `ember-addin`, Scala.js also the add-ins of `ember-browser-addin` with their
@@ -2853,7 +2914,10 @@ lazy val emberIntegration =
       emberBrowserHandles,
       // Add-ins and their parts as components.
       emberAddinJS,
-      emberBrowserAddin
+      emberBrowserAddin,
+      // A page's regions.
+      emberSdtJS,
+      emberBrowserSdt
     )
     .settings(
       name                            := "scala-ee-ui-ember-integration",
@@ -2913,6 +2977,7 @@ lazy val emberIntegration =
           "ember-page",
           "ember-page-actions",
           "ember-docx",
+          "ember-sdt",
           "ember-odt",
           "ember-review",
           "ember-review-actions",
@@ -2925,7 +2990,8 @@ lazy val emberIntegration =
           "ember-handles",
           "ember-browser-handles",
           "ember-addin",
-          "ember-browser-addin"
+          "ember-browser-addin",
+          "ember-browser-sdt"
         ),
         // Wie bei `standard` fehlt `ember.editor.ui` mit Absicht: der Harness haengt an der
         // Projektion, das ist seit P09 sein Zweck. Seit P19b faehrt er ausserdem das
@@ -3046,6 +3112,7 @@ lazy val emberDemo =
           "ember-ribbon-core",
           "ember-icons",
           "ember-docx",
+          "ember-sdt",
           "ember-autocorrect",
           "ember-templates",
           "ember-addin",
@@ -3983,6 +4050,7 @@ lazy val root = Project(id = "ember-root", base = file("."))
       emberBrowserReview,
       emberBrowserHandles,
       emberBrowserAddin,
+      emberBrowserSdt,
       emberRibbon,
       emberPage,
       emberIntegration,

@@ -66,7 +66,9 @@ private[docx] object DocxTables:
       case Block.Table(format, _, _)         => bare(format)
       case Block.Foreign(payload, _, format) =>
         bare(format) && (payload.startsWith("<w:tbl ") || payload.startsWith("<w:tbl>"))
-      case _ => false
+      case Block.Region(_, content) => endsInTable(content)
+      case Block.Rest(content)      => endsInTable(content)
+      case _                        => false
     }
 
   private def localOf(element: XElem): String =

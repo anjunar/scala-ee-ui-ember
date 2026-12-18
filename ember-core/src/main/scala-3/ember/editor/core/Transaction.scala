@@ -341,6 +341,9 @@ final class Transaction private[core] (
   /** Felder, die diese Transaktion ausdruecklich gesetzt hat. */
   private[core] def assignedFields: Set[StateField[?]] = assigned
 
+  /** The document as the transaction found it. */
+  private[core] def previous: Document = initialDocument
+
   /** Der bisher aufgelaufene ChangeSet. Die Transform-Schleife liest daraus ihre Dirty-Menge. */
   private[core] def currentChanges: ChangeSet = changes
 

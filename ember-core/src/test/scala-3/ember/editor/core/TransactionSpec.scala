@@ -36,6 +36,39 @@ final class TransactionSpec extends AnyFlatSpec with Matchers {
   // Ein Commit, mehrere Operationen
   // ---------------------------------------------------------------------------------------
 
+  "A node that is removed and comes back" should "have changed, not be gone or new" in {
+    val editor = session()
+    val commit = committed(editor.update { tx =>
+      tx.remove(id("t1"))
+      tx.insert(root, 0, TextNode(id("t1"), "Hallo!"))
+    })
+    commit.changes.created shouldBe empty
+    commit.changes.removed shouldBe empty
+    commit.changes.updated should contain(id("t1"))
+    commit.changes.moved shouldBe Set(id("t1"))
+    commit.changes.childListChanged should contain allOf (root, id("c1"), id("t1"))
+  }
+
+  it should "still be new or gone where it was one of them" in {
+    val editor = session()
+    val added  = committed(editor.update { tx =>
+      tx.insert(root, 0, TextNode(id("t9"), "a"))
+      tx.remove(id("t9"))
+      tx.insert(root, 0, TextNode(id("t9"), "b"))
+    })
+    added.changes.created shouldBe Set(id("t9"))
+    added.changes.removed shouldBe empty
+    val gone = committed(editor.update { tx =>
+      tx.remove(id("t9"))
+      tx.insert(root, 0, TextNode(id("t9"), "c"))
+      tx.remove(id("t9"))
+    })
+    gone.changes.created shouldBe empty
+    gone.changes.removed shouldBe Set(id("t9"))
+    gone.changes.updated should not contain id("t9")
+    gone.changes.moved should not contain id("t9")
+  }
+
   "A draft bookmark" should "track only operations after it was created" in {
     val editor = session()
     committed(editor.update { tx =>

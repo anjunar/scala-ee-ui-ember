@@ -14,7 +14,8 @@ import scala.collection.mutable
   * all, is the layout's.
   *
   * [[Region.of]] gives every content the same frame: the root is `root`, the head `head`, and the
-  * paragraph of a line `line` and without a format.
+  * paragraph of a line `line` and without a format. One empty paragraph without a format is no
+  * content: an editor needs it to have a place for the caret.
   */
 final case class Region private (key: RegionKey, kind: RegionKind, content: Document):
 
@@ -29,6 +30,8 @@ final case class Region private (key: RegionKey, kind: RegionKind, content: Docu
   /** Everything the region has in a page. */
   private[sdt] def nodes: Vector[EditorNode] =
     tops.flatMap(content.subtreeOf).flatMap(content.node)
+
+  private[sdt] def named(name: RegionKey): Region = new Region(name, kind, content)
 
 object Region:
 
@@ -49,15 +52,31 @@ object Region:
   def of(key: RegionKey, kind: RegionKind, content: Document): Either[SdtError, Region] =
     val blocks = content.childrenOf(content.rootId)
     val tops   = kind match
-      case RegionKind.Block  => Right(blocks)
+      case RegionKind.Block  => Right(Blank.without(content, kind, blocks))
       case RegionKind.Inline =>
         blocks.flatMap(content.node) match
           case Vector()                    => Right(Vector.empty)
-          case Vector(line: ParagraphNode) => Right(line.children)
+          case Vector(line: ParagraphNode) => Right(Blank.without(content, kind, line.children))
           case _                           => Left(SdtError.NotOneLine(key))
     tops.flatMap { ids =>
       val names = NodeNames.kept(ids.flatMap(content.subtreeOf), mutable.Set.from(reserved))
       of(key, kind, content, ids, names, names)
+    }
+
+  /** One region with the content of both, the second one's behind the first one's. Regions of text
+    * do not join.
+    */
+  private[sdt] def joined(first: Region, second: Region): Option[Region] =
+    Option.when(first.kind == RegionKind.Block && second.kind == RegionKind.Block) {
+      val schema   = first.content.schema
+      val nodes    = second.nodes
+      val names    = NodeNames.kept(nodes.map(_.id), reserved.to(mutable.Set) ++= first.content.ids)
+      val moved    = nodes.map(NodeNames.renamed(schema, _, names, names))
+      val own      = Numberings.sheetNodes(first.content)
+      val brought  = Numberings.sheetNodes(second.content).filterNot(d => own.exists(_.id == d.id))
+      val tops     = first.tops ++ second.tops.map(names)
+      val document = body(schema, RegionKind.Block, tops, first.nodes ++ moved, own ++ brought)
+      new Region(first.key, RegionKind.Block, unsafe(first.key, document))
     }
 
   /** An empty region. */
@@ -123,7 +142,7 @@ object Region:
     document.fold(
       violations =>
         throw EditorContractViolation(
-          s"The empty region `${key.value}`: ${violations.map(_.render).mkString("; ")}"
+          s"The region `${key.value}`: ${violations.map(_.render).mkString("; ")}"
         ),
       identity
     )

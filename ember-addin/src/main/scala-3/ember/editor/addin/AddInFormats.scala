@@ -25,6 +25,13 @@ object AddInJson:
       "alt"      -> JsonValue.Str(payload.alt)
     )
 
+  /** The settings of a part as they stand in a document, for a format that keeps them elsewhere. */
+  def payload(of: PartPayload): JsonValue.Obj = JsonValue.Obj(fields(of))
+
+  /** The settings [[payload]] wrote. */
+  def payloadOf(json: JsonValue.Obj): Either[DecodeError, PartPayload] =
+    read(json, DiagnosticPath.Root)
+
   private def read(payload: JsonValue.Obj, at: DiagnosticPath): Either[DecodeError, PartPayload] =
     for
       addIn <- payload.string("addIn", at)

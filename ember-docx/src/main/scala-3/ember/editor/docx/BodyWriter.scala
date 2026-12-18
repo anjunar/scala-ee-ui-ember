@@ -1,5 +1,6 @@
 package ember.editor.docx
 
+import ember.editor.addin.{PartBlockNode, PartInlineNode, PartNode}
 import ember.editor.code.CodeBlockNode
 import ember.editor.core.*
 import ember.editor.document.{ForeignBlockNode, ForeignInlineNode}
@@ -11,6 +12,7 @@ import ember.editor.list.{ListItemNode, ListKind, ListNode, ListNumbering, ListN
 import ember.editor.note.NoteNode
 import ember.editor.review.{ReviewMarks, ReviewProperties}
 import ember.editor.richtext.{BreakKind, BreakNode, ParagraphNode, ThematicBreakNode}
+import ember.editor.sdt.{RegionBlockNode, RegionInlineNode, RegionRestNode}
 import ember.editor.section.{Floating, SectionNode, TextBoxNode}
 import ember.editor.table.{ColumnAlignment, ColumnSpan, CoveredType, RowSpan, TableCellNode, TableGrid, TableNode, Tables}
 
@@ -93,8 +95,12 @@ private[docx] final class BodyWriter(
     bookmarks: Option[DocxBookmarks] = None,
     fieldContext: FieldContext = FieldContext.flow,
     notes: Option[DocxNotes.Sink] = None,
-    review: Option[ReviewWriter] = None
+    review: Option[ReviewWriter] = None,
+    parts: DocxControls.Parts = new DocxControls.Parts
 ):
+
+  // Whether the document is a page with regions: then a section's end behind one is the export's.
+  private val regions = DocxControls.regions(document.schema)
 
   private def fragment(text: String): Option[XElem] = XmlTree.parse(text, limits).toOption
 
@@ -195,7 +201,7 @@ private[docx] final class BodyWriter(
           placed(at).lastOption.foreach(last => wraps = last.wraps)
           items ++= placed(at)
     }
-    DocxSections.attach(nest(items.result()))
+    DocxSections.attach(nest(items.result()), regions)
 
   private def blockWraps(format: FormatSet): Vector[DocxWrapper] =
     format
@@ -236,6 +242,21 @@ private[docx] final class BodyWriter(
       Vector(Wrapped(tableElement(table), blockWraps(table.format)))
     case toc: TocNode =>
       tocParagraphs(toc).map(Wrapped(_, Vector.empty))
+    case region: RegionBlockNode =>
+      Vector(
+        Wrapped(DocxControls.blockRegion(region.key, blocks(region.children)), Vector.empty)
+      )
+    case rest: RegionRestNode =>
+      Vector(Wrapped(DocxControls.rest(blocks(rest.children)), Vector.empty))
+    case part: PartBlockNode =>
+      val words = paragraphElement(
+        extrasOf(part),
+        part.format.properties.filterNot(property =>
+          carriers(property.propertyId) || ReviewProperties.ids(property.propertyId)
+        ),
+        line(MarkSet.empty, part.alternativeText)
+      )
+      Vector(Wrapped(partControl(part, words), blockWraps(part.format)))
     case formatted: (ElementNode & FormattedNode) if isTextBlock(formatted) =>
       Vector(Wrapped(paragraph(formatted, align), blockWraps(formatted.format)))
     case other: ElementNode =>
@@ -248,6 +269,20 @@ private[docx] final class BodyWriter(
     case other =>
       losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
       Vector.empty
+
+  /** A run of words; none where there are none. */
+  private def line(marks: MarkSet, words: String): Vector[XElem] =
+    if words.isEmpty then Vector.empty else Vector(run(marks, textContent(words)))
+
+  /** The control of a part around its words as written, or the words alone. */
+  private def partControl(part: PartNode, words: XElem): XElem =
+    parts.control(part.payload, words).getOrElse {
+      losses.add(
+        DocxLossKind.DroppedContent,
+        "a part of an add-in with more settings than Word takes, written as its words"
+      )
+      words
+    }
 
   /** A list as Word's numbered paragraphs (5.4): the first block of each item numbered by the
     * list's definition at the list's depth, the others indented like it. A list that does not go on
@@ -707,7 +742,7 @@ private[docx] final class BodyWriter(
       // Word ends a cell with a paragraph, after a table in it too; a paragraph in a content
       // control is one.
       val ended =
-        if content.nonEmpty && !content.last.name.equals(Wml.w("tbl")) then content
+        if content.nonEmpty && !DocxControls.endsInTable(content) then content
         else content :+ XElem(Wml.w("p"))
       Some(
         Wrapped(
@@ -814,6 +849,17 @@ private[docx] final class BodyWriter(
           // field Word writes there (F-DX1-5).
           if common.exists(runsOnly) then field(link, inner).map(Wrapped(_, common))
           else Vector(Wrapped(hyperlink(link, inner), common))
+      case region: RegionInlineNode =>
+        Vector(
+          Wrapped(DocxControls.lineRegion(region.key, inlines(region.children)), Vector.empty)
+        )
+      case part: PartInlineNode =>
+        Vector(
+          Wrapped(
+            partControl(part, run(part.marks, textContent(part.alternativeText))),
+            wrapsOf(part.marks)
+          )
+        )
       case other: ElementNode =>
         losses.add(DocxLossKind.DroppedContent, other.getClass.getSimpleName)
         items(other.children)

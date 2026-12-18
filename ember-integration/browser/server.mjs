@@ -84,6 +84,13 @@ window.addins = addInFixtures
 window.ready = true
 </script></body></html>`
 
+// A page's regions: the document editor over a page made of a layout and its content.
+const regionsHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="/toolbar.css"><style>body {font-family: system-ui, sans-serif; margin: 1rem}</style></head><body><div id="root"></div><script type="module">
+import { regionFixtures } from '/main.js'
+window.regions = regionFixtures
+window.ready = true
+</script></body></html>`
+
 const pagesHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>${pagesFontFaces} body {font-family: ${pagesFont}; font-size: 16px; line-height: 1.4; margin: 0} p {margin: 0 0 .5em}</style></head><body><div id="root"></div><script type="module">
 import { pageFixtures } from '/main.js'
 window.pages = pageFixtures
@@ -265,6 +272,11 @@ const server = createServer(async (request, response) => {
   if (path === '/addins' || path === '/addins/editor') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(addInsHtml(path === '/addins' ? addInFixtures.renderPage(url.searchParams.get('off') ?? '') : ''))
+    return
+  }
+  if (path === '/regions') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(regionsHtml)
     return
   }
   if (path === '/handles') {

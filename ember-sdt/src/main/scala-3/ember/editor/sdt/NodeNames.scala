@@ -98,5 +98,12 @@ private[sdt] object Numberings:
       .collect { case definition: NumberingDefinitionNode => definition }
       .toVector
 
+  /** All the definitions of the document's head. */
+  def sheetNodes(document: DocumentRead): Vector[NumberingDefinitionNode] =
+    sheetOf(document).toVector
+      .flatMap(_.children)
+      .flatMap(document.node)
+      .collect { case definition: NumberingDefinitionNode => definition }
+
   def sheetOf(document: DocumentRead): Option[NumberingSheetNode] =
     document.node(NumberingSheetNode.fixedId).collect { case sheet: NumberingSheetNode => sheet }

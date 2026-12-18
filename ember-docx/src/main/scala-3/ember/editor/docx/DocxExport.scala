@@ -164,6 +164,15 @@ object DocxExport:
       // Pictures float where the schema has pages (WL9, D-WL223).
       val floats = document.schema.knows(SectionNode.typeId) &&
         document.schema.knows(FirstSectionNode.typeId)
+      // The parts of add-ins, whose settings stand in the document's variables.
+      val ofAddIns = new DocxControls.Parts
+      // A region the layout hides stands nowhere in the body.
+      document
+        .node(ember.editor.sdt.HiddenRegionsNode.fixedId)
+        .collect { case hidden: ElementNode => hidden.children }
+        .toVector
+        .flatten
+        .foreach(_ => losses.add(DocxLossKind.DroppedContent, "a region the layout hides"))
       val pictures =
         new PictureWriter(
           mainName,
@@ -212,7 +221,8 @@ object DocxExport:
           Some(pictures),
           bookmarks = Some(bookmarks),
           fieldContext = fields,
-          review = review
+          review = review,
+          parts = ofAddIns
         )
         val existing = rels
         var content  = Vector.empty[XElem]
@@ -365,7 +375,8 @@ object DocxExport:
         Some(bookmarks),
         fields,
         Some(noteSink),
-        review
+        review,
+        ofAddIns
       ).blocks(
         document
           .node(document.rootId)
@@ -555,8 +566,9 @@ object DocxExport:
         else None
       val writtenNumbering = numbering.part()
       val wantNumbering    = numbered.isEmpty && writtenNumbering.isDefined
-      val wantSettings     = settings.isEmpty && (main.isEmpty || tracking || protection.isDefined)
-      val wantCore         = core.isEmpty && metadata.values.exists((name, _) =>
+      val wantSettings     =
+        settings.isEmpty && (main.isEmpty || tracking || protection.isDefined || !ofAddIns.isEmpty)
+      val wantCore = core.isEmpty && metadata.values.exists((name, _) =>
         DocxMetadata.elements.exists(e => e._1 == name && e._2)
       )
       val wantApp = app.isEmpty && metadata.values.exists((name, _) =>
@@ -575,7 +587,9 @@ object DocxExport:
             )
           else found
         val reviewed = if reviewing then DocxReview.withTracking(paged, tracking) else paged
-        if protecting then DocxReview.withProtection(reviewed, protection) else reviewed
+        val guarded  =
+          if protecting then DocxReview.withProtection(reviewed, protection) else reviewed
+        if DocxControls.parts(document.schema) then ofAddIns.into(guarded) else guarded
       val stylesRel = Option.when(wantStyles)(
         DocxRelationship(
           links.fresh(),

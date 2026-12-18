@@ -98,15 +98,21 @@ private[clipboard] object FragmentEditing:
         case _ => keyed
       result.id -> result
     }.toMap
-    val roots                                              = fragment.roots.map(remap)
+    val holder = holderOf(scope.document, point)
+    // What only the body takes, a section break, does not come into a cell or a region.
+    val inserted = fragment.roots.filter(id =>
+      holder == scope.document.rootId || fits(scope.document, holder, copied(remap(id)))
+    )
+    val roots                                              = inserted.map(remap)
     def insertRoots(index: Int): Either[UpdateError, Unit] = each(roots.zipWithIndex) {
       (id, offset) =>
-        val original    = fragment.roots(offset)
+        val original    = inserted(offset)
         val descendants = source.subtreeOf(original).drop(1).map(n => copied(remap(n))).toVector
-        scope.insert(scope.document.rootId, index + offset, copied(id), descendants)
+        scope.insert(holder, index + offset, copied(id), descendants)
     }
     point match
-      case Point.Children(id, offset, _) if id == scope.document.rootId =>
+      case _ if roots.isEmpty                            => Right(())
+      case Point.Children(id, offset, _) if id == holder =>
         insertRoots(offset).flatMap(_ => selectEnd(scope, roots.last))
       case Point.Text(id, offset, _)
           if fragment.openStart == 1 && fragment.openEnd == 1 &&
@@ -130,8 +136,19 @@ private[clipboard] object FragmentEditing:
           each(children.zipWithIndex)((child, n) => scope.insert(parent, at + n, copied(child)))
             .flatMap(_ => children.lastOption.map(selectEnd(scope, _)).getOrElse(Right(())))
         }
+      case Point.Text(id, offset, _) if scope.document.parentOf(id).contains(holder) =>
+        // A run between blocks has no block of its own to divide.
+        val index  = scope.document.indexOfChild(id).get
+        val length = scope.document.node(id).collect { case text: TextNode => text.text.length }
+        val split  =
+          if offset > 0 && length.exists(offset < _) then
+            scope.splitText(id, offset, reserved.nextFor(scope.document))
+          else Right(())
+        split
+          .flatMap(_ => insertRoots(if offset == 0 then index else index + 1))
+          .flatMap(_ => selectEnd(scope, roots.last))
       case _ =>
-        splitToRoot(scope, point, reserved).flatMap { (left, right) =>
+        splitTo(scope, holder, point, reserved).flatMap { (left, right) =>
           val at = scope.document.indexOfChild(right).get
           insertRoots(at).flatMap { _ =>
             // Mark the insertion end before joining. Primitive mappings carry it
@@ -155,10 +172,34 @@ private[clipboard] object FragmentEditing:
           }
         }
 
-  /** Split all containing wrappers through descriptors, never through a second document renderer.
+  /** The container blocks go into at a point: the body, or the cell, region or story around it. A
+    * paste stays inside, as it does in Word; it does not cut a table in two.
     */
-  private def splitToRoot(
+  private def holderOf(document: DocumentRead, point: Point): NodeId =
+    if Isolation.isIsolating(document, point.owner) then point.owner
+    else Isolation.of(document, point.owner).getOrElse(document.rootId)
+
+  /** Whether a node may stand in this container, as far as its own rule says. */
+  private def fits(document: Document, holder: NodeId, node: EditorNode): Boolean =
+    val alone = node match
+      case element: ElementNode => FragmentNodes.children(document, element, Vector.empty)
+      case other                => other
+    document.applyAll(Vector(Operation.Insert(holder, 0, alone, Vector.empty))).toOption.exists {
+      placed => document.schema.descriptorFor(alone).forall(accepts(_, alone, placed.document))
+    }
+
+  private def accepts[N <: EditorNode](
+      descriptor: NodeType[N],
+      node: EditorNode,
+      document: DocumentRead
+  ): Boolean = descriptor.project(node).forall(descriptor.validate(_, document).isEmpty)
+
+  /** Split all containing wrappers up to this container through descriptors, never through a second
+    * document renderer.
+    */
+  private def splitTo(
       scope: TransformScope,
+      holder: NodeId,
       point: Point,
       generator: NodeIdGenerator
   ): Either[UpdateError, (NodeId, NodeId)] =
@@ -196,7 +237,7 @@ private[clipboard] object FragmentEditing:
           _ <- each(tail)(id => scope.move(id, fresh, scope.document.childrenOf(fresh).length))
         yield ()
         error = step.left.toOption
-        if outer == current.rootId then result = Some(parent -> fresh)
+        if outer == holder then result = Some(parent -> fresh)
         else
           tail = fresh +: current.childrenOf(outer).drop(index + 1)
           parent = outer
@@ -309,12 +350,13 @@ private[clipboard] object FragmentEditing:
               moveRoots(scope, roots, parent, if offset == 0 then index else index + 1)
             )
           else
-            splitToRoot(scope, move.destination, generator).flatMap { (left, right) =>
+            val holder = holderOf(document, move.destination)
+            splitTo(scope, holder, move.destination, generator).flatMap { (left, right) =>
               for
                 _ <- moveRoots(
                   scope,
                   roots,
-                  scope.document.rootId,
+                  holder,
                   scope.document.indexOfChild(right).get
                 )
                 _ <- if empty(scope.document, left) then scope.remove(left) else Right(())

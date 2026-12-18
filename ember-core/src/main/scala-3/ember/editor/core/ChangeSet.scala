@@ -42,16 +42,21 @@ final case class ChangeSet(
     * erzeugt und dann entfernt wird, taucht in keiner der beiden Mengen auf -- fuer die Projektion
     * hat er nie existiert. Wuerde er in `removed` stehen, versuchte sie einen Knoten abzuraeumen,
     * den sie nie gemountet hat.
+    *
+    * The other way round, a node that was removed and comes back under its id was there before and
+    * is there now: it is neither removed nor created but changed and moved. A projection then keeps
+    * its view, where it would otherwise mount the node and forget it again in one commit.
     */
   def andThen(next: ChangeSet): ChangeSet =
     val createdThenRemoved = created intersect next.removed
+    val returned           = removed intersect next.created
 
     ChangeSet(
-      created = (created ++ next.created) -- createdThenRemoved,
-      updated = ((updated ++ next.updated) -- next.removed) -- created,
-      removed = (removed ++ next.removed) -- createdThenRemoved,
-      moved = ((moved ++ next.moved) -- next.removed) -- createdThenRemoved,
-      childListChanged = (childListChanged ++ next.childListChanged) -- next.removed,
+      created = ((created ++ next.created) -- createdThenRemoved) -- returned,
+      updated = (((updated ++ next.updated) -- next.removed) -- created) ++ returned,
+      removed = ((removed ++ next.removed) -- createdThenRemoved) -- returned,
+      moved = (((moved ++ next.moved) -- next.removed) -- createdThenRemoved) ++ returned,
+      childListChanged = ((childListChanged ++ next.childListChanged) -- next.removed) ++ returned,
       textSplices = mergeSplices(next),
       touchedAncestors = (touchedAncestors ++ next.touchedAncestors) -- next.removed,
       documentReplaced = documentReplaced || next.documentReplaced

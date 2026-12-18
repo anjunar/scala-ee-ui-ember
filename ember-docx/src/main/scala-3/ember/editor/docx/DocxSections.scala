@@ -390,9 +390,11 @@ private[docx] object DocxSections:
 
   /** `elements` with every section break placed: its `w:sectPr` in the paragraph before it, or in a
     * paragraph of its own where none stands before it, as Word ends a section only with a paragraph
-    * (DX3). Content controls and custom XML around blocks are entered.
+    * (DX3). Content controls and custom XML around blocks are entered. With `regions`, the
+    * paragraph behind a region takes no room and the import leaves it out ([[isBreakAlone]]): a
+    * region is followed by what its layout says.
     */
-  def attach(elements: Vector[XElem]): Vector[XElem] =
+  def attach(elements: Vector[XElem], regions: Boolean = false): Vector[XElem] =
     if !elements.exists(holdsBreak) then elements
     else
       val out           = Vector.newBuilder[XElem]
@@ -406,30 +408,56 @@ private[docx] object DocxSections:
           last match
             case Some(paragraph) if paragraph.name == Wml.w("p") && !endsSection(paragraph) =>
               last = Some(withSection(paragraph, sectPr))
-            case _ =>
+            case before =>
               flush()
-              last = Some(withSection(XElem(Wml.w("p")), sectPr))
+              val own = if regions && before.exists(DocxControls.isRegion) then hidden else bare
+              last = Some(withSection(own, sectPr))
         else
           flush()
-          last = Some(entered(element))
+          last = Some(entered(element, regions))
       }
       flush()
       out.result()
+
+  private val bare: XElem = XElem(Wml.w("p"))
+
+  // A paragraph whose mark is hidden.
+  private val hidden: XElem = XElem(
+    Wml.w("p"),
+    children = Vector(
+      XElem(
+        Wml.w("pPr"),
+        children = Vector(XElem(Wml.w("rPr"), children = Vector(Field.element("vanish"))))
+      )
+    )
+  )
+
+  /** Whether a paragraph is there for the end of a section and nothing else, as [[attach]] makes
+    * one behind a region.
+    */
+  def isBreakAlone(paragraph: XElem): Boolean = paragraph.elements match
+    case Vector(pPr) if pPr.name == Wml.w("pPr") =>
+      pPr.elements match
+        case Vector(rPr, sectPr) =>
+          sectPr.name == Wml.w("sectPr") && rPr.name == Wml.w("rPr") &&
+          rPr.elements.map(_.name) == Vector(Wml.w("vanish"))
+        case _ => false
+    case _ => false
 
   private def holdsBreak(element: XElem): Boolean =
     element.name == Break || ((element.name == Wml
       .w("sdt") || element.name == Wml.w("sdtContent") ||
       element.name == Wml.w("customXml")) && element.elements.exists(holdsBreak))
 
-  private def entered(element: XElem): XElem =
+  private def entered(element: XElem, regions: Boolean): XElem =
     if !holdsBreak(element) then element
     else if element.name == Wml.w("sdt") then
       element.copy(children = element.children.map {
         case content: XElem if content.name == Wml.w("sdtContent") =>
-          content.copy(children = attach(content.elements))
+          content.copy(children = attach(content.elements, regions))
         case other => other
       })
-    else element.copy(children = attach(element.elements))
+    else element.copy(children = attach(element.elements, regions))
 
   private def endsSection(paragraph: XElem): Boolean =
     paragraph.child(Wml.w("pPr")).exists(_.child(Wml.w("sectPr")).isDefined)

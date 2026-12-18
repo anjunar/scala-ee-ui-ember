@@ -22,7 +22,10 @@ import scala.collection.mutable
   */
 object Regions:
 
-  /** The page to edit: every region of the content is in it, the hidden ones in its head. */
+  /** The page to edit: every region of the content is in it, the hidden ones in its head. A region
+    * without content has an empty paragraph or an empty text to write in, and a page without any
+    * region gets a first one in its rest; neither is content until somebody writes there.
+    */
   def compose(layout: Document, content: Vector[Region]): Either[SdtError, Document] =
     build(layout, content, editing = true)
 
@@ -38,15 +41,51 @@ object Regions:
     *   - A region that is nowhere on the page any more is not in the content any more.
     *   - A region the layout places and the content does not have stays out of the content while it
     *     is empty.
+    *
+    * Text outside of the regions is refused, as it would belong to no language. An editor with the
+    * module's rules has none ([[SdtExtension]]).
     */
   def split(page: Document): Either[SdtError, (Document, Vector[Region])] =
     for
       rest <- restOf(page)
       _    <- inRegions(page, rest)
+      _    <- noFreeText(page)
       places = RegionNode.all(page)
       content <- contentOf(page, places)
       layout  <- layoutOf(page, rest, places)
     yield (layout, content)
+
+  /** What the author of a page did to its regions that the other languages and the other devices
+    * have to follow.
+    */
+  def changes(page: Document): RegionChanges =
+    ComposedNode.of(page).fold(RegionChanges.none) { note =>
+      val here   = RegionNode.all(page).map(_.key).toSet
+      val joined = note.joined.filterNot(join => here(join.from))
+      val others = joined.map(_.from).toSet
+      RegionChanges(
+        joined,
+        (note.order ++ note.deleted).distinct.filterNot(key => here(key) || others(key))
+      )
+    }
+
+  /** The keys of a page's content, in its order. */
+  def order(page: Document): Vector[RegionKey] = orderOf(page, RegionNode.all(page))
+
+  /** The text of a layout or a page that stands in no region. */
+  def freeText(document: DocumentRead): Vector[NodeId] =
+    val found                   = Vector.newBuilder[NodeId]
+    def visit(id: NodeId): Unit = document.node(id) match
+      case Some(_: RegionNode)                        => ()
+      case Some(text: TextNode) if text.text.nonEmpty => found += id
+      case Some(element: ElementNode)                 => element.children.foreach(visit)
+      case _                                          => ()
+    visit(document.rootId)
+    found.result()
+
+  private def noFreeText(document: Document): Either[SdtError, Unit] =
+    val found = freeText(document)
+    if found.isEmpty then Right(()) else Left(SdtError.FreeText(found))
 
   /** The content with ids that are short and different in all its regions, as [[split]] gives it. A
     * node that names another one names it still: one of its own region if this has the id, else the
@@ -55,7 +94,7 @@ object Regions:
   def normalized(content: Vector[Region]): Vector[Region] =
     val taken     = mutable.Set.from(Region.reserved)
     val names     = content.map(region => NodeNames.short(region.nodes.map(_.id), taken))
-    val elsewhere = first(names)
+    val elsewhere = firstNames(names)
     content.zip(names).map { (region, names) =>
       Region
         .of(region.key, region.kind, region.content, region.tops, names, elsewhere ++ names)
@@ -63,7 +102,7 @@ object Regions:
     }
 
   // Where an id is in several regions, the first one's counts.
-  private def first(names: Vector[Map[NodeId, NodeId]]): Map[NodeId, NodeId] =
+  private def firstNames(names: Vector[Map[NodeId, NodeId]]): Map[NodeId, NodeId] =
     names.foldRight(Map.empty[NodeId, NodeId])((next, others) => others ++ next)
 
   // ---------------------------------------------------------------------------------------------
@@ -80,6 +119,7 @@ object Regions:
       rest <- restOf(layout)
       places = RegionNode.all(layout)
       _       <- isLayout(layout, rest, places)
+      _       <- noFreeText(layout)
       regions <- byKey(content)
       _       <- sameKinds(places, regions)
       page    <- fill(
@@ -175,18 +215,37 @@ object Regions:
         place -> Filling(region, NodeNames.kept(region.nodes.map(_.id), taken))
       }
     // Where a region stands twice, the others name the nodes of its first place.
-    val elsewhere = first(
+    val elsewhere = firstNames(
       content.flatMap(region => fillings.map(_._2).find(_.region.key == region.key)).map(_.names)
     )
 
-    val filled = fillings.flatMap { case (place, Filling(region, names)) =>
-      val references = elsewhere ++ names
-      NodeNames.withChildren(layout.schema, place, region.tops.map(names)) +:
-        region.nodes.map(NodeNames.renamed(layout.schema, _, names, references))
-    }
+    // A page with no region that can be seen has nowhere to begin.
+    val first =
+      Option.when(editing && !places.exists(!RegionNode.isHidden(_, layout)) && frames.isEmpty) {
+        RegionBlockNode.empty(
+          NodeNames.short("region-text", taken),
+          Blank.freeKey((layout.nodes.collect { case region: RegionNode => region.key }).toSet)
+        )
+      }
+
+    val filled =
+      fillings.filterNot(_._2.region.isEmpty).flatMap { case (place, Filling(region, names)) =>
+        val references = elsewhere ++ names
+        NodeNames.withChildren(layout.schema, place, region.tops.map(names)) +:
+          region.nodes.map(NodeNames.renamed(layout.schema, _, names, references))
+      }
+    val blanks =
+      if !editing then Vector.empty
+      else
+        val full = filled.iterator.map(_.id).toSet
+        (places.filterNot(RegionNode.isHidden(_, layout)) ++ frames.map(_._2) ++ first)
+          .filterNot(place => full(place.id))
+          .flatMap(Blank.filled(layout.schema, _, NodeNames.short(_, taken)))
     val lines    = frames.flatMap(_._3)
     val children =
-      frames.map((_, place, line) => line.fold(place.id)(_.id))
+      frames.map((_, place, line) => line.fold(place.id)(_.id)) ++ first.map(_.id)
+    // Without an editor's blanks, the rest's empty regions are only their places.
+    val bare = frames.map(_._2).filterNot(place => (filled ++ blanks).exists(_.id == place.id))
 
     val note = Option.when(editing)(
       ComposedNode(
@@ -210,7 +269,7 @@ object Regions:
     val parts = layout.childrenOf(head.id).filterNot(hidden) ++
       numbering.filter(_ => sheet.isEmpty).map(_.id) ++ note.map(_.id)
 
-    val changed = filled ++ lines ++ brought ++ numbering ++ note :+
+    val changed = filled ++ blanks ++ bare ++ lines ++ brought ++ numbering ++ note :+
       rest.copy(children = children) :+
       HeadNode(head.id, parts)
     val replaced = changed.iterator.map(_.id).toSet
@@ -265,31 +324,39 @@ object Regions:
     val byKey = places.groupBy(_.key)
     val order = orderOf(page, places)
     val taken = mutable.Set.from(Region.reserved)
-    val names = order.flatMap { key =>
-      val same  = byKey(key)
-      val nodes = same.map(place => place.children.flatMap(page.subtreeOf))
-      val short = NodeNames.short(nodes.head, taken)
-      // At its other places the region has the same nodes under other ids.
-      same.zip(nodes).map { (place, ids) =>
-        val others =
-          if ids.size == nodes.head.size then ids.zip(nodes.head.map(short)).toMap
-          else NodeNames.short(ids, taken)
-        place.id -> (if ids eq nodes.head then short else others)
-      }
+    val names = order.map { key =>
+      key -> NodeNames.short(Blank.content(page, byKey(key).head).flatMap(page.subtreeOf), taken)
     }.toMap
-    val references = names.values.foldLeft(Map.empty[NodeId, NodeId])(_ ++ _)
-    val read       = order.flatMap(byKey).map { place =>
-      Region.of(place.key, place.kind, page, place.children, names(place.id), references)
+    // At its other places a region has the same nodes under other ids.
+    def elements(place: RegionNode) =
+      Shape.elements(page, Blank.content(page, place).flatMap(page.subtreeOf))
+    val others = for
+      key <- order
+      first = elements(byKey(key).head).map(names(key))
+      place <- byKey(key).drop(1)
+      pair  <- elements(place).zip(first)
+    yield pair
+    val references = names.values.foldLeft(others.toMap)(_ ++ _)
+    val read       = order.map { key =>
+      val place = byKey(key).head
+      Region.of(key, place.kind, page, Blank.content(page, place), names(key), references)
     }
     for
+      _       <- sameContent(page, byKey)
       regions <- read.collectFirst { case Left(error) => error }.toLeft(read.flatMap(_.toOption))
-      _       <- sameContent(regions)
-    yield regions.distinctBy(_.key)
+    yield regions
 
-  private def sameContent(regions: Vector[Region]): Either[SdtError, Unit] =
-    regions
-      .groupBy(_.key)
-      .collect { case (key, places) if places.distinct.size > 1 => key }
+  private def sameContent(
+      page: Document,
+      byKey: Map[RegionKey, Vector[RegionNode]]
+  ): Either[SdtError, Unit] =
+    byKey
+      .collect {
+        case (key, places)
+            if places.length > 1 &&
+              places.map(place => place.kind -> Shape.of(page, place)).distinct.length > 1 =>
+          key
+      }
       .minOption
       .map(SdtError.DifferentContent(_))
       .toLeft(())
@@ -304,16 +371,13 @@ object Regions:
   // The keys of the content, in its order.
   private def orderOf(page: Document, places: Vector[RegionNode]): Vector[RegionKey] =
     val onPage = places.map(_.key).distinct
-    val before = page
-      .node(ComposedNode.fixedId)
-      .collect { case note: ComposedNode => note.order }
-      .getOrElse(Vector.empty)
-    val kept = before.filter(onPage.contains)
+    val before = ComposedNode.of(page).fold(Vector.empty)(_.order)
+    val kept   = before.filter(onPage.contains)
     // The regions of the rest share their places in the order, in the sequence they have now.
     val moving   = restKeys(page).filter(kept.contains).distinct
     val sequence = moving.iterator
     val old      = kept.map(key => if moving.contains(key) then sequence.next() else key)
-    val filled   = places.iterator.filter(_.children.nonEmpty).map(_.key).toSet
+    val filled   = places.iterator.filter(Blank.content(page, _).nonEmpty).map(_.key).toSet
     val news     = onPage.filter(key => filled(key) && !old.contains(key))
     news.foldLeft(old) { (order, key) =>
       onPage.take(onPage.indexOf(key)).reverseIterator.find(order.contains) match
@@ -328,7 +392,7 @@ object Regions:
   ): Either[SdtError, Document] =
     val content = places.iterator.flatMap(_.children).flatMap(page.subtreeOf).toSet
     val inRest  = rest.children.iterator.flatMap(page.subtreeOf).toSet
-    val note    = page.node(ComposedNode.fixedId).collect { case note: ComposedNode => note }
+    val note    = ComposedNode.of(page)
     val own     = page.nodes
       .filterNot(node => content(node.id) || inRest(node.id) || note.exists(_.id == node.id))
       .toVector

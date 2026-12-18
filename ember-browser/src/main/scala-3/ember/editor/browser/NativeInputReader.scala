@@ -88,6 +88,28 @@ final class NativeInputReader(positions: DomPositionMap, scope: BrowserScope):
 
       case None => NativeImport.Unimportable(s"`${id.value}` gibt es im Dokument nicht.", None)
 
+  /** What the browser wrote into an element without a word: its empty run, and the text that stands
+    * beside the run's element instead of in it. Chromium does that with an input method, and a
+    * phone's keyboard is one: it takes the place of the `<br>` that keeps the empty line open.
+    *
+    * Nothing is guessed here: the run is the only place the element has for text.
+    */
+  private[browser] def besideEmptyRun(document: DocumentRead): Option[NativeInputReader.Beside] =
+    for
+      native  <- scope.selection
+      anchor  <- Option(native.anchorNode).filter(scope.contains)
+      id      <- positions.nodeAt(anchor, document)
+      element <- document.node(id).collect { case element: ElementNode => element }
+      inside = document.subtreeOf(id).filter(_ != id).flatMap(document.node).toVector
+      if inside.forall {
+        case run: TextNode  => run.text.isEmpty
+        case _: ElementNode => true
+        case _              => false
+      }
+      run  <- inside.collectFirst { case run: TextNode => run.id }
+      text <- textUnder(element.id).filter(_.nonEmpty)
+    yield NativeInputReader.Beside(element.id, run, text)
+
   private def textUnder(id: NodeId): Option[String] =
     Option(positions.hostsOf(id)).filter(_.nonEmpty).map(_.map(_.textContent).mkString)
 
@@ -101,6 +123,9 @@ final class NativeInputReader(positions: DomPositionMap, scope: BrowserScope):
     plain
 
 object NativeInputReader:
+
+  /** Text beside the only, empty run of an element. */
+  private[browser] final case class Beside(element: NodeId, run: NodeId, text: String)
 
   /** The one splice that turns `before` into `after`.
     *

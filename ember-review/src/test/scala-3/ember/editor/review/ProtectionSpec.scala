@@ -231,6 +231,39 @@ final class ProtectionSpec extends AnyFlatSpec with Matchers:
     attempt(session, ReviewCommands.ToggleTracking, ()) shouldBe true
   }
 
+  "Undo" should "take back what the protection allows and nothing from before it" in {
+    val opened  = open(Vector("Erster Satz."), tracking = false)
+    val session = opened.session
+    caret(session, "p0-t", 6)
+    exec(session, RichText.InsertText, "x")
+    protect(session, EditingRestriction.Comments).isRight shouldBe true
+    range(session, "p0-t" -> 0, "p0-t" -> 6)
+    exec(session, ReviewCommands.AddComment, "Warum?")
+    exec(session, HistoryCommands.Undo)
+    CommentsNode.threads(session.document) shouldBe empty
+    exec(session, HistoryCommands.Redo)
+    CommentsNode.threads(session.document) should have size 1
+    exec(session, HistoryCommands.Undo)
+    attempt(session, HistoryCommands.Undo, ()) shouldBe true
+    paragraphTexts(session) shouldBe Vector("Ersterx Satz.")
+  }
+
+  it should "take back a tracked edit, and not what was accepted before" in {
+    val opened  = open(Vector("Erster Satz."), tracking = true)
+    val session = opened.session
+    caret(session, "p0-t", 6)
+    exec(session, RichText.InsertText, "x")
+    exec(session, ReviewCommands.AcceptAll)
+    protect(session, EditingRestriction.TrackedChanges).isRight shouldBe true
+    range(session, "p0-t" -> 0, "p0-t" -> 0)
+    exec(session, RichText.InsertText, "Ein ")
+    paragraphTexts(session) shouldBe Vector("Ein Ersterx Satz.")
+    exec(session, HistoryCommands.Undo)
+    paragraphTexts(session) shouldBe Vector("Ersterx Satz.")
+    attempt(session, HistoryCommands.Undo, ()) shouldBe true
+    ReviewOverview.of(session.document).changes shouldBe empty
+  }
+
   "Tracked changes" should "track every edit and keep tracking on" in {
     val opened  = open(Vector("Erster Satz."), tracking = false)
     val session = opened.session
@@ -249,7 +282,7 @@ final class ProtectionSpec extends AnyFlatSpec with Matchers:
     ReviewOverview.of(session.document).changes shouldBe empty
   }
 
-  "Forms" should "lock the document as read only does: Ember has no form fields" in {
+  "Forms" should "lock a document without content controls as read only does" in {
     val opened  = open(Vector("Erster Satz."), tracking = false)
     val session = opened.session
     protect(session, EditingRestriction.Forms).isRight shouldBe true

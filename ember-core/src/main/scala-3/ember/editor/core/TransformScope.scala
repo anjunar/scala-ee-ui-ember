@@ -17,6 +17,11 @@ final class TransformScope private[core] (private val transaction: Transaction):
 
   def document: Document = transaction.document
 
+  /** The document as the transaction found it: what a transform compares the draft with that has to
+    * know what an edit took away.
+    */
+  def previous: Document = transaction.previous
+
   def reject(error: EditorError): Either[UpdateError, Unit] = transaction.reject(error)
   def track(point: Point): DraftBookmark                    = transaction.track(point)
 

@@ -10,7 +10,7 @@ same key as a piece of the content, as a content control in Word does (`w:sdt`, 
 | Artifact | `com.anjunar:scala-ee-ui-ember-sdt` |
 | Platforms | Scala.js (`_sjs1_3`) and JVM (`_3`) |
 | Scala package | `ember.editor.sdt` |
-| Production dependencies | `scala-ee-ui-ember-core`, `-rich-text`, `-format`, `-json`, `-html` (`-field`, `-link`, `-list`, `-table` and `-document-formats` for tests) |
+| Production dependencies | `scala-ee-ui-ember-core`, `-rich-text`, `-format`, `-json`, `-html` (`-clipboard-core`, `-field`, `-history`, `-link`, `-list`, `-note`, `-review`, `-table` and `-document-formats` for tests) |
 
 ## Overview
 
@@ -23,7 +23,11 @@ same key as a piece of the content, as a content control in Word does (`w:sdt`, 
 | `HiddenRegionsNode` | The part of the head that holds the regions a layout leaves out on purpose |
 | `Regions` | `compose` a page to edit, `display` a page to read, `split` an edited page, `normalized` content |
 | `SdtError` | Why that does not work |
-| `SdtExtension` | The nodes as an extension |
+| `SdtExtension` | The nodes as an extension; with a generator of node ids also what an editor needs |
+| `RegionCommands`, `RegionTarget` | What an author does with regions: insert, place, release, hide, split, join, delete |
+| `Regions.changes`, `RegionChanges` | What an edited page did to its regions that the other devices and languages have to follow |
+| `RegionPlaces`, `RegionState` | Where each region of a page stands: placed, in the rest, hidden |
+| `ReturnedRegions` | The regions whose place an edit took away and that stand in the rest since |
 | `SdtJson`, `SdtHtml` | The nodes' JSON and HTML, to add to a profile, and the JSON of content |
 
 ## A page
@@ -52,7 +56,8 @@ and cross-references from one region into another.
   that change their order in the rest change it in the content; those the layout places keep their place.
 - **A region without content** in a language stays empty in the layout, and `split` does not add it to the content
   while it is.
-- **A region that is gone from the page** is gone from the content, and so from the other devices.
+- **A region that is gone from the page** is gone from the content, and so from the other devices. In an editor only
+  `RegionCommands.Delete` does that (see [Editing](#editing)).
 - **A region that stands twice** shows the same content twice. `split` refuses a page where they differ.
 - **Regions are flat**: none stands in another one. Parts of add-ins may stand in a region.
 
@@ -86,7 +91,42 @@ A layout is a document like any other. Content is written region by region:
 
 `SdtJson.encode` and `SdtJson.decode` take the profile's JSON, as `DocumentJson` does.
 
-## Not here yet
+## Editing
 
-The editor's side follows: typing in a layout makes a region, a region can be split and joined, the places of a region
-change together, and DOCX writes a region as a content control.
+`SdtExtension(generator)` keeps a page a page while somebody edits it: `split` works after every commit. It does so
+with one transform behind all others, so that the rules hold for typing, pasting, dragging and every command alike.
+
+1. **Text is always content.** Text typed into the layout joins the region in its line or becomes a region of its own.
+   The layout says that there is a heading, the content what it says.
+2. **Arranging changes this device only.** Moving, columns, spacing and backgrounds are the layout's; `split` gives the
+   content back as it was.
+3. **There is one rest, always.** Deleted it comes back; pasted a second time it is left out. Regions moved in it
+   change the reading order.
+4. **Leaving out is a decision.** `Hide` puts a region into the head of this layout, `Release` and `Place` bring it
+   back.
+5. **Deleting counts for everybody.** Deleting what is around a region, or the region on the page, sends it to the
+   rest: `ReturnedRegions.in(session)` names it, and an editor may ask whether it was meant for good. Only `Delete`
+   takes the content away.
+6. **A region may stand several times.** A change in one place is made in all of them, node by node, so that the other
+   places keep what has not changed. A copy that is changed beyond recognition, its region gone, is a region of its own.
+
+`Split` divides the caret's region: what is behind the caret is a new region, which another device shows right behind the
+first. `Join` makes one of two. Both, and `Delete`, concern the other layouts and languages:
+`Regions.changes(page)` says what happened, `RegionChanges.inLayout` and `inContent` do the same to them.
+
+Text of an input method stays where it is until it is finished; `RegionCommands.Settle` brings the page in order then,
+and before a page is split.
+
+A page whose layout is not the editor's to change is protected with `EditingRestriction.Forms` of
+[`ember-review`](../ember-review/README.md): what stands in regions can be changed, everything else is refused.
+
+## Word
+
+[`ember-docx`](../ember-docx/README.md) writes a region as a content control with the key as its tag, and the rest as one
+around the regions it shows; read again they are regions. A content control for text with a tag, made in Word, is a
+region as well. A region the layout hides stands nowhere in the document and is reported.
+
+## Related modules
+
+- [`ember-browser-sdt`](../ember-browser-sdt/README.md) — regions in the browser's document editor.
+- [`ember-docx`](../ember-docx/README.md) — regions as content controls.

@@ -84,6 +84,8 @@ val decoded = service.paste(data)
   descriptor; different metadata (e.g. a link target) is never merged. A single open paragraph made
   of text/atoms is inserted directly into the existing text context, keeping its surrounding
   heading/list/link containers.
+- **Frames** (`FrameNode` in `ember-rich-text`, the regions of a page) and cells are left behind when a range inside one
+  of them is copied; what is pasted into one stays in it.
 - Copies get new IDs; internal moves of whole nodes use `Operation.Move` and keep their IDs.
   Partial text is cut, its target tracked through primitive mappings, and the fragment inserted in
   the same transaction. An invalid target structure aborts the whole transaction.

@@ -4,7 +4,7 @@ import com.anjunar.scalaee.ui.component.Runtime
 import ember.editor.actions.ActionText
 import ember.editor.addin.{AddInHtml, PartNode}
 import ember.editor.core.*
-import ember.editor.documentcontrol.DocumentEditorView
+import ember.editor.documentcontrol.{DocumentEditorView, ViewLayer}
 import ember.editor.html.RenderProfile
 import ember.editor.input.WriteIntent
 import ember.editor.page.PageView
@@ -28,32 +28,11 @@ private[browseraddin] final class PartLayer(
     editing: AddInEditing,
     state: AddInState,
     text: ActionText
-):
-
-  private val editor                  = shown.editor
-  private val session: EditorSession  = editor.session
-  private val surface: dom.Element    = shown.surface
-  private val owner: dom.HTMLDocument =
-    shown.container.ownerDocument.asInstanceOf[dom.HTMLDocument]
-  private var listeners = Vector.empty[() => Unit]
-  private var disposed  = false
-  private var frame     = 0
+) extends ViewLayer(shown, "addins", "ember-part-layer"):
 
   AddInStyles.install(owner)
 
-  private def available: Boolean = editor.editable && !session.isDisposed
-
   private def selected: Option[PartNode] = PartContexts.selected(session)
-
-  private def keep(subscription: Subscription): Unit =
-    listeners :+= (() => subscription.dispose())
-
-  private def listen[E <: dom.Event](target: dom.EventTarget, name: String, capture: Boolean)(
-      handler: E => Unit
-  ): Unit =
-    val function: js.Function1[dom.Event, Unit] = event => handler(event.asInstanceOf[E])
-    target.addEventListener(name, function, capture)
-    listeners :+= (() => target.removeEventListener(name, function, capture))
 
   private def told(result: Either[EditorError, Unit]): Unit =
     result.left.foreach(error => editor.announce(error.message))
@@ -246,49 +225,11 @@ private[browseraddin] final class PartLayer(
   // The frame
   // ---------------------------------------------------------------------------------------------
 
-  private val root: dom.HTMLElement =
-    val element = owner.createElement("div").asInstanceOf[dom.HTMLElement]
-    element.setAttribute("data-ember-addins", "")
-    element.className = "ember-part-layer"
-    owner.body.appendChild(element)
-    element
-
-  /** The part of the window the surface shows: its box, cut by every scrolling box around it. */
-  private def visible: (Double, Double, Double, Double) =
-    val box                        = surface.getBoundingClientRect()
-    var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
-    var around: dom.Element        = surface.parentNode match
-      case element: dom.Element => element
-      case _                    => null
-    while around != null && around != owner.body do
-      val style = owner.defaultView.getComputedStyle(around)
-      if style.overflowX != "visible" || style.overflowY != "visible" then
-        val cut = around.getBoundingClientRect()
-        left = math.max(left, cut.left)
-        top = math.max(top, cut.top)
-        right = math.min(right, cut.right)
-        bottom = math.min(bottom, cut.bottom)
-      around = around.parentNode match
-        case element: dom.Element => element
-        case _                    => null
-    (left, top, math.max(left, right), math.max(top, bottom))
-
-  private def elementOf(id: NodeId): Option[dom.Element] =
-    val key = id.value.replace("\\", "\\\\").replace("\"", "\\\"")
-    Option(surface.querySelector(s"""[data-ember-node="$key"]"""))
-
-  private def redraw(): Unit =
-    if !disposed && frame == 0 then
-      frame = dom.window.requestAnimationFrame { _ =>
-        frame = 0
-        if !disposed then draw()
-      }
-
   // The bar stays the same element while the same part is selected, or a click on one of its
   // buttons would lose the button between pressing and letting go.
   private var drawn = Option.empty[(NodeId, String, dom.HTMLElement, dom.HTMLElement)]
 
-  private def draw(): Unit =
+  protected def draw(): Unit =
     val at = for
       part    <- selected.filter(_ => available)
       element <- elementOf(part.id)
@@ -296,11 +237,9 @@ private[browseraddin] final class PartLayer(
     at match
       case None              => clear()
       case Some((part, box)) =>
-        val (left, top, right, bottom) = visible
+        val shows = visible
         // The bar may stand above the first line of the surface.
-        root.style.clipPath =
-          s"polygon(${left}px ${top - PartLayer.Bar}px, ${right}px ${top - PartLayer.Bar}px, " +
-            s"${right}px ${bottom}px, ${left}px ${bottom}px)"
+        cutTo(shows, PartLayer.Bar)
         val label        = AddInHtml.label(addIns.registry, part.payload)
         val (edges, bar) = drawn match
           case Some((id, words, edges, bar)) if id == part.id && words == label => (edges, bar)
@@ -317,16 +256,11 @@ private[browseraddin] final class PartLayer(
         edges.style.height = s"${box.height + 4}px"
         // Above the part; over its first line where the window has no room above.
         val above = box.top - PartLayer.Bar
-        place(bar, math.max(left, box.left - 2), if above >= 0 then above else math.max(0, box.top))
-
-  private def place(element: dom.HTMLElement, left: Double, top: Double): Unit =
-    element.style.left = s"${left}px"
-    element.style.top = s"${top}px"
-
-  private def element(tag: String, style: String): dom.HTMLElement =
-    val made = owner.createElement(tag).asInstanceOf[dom.HTMLElement]
-    made.className = style
-    made
+        place(
+          bar,
+          math.max(shows.left, box.left - 2),
+          if above >= 0 then above else math.max(0, box.top)
+        )
 
   private def barOf(part: PartNode, label: String): dom.HTMLElement =
     val bar = element("div", "ember-part-bar")
@@ -337,33 +271,17 @@ private[browseraddin] final class PartLayer(
     name.title = text("part-keys")
     bar.appendChild(name)
     if formOf(part).isDefined then
-      bar.appendChild(button("settings", text("part-settings"), () => open(part.id)))
-    bar.appendChild(button("delete", text("part-delete"), () => editing.delete(session, text)))
+      bar.appendChild(action("settings", text("part-settings"), () => open(part.id)))
+    bar.appendChild(action("delete", text("part-delete"), () => editing.delete(session, text)))
     bar
 
-  private def button(
+  private def action(
       key: String,
       label: String,
       run: () => Either[EditorError, Unit]
   ): dom.HTMLElement =
-    val made = element("button", "ember-part-bar__button")
-    made.setAttribute("type", "button")
+    val made = button("ember-part-bar__button", label)(run)
     made.setAttribute("data-part-action", key)
-    made.textContent = label
-    // The document keeps the focus, and with it the selection the button is about.
-    made.addEventListener(
-      "mousedown",
-      ((event: dom.Event) => event.preventDefault()): js.Function1[dom.Event, Unit]
-    )
-    made.addEventListener(
-      "click",
-      (
-          (_: dom.Event) =>
-            if available then
-              told(run())
-              editor.refreshCommands()
-      ): js.Function1[dom.Event, Unit]
-    )
     made
 
   private def clear(): Unit =
@@ -373,36 +291,18 @@ private[browseraddin] final class PartLayer(
     }
     drawn = None
 
-  keep(session.onCommit(_ => redraw()))
   shown.view match
     case paged: PageView => keep(paged.onLayout(() => redraw()))
     case _               => ()
-  listen[dom.Event](owner, "scroll", capture = true)(_ => redraw())
-  listen[dom.Event](owner.defaultView, "resize", capture = false)(_ => redraw())
-
-  // A part grows when its data is there: the frame follows its element.
-  private val sizes =
-    val observer = js.Dynamic.global.ResizeObserver
-    if js.isUndefined(observer) then None
-    else
-      val made = js.Dynamic.newInstance(observer)((() => redraw()): js.Function0[Unit])
-      made.observe(surface)
-      Some(made)
 
   showPane()
   redraw()
 
-  def dispose(): Unit =
-    if !disposed then
-      disposed = true
-      if frame != 0 then dom.window.cancelAnimationFrame(frame)
+  override def dispose(): Unit =
+    if !isDisposed then
       closeDialog(refocus = false)
       closePane()
-      sizes.foreach(_.disconnect())
-      listeners.foreach(_())
-      listeners = Vector.empty
-      clear()
-      if root.parentNode != null then root.parentNode.removeChild(root)
+      super.dispose()
 
 private[browseraddin] object PartLayer:
 

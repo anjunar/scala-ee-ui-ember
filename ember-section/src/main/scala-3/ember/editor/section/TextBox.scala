@@ -50,7 +50,9 @@ object TextBoxNode extends ElementNodeType[TextBoxNode]:
 
   /** Whether a story may hold a text box: the body, a header or a footer. */
   def allowedIn(document: DocumentRead, story: NodeId): Boolean =
-    story == document.rootId || document.node(story).exists(_.isInstanceOf[HeaderFooterNode])
+    // The head itself: text it keeps aside and nobody sees, a region a layout hides.
+    story == document.rootId || document.headId.contains(story) ||
+      document.node(story).exists(_.isInstanceOf[HeaderFooterNode])
 
   /** It stands among the inline content of a text block of the body, a header or a footer, and
     * holds blocks.

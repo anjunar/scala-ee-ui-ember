@@ -84,7 +84,13 @@ object SdtJson:
     ): Either[EncodeError, Vector[(String, JsonValue)]] =
       Right(
         Vector("order" -> strings(node.order.map(_.value))) ++
-          node.numberings.map(ids => "numberings" -> strings(ids.map(_.value)))
+          node.numberings.map(ids => "numberings" -> strings(ids.map(_.value))) ++
+          Option.when(node.joined.nonEmpty)(
+            "joined" -> JsonValue.arr(
+              node.joined.map(join => strings(Vector(join.from.value, join.into.value)))
+            )
+          ) ++
+          Option.when(node.deleted.nonEmpty)("deleted" -> strings(node.deleted.map(_.value)))
       )
 
     def decode(
@@ -99,7 +105,28 @@ object SdtJson:
           .fold(Right(None))(_ =>
             read("numberings", payload, context.path)(NumberingId.parse).map(Some(_))
           )
-      yield ComposedNode(id, order, numberings)
+        joined <-
+          if payload.get("joined").isEmpty then Right(Vector.empty) else joins(payload, context)
+        deleted <-
+          if payload.get("deleted").isEmpty then Right(Vector.empty)
+          else read("deleted", payload, context.path)(RegionKey.parse)
+      yield ComposedNode(id, order, numberings, joined, deleted)
+
+    private def joins(
+        payload: JsonValue.Obj,
+        context: DecodeContext
+    ): Either[DecodeError, Vector[RegionJoin]] =
+      val at = context.path.field("joined")
+      payload
+        .required("joined", context.path)
+        .flatMap(_.asArray(at))
+        .flatMap(all(_) { (value, index) =>
+          val place = at.index(index)
+          value.asArray(place).flatMap(names(_, place)(RegionKey.parse)).flatMap {
+            case Vector(from, into) => Right(RegionJoin(from, into))
+            case _ => Left(DecodeError.InvalidValue("A join names two regions.", place))
+          }
+        })
 
     private def strings(values: Vector[String]): JsonValue =
       JsonValue.arr(values.map(JsonValue.Str(_)))
@@ -110,14 +137,19 @@ object SdtJson:
       payload
         .required(name, at)
         .flatMap(_.asArray(at.field(name)))
-        .flatMap(all(_) { (value, index) =>
-          val place = at.field(name).index(index)
-          value
-            .asString(place)
-            .flatMap(text =>
-              parse(text).toRight(DecodeError.InvalidValue(s"Not a name: `$text`", place))
-            )
-        })
+        .flatMap(names(_, at.field(name))(parse))
+
+    private def names[A](values: Vector[JsonValue], at: DiagnosticPath)(
+        parse: String => Option[A]
+    ): Either[DecodeError, Vector[A]] =
+      all(values) { (value, index) =>
+        val place = at.index(index)
+        value
+          .asString(place)
+          .flatMap(text =>
+            parse(text).toRight(DecodeError.InvalidValue(s"Not a name: `$text`", place))
+          )
+      }
 
   /** The nodes of layouts, to add to a profile's JSON. */
   val json: JsonSupport =

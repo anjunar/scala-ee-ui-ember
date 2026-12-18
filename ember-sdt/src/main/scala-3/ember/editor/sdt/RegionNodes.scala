@@ -9,7 +9,7 @@ import ember.editor.richtext.*
   * In a layout it is empty. [[Regions.compose]] puts the content of one language into it, and
   * [[Regions.split]] takes it out again. Regions are flat: none stands in another one.
   */
-sealed trait RegionNode extends ElementNode:
+sealed trait RegionNode extends FillInNode:
   def key: RegionKey
   def kind: RegionKind
 
@@ -29,6 +29,22 @@ object RegionNode:
       case region: RegionNode => region
     }
 
+  /** The region the caret is in, or the moving end of a selection. */
+  def atCaret(document: DocumentRead, selection: Option[Selection]): Option[RegionNode] =
+    caretOf(document, selection).flatMap(point =>
+      document.node(point.owner) match
+        case Some(region: RegionNode) => Some(region)
+        case _                        => around(document, point.owner)
+    )
+
+  private[sdt] def caretOf(document: DocumentRead, selection: Option[Selection]): Option[Point] =
+    selection.flatMap {
+      case range: RangeSelection => Some(range.focus)
+      case nodes: NodeSelection  =>
+        nodes.nodes.headOption.filter(document.contains).map(Point.childrenBefore(_, 0))
+      case _ => None
+    }
+
   /** What is the same for both kinds: no region in a region, and none outside the page's body but
     * for the hidden ones.
     */
@@ -41,6 +57,11 @@ object RegionNode:
       case None if Flow.storyOf(document, node.id) != document.rootId =>
         reject(s"The region `${node.key.value}` stands in the page's body.")
       case None => Vector.empty
+
+  /** Whether a node belongs in a line: a field is one by its marks. */
+  private[sdt] def isInline(node: EditorNode): Boolean = node match
+    case _: (MarkedNode | InlineElementNode | OpaqueElementNode) => true
+    case _                                                       => false
 
   private[sdt] def isHidden(node: RegionNode, document: DocumentRead): Boolean =
     document.parentOf(node.id).contains(HiddenRegionsNode.fixedId)
@@ -134,7 +155,9 @@ object RegionInlineNode extends ElementNodeType[RegionInlineNode]:
   * It is empty in a layout. In a composed page it holds a [[RegionBlockNode]] for each region of
   * blocks, and a paragraph with a [[RegionInlineNode]] for each region of text.
   */
-final case class RegionRestNode(id: NodeId, children: Vector[NodeId]) extends IsolatingElementNode
+final case class RegionRestNode(id: NodeId, children: Vector[NodeId])
+    extends IsolatingElementNode
+    with FrameNode
 
 object RegionRestNode extends ElementNodeType[RegionRestNode]:
 
@@ -222,11 +245,17 @@ object HiddenRegionsNode extends ElementNodeType[HiddenRegionsNode]:
   *   the keys of the content, in its order
   * @param numberings
   *   the numbering definitions the layout had of its own; `None` if it had no numbering sheet
+  * @param joined
+  *   the regions the author joined to others
+  * @param deleted
+  *   the regions the author deleted
   */
 final case class ComposedNode(
     id: NodeId,
     order: Vector[RegionKey],
-    numberings: Option[Vector[NumberingId]]
+    numberings: Option[Vector[NumberingId]],
+    joined: Vector[RegionJoin] = Vector.empty,
+    deleted: Vector[RegionKey] = Vector.empty
 ) extends HeadPartNode
 
 object ComposedNode extends NodeType[ComposedNode]:
@@ -235,6 +264,10 @@ object ComposedNode extends NodeType[ComposedNode]:
 
   /** The node id of the note, in every composed page. */
   val fixedId: NodeId = NodeId("ember.sdt.composed")
+
+  /** The note of a page, if it has one. */
+  def of(document: DocumentRead): Option[ComposedNode] =
+    document.node(fixedId).collect { case note: ComposedNode => note }
 
   def project(node: EditorNode): Option[ComposedNode] = node match
     case composed: ComposedNode => Some(composed)

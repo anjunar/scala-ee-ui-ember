@@ -239,7 +239,7 @@ private[docx] object DocxReview:
         case other        => other
       })
 
-  /** The marks of a piece of a line; a link has none of its own. */
+  /** The marks of a piece of a line; a link and a region have none of their own. */
   def marksOf(inline: Inline): MarkSet = inline match
     case Inline.Text(_, marks)       => marks
     case Inline.Break(_, marks)      => marks
@@ -248,9 +248,11 @@ private[docx] object DocxReview:
     case Inline.Note(_, _, marks)    => marks
     case Inline.Picture(_, _, marks) => marks
     case box: Inline.TextBox         => box.marks
+    case part: Inline.Part           => part.marks
     case _: Inline.Link              => MarkSet.empty
+    case _: Inline.Region            => MarkSet.empty
 
-  /** A piece of a line with `marks` in place of its own; a link stays as it is. */
+  /** A piece of a line with `marks` in place of its own; a link and a region stay as they are. */
   def withMarks(inline: Inline, marks: MarkSet): Inline = inline match
     case Inline.Text(text, _)             => Inline.Text(text, marks)
     case Inline.Break(kind, _)            => Inline.Break(kind, marks)
@@ -259,7 +261,9 @@ private[docx] object DocxReview:
     case Inline.Note(kind, blocks, _)     => Inline.Note(kind, blocks, marks)
     case Inline.Picture(read, drawing, _) => Inline.Picture(read, drawing, marks)
     case box: Inline.TextBox              => box.copy(marks = marks)
+    case part: Inline.Part                => part.copy(marks = marks)
     case link: Inline.Link                => link
+    case region: Inline.Region            => region
 
   /** `inline` with `mark`, on every piece of it. */
   def marked(inline: Inline, mark: TextMark): Inline = inline match
@@ -267,6 +271,8 @@ private[docx] object DocxReview:
     case Inline.Break(kind, marks)            => Inline.Break(kind, marks + mark)
     case foreign: Inline.Foreign              => foreign.copy(marks = foreign.marks + mark)
     case Inline.Link(target, children)        => Inline.Link(target, children.map(marked(_, mark)))
+    case Inline.Region(key, children)         => Inline.Region(key, children.map(marked(_, mark)))
+    case part: Inline.Part                    => part.copy(marks = part.marks + mark)
     case Inline.Field(read, marks)            => Inline.Field(read, marks + mark)
     case Inline.Note(kind, blocks, marks)     => Inline.Note(kind, blocks, marks + mark)
     case Inline.Picture(read, drawing, marks) => Inline.Picture(read, drawing, marks + mark)
@@ -381,6 +387,8 @@ private[docx] final class ReviewPass(
           row.copy(cells = row.cells.map(cell => cell.copy(blocks = blocks(cell.blocks))))
         )
       )
+    case region: Block.Region   => region.copy(blocks = blocks(region.blocks))
+    case rest: Block.Rest       => rest.copy(blocks = blocks(rest.blocks))
     case section: Block.Section =>
       section.copy(stories =
         section.stories.map(story =>
@@ -437,23 +445,28 @@ private[docx] final class ReviewPass(
           movesTo.remove(tag.stripPrefix("moveToRangeEnd:"))
         else out += annotated(foreign)
       case Inline.Link(target, children) => out += Inline.Link(target, line(children))
+      case Inline.Region(key, children)  => out += Inline.Region(key, line(children))
       case other                         => out += annotated(other)
     }
     // From the last to the first, so that a split leaves the places before it as they were.
     points.reverseIterator.foreach((at, thread) => anchor(out, at, thread))
     val pieces = joined(out.toVector)
-    // A change does not cross the edge of a link: what stands in a link, and what stands between
-    // two, is a part of its own (D-WL205).
-    if !pieces.exists(_.isInstanceOf[Inline.Link]) then pieces
+    // A change does not cross the edge of a link or of a region: what stands in one, and what
+    // stands between two, is a part of its own (D-WL205).
+    if !pieces.exists(holds) then pieces
     else
       var part = ""
       pieces.map {
-        case link: Inline.Link =>
+        case holder if holds(holder) =>
           val inside = review.part()
           part = review.part()
-          apart(link, inside)
+          apart(holder, inside)
         case other => if part.isEmpty then other else apart(other, part)
       }
+
+  private def holds(inline: Inline): Boolean = inline match
+    case _: (Inline.Link | Inline.Region) => true
+    case _                                => false
 
   /** Pieces side by side of one author's change of one kind at one time are one change (D-WL206):
     * Word may write as one run what Ember holds as pieces, and the export writes each piece as a
@@ -491,9 +504,9 @@ private[docx] final class ReviewPass(
         )
       case other => other
     items.map {
-      case link: Inline.Link =>
+      case holder if holds(holder) =>
         before = MarkSet.empty
-        link
+        holder
       case inline =>
         val marks = DocxReview.marksOf(inline)
         if !marks.markIds.exists(ReviewMarks.changeIds) then
@@ -529,6 +542,8 @@ private[docx] final class ReviewPass(
       case Inline.Picture(read, drawing, marks) => Inline.Picture(read, drawing, split(marks))
       case box: Inline.TextBox                  => box.copy(marks = split(box.marks))
       case Inline.Link(target, children)        => Inline.Link(target, children.map(apart(_, part)))
+      case Inline.Region(key, children)         => Inline.Region(key, children.map(apart(_, part)))
+      case found: Inline.Part                   => found.copy(marks = split(found.marks))
 
   /** `inline` in the open comment ranges, its moves named. */
   private def annotated(inline: Inline): Inline =
@@ -541,7 +556,9 @@ private[docx] final class ReviewPass(
       case Inline.Field(read, marks)            => Inline.Field(read, named(marks))
       case Inline.Picture(read, drawing, marks) => Inline.Picture(read, drawing, named(marks))
       case box: Inline.TextBox                  => box.copy(marks = named(box.marks))
+      case part: Inline.Part                    => part.copy(marks = named(part.marks))
       case link: Inline.Link                    => link
+      case region: Inline.Region                => region
     if open.isEmpty then withMoves
     else
       val threads = open.valuesIterator.toSet
@@ -572,6 +589,8 @@ private[docx] final class ReviewPass(
       case Inline.Picture(read, drawing, marks) => Inline.Picture(read, drawing, add(marks))
       case box: Inline.TextBox                  => box.copy(marks = add(box.marks))
       case Inline.Link(target, children) => Inline.Link(target, children.map(withRefs(_, threads)))
+      case Inline.Region(key, children)  => Inline.Region(key, children.map(withRefs(_, threads)))
+      case part: Inline.Part             => part.copy(marks = add(part.marks))
 
   /** A comment without a range on the character after `at`, else on the one before it. */
   private def anchor(out: mutable.ArrayBuffer[Inline], at: Int, thread: NodeId): Unit =

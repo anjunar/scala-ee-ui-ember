@@ -56,6 +56,26 @@ final class SdtFormatsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "keep what a draft remembers of joined and deleted regions" in {
+    val page = new PageEditor(
+      plain,
+      Vector("a", "b", "c", "d").map(name => block(name, paragraph(s"p-$name", name)))
+    )
+    page.caretIn("a")
+    page.run(RegionCommands.Join) shouldBe CommandResult.Handled
+    page.run(RegionCommands.Delete, keyed("c")) shouldBe CommandResult.Handled
+    val draft = page.page
+    val json  = DocumentJson
+      .encodeToString(draft, page.json)
+      .fold(errors => fail(errors.map(_.render).mkString("; ")), identity)
+    json should include(""""joined":[["b","a"]],"deleted":["c"]""")
+    val back = DocumentJson
+      .decodeString(json, draft.schema, page.json)
+      .fold(errors => fail(errors.map(_.render).mkString("; ")), _.document)
+    ComposedNode.of(back) shouldBe ComposedNode.of(draft)
+    Regions.changes(back) shouldBe Regions.changes(draft)
+  }
+
   it should "refuse what is not the content of a page, and say where" in {
     def refused(source: String): String =
       SdtJson

@@ -304,6 +304,11 @@ object DocxImport:
         new ReviewRead(commentReader.fold(Map.empty[String, NodeId])(_.threadOf))
       )
       val anchored = scala.collection.mutable.HashSet.empty[NodeId]
+      // The parts of add-ins, where the schema has them: their settings are the document's variables.
+      val addInParts =
+        if DocxControls.parts(schema) then
+          DocxControls.partsOf(trees.get(Role.Settings).map(_._2), losses)
+        else Map.empty
       // Word has no comments in headers and footers: there the import leaves them out, and the
       // thread nothing else holds is lost.
       def reviewed(blocks: Vector[Block], comments: Boolean = true): Vector[Block] =
@@ -330,7 +335,8 @@ object DocxImport:
           styleNames = styleNames,
           noteStory = noteStory,
           review = reviewRead,
-          commentStory = commentStory
+          commentStory = commentStory,
+          parts = addInParts
         )
       // The notes parts, where the schema has notes (DX3, D-WL188): their notes are read where the
       // body refers to them.
@@ -371,7 +377,8 @@ object DocxImport:
         notes = noteReader,
         tocNames = Option.when(fielded)(scala.collection.mutable.HashMap.empty[String, Int]),
         review = reviewRead,
-        textBoxes = sectioned && schema.knows(TextBoxNode.typeId)
+        textBoxes = sectioned && schema.knows(TextBoxNode.typeId),
+        parts = addInParts
       )
       val body            = documentTree.child(Wml.w("body"))
       val bodyChildren    = body.toVector.flatMap(_.elements)
@@ -382,7 +389,8 @@ object DocxImport:
       // The bookmarks only the tables of contents name are theirs, which the export makes anew.
       val read = reviewed(
         Fields.withoutBookmarks(
-          new BodyReader(context).blocks(content, Vector.empty, top = true),
+          new BodyReader(context, DocxControls.regions(schema))
+            .blocks(content, Vector.empty, top = true),
           context.tocNames.fold(Set.empty)(
             Fields.ownedByTocs(_, Vector(documentTree), xmlOf.values)
           ),
@@ -592,10 +600,11 @@ object DocxImport:
           node(part, Wml.NumberingType, DocxPartContent.Xml(XmlWriter.write(tree)), merged = true)
         },
         trees.get(Role.Settings).map { (part, tree) =>
-          val clean = tree.copy(children = tree.children.filterNot {
+          val bare = tree.copy(children = tree.children.filterNot {
             case element: XElem => element.name == Wml.w("rsids")
             case _              => false
           })
+          val clean = if DocxControls.parts(schema) then DocxControls.withoutParts(bare) else bare
           node(
             part,
             pkg.contentType(part).getOrElse(Wml.SettingsType),

@@ -1,5 +1,6 @@
 package ember.editor.docx
 
+import ember.editor.addin.{PartBlockNode, PartInlineNode, PartPayload}
 import ember.editor.core.*
 import ember.editor.document.{ForeignBlockNode, ForeignDisplay, ForeignInlineNode, ForeignPayload}
 import ember.editor.field.{FieldKind, FieldNode, ReferenceShow, TocNode}
@@ -9,6 +10,7 @@ import ember.editor.link.{LinkNode, LinkTarget, LinkUrlPolicy}
 import ember.editor.note.{NoteKind, NoteNode}
 import ember.editor.richtext.{BreakKind, BreakNode}
 import ember.editor.review.{Deleted, FormatChanged, Inserted, ParagraphDeleted, ParagraphInserted, Reformatted, TextBlockKind}
+import ember.editor.sdt.{RegionBlockNode, RegionInlineNode, RegionKey, RegionRestNode}
 import ember.editor.section.{HeaderFooterNode, SectionNode, TextBoxNode}
 import ember.editor.table.{ColumnAlignment, TableCellNode, TableNode, TableRowNode}
 
@@ -54,6 +56,12 @@ private[docx] enum Inline:
     */
   case TextBox(box: TextBoxRead, blocks: Vector[Block], marks: MarkSet, fallback: Inline)
 
+  /** A region of a layout in a line, with its content. */
+  case Region(key: RegionKey, children: Vector[Inline])
+
+  /** A part of an add-in in a line. */
+  case Part(payload: PartPayload, marks: MarkSet)
+
 /** Blocks as the import reads them, before they have node ids. */
 private[docx] enum Block:
   case Paragraph(
@@ -77,6 +85,15 @@ private[docx] enum Block:
 
   /** A table of contents: the paragraphs of a `TOC` field (D-WL186). */
   case Toc(spec: ember.editor.field.TocSpec)
+
+  /** A region of a layout, with its content. */
+  case Region(key: RegionKey, blocks: Vector[Block])
+
+  /** The place of a layout for the regions it does not place, with what it shows. */
+  case Rest(blocks: Vector[Block])
+
+  /** A part of an add-in that stands as a block. */
+  case Part(payload: PartPayload, format: Vector[FormatProperty])
 
 /** A header or footer as the import reads it. */
 private[docx] final case class StoryBlocks(
@@ -115,7 +132,9 @@ private[docx] final class ReadContext(
     val commentStory: Boolean = false,
     /** Whether the text boxes of the story are mapped: the body's, where the schema has them (WL9).
       */
-    val textBoxes: Boolean = false
+    val textBoxes: Boolean = false,
+    /** The parts of add-ins the document's variables hold, by their number. */
+    val parts: Map[String, PartPayload] = Map.empty
 ):
 
   /** The key of a style a field names, by its name or its key (DX3). */
@@ -141,8 +160,11 @@ private[docx] final class ReadContext(
 /** The body of a WordprocessingML document to Ember's blocks (docs/WORD-LEVEL-PLAN.md, appendix B
   * and G.5): paragraphs and runs mapped, what wraps them kept as wrappers, the rest kept where it
   * stands as foreign objects (F-WL4-13).
+  *
+  * @param regions
+  *   whether a content control may be a region of a layout: in the body, where the schema has them
   */
-private[docx] final class BodyReader(context: ReadContext):
+private[docx] final class BodyReader(context: ReadContext, regions: Boolean = false):
 
   import BodyReader.*
 
@@ -166,9 +188,19 @@ private[docx] final class BodyReader(context: ReadContext):
   ): Vector[Block] =
     val out     = Vector.newBuilder[Block]
     var pending = leading // markers between blocks, for the next paragraph
+    // Whether a region stands before: the export ends a section behind one with a paragraph of its
+    // own, which is none of the document's.
+    var behind = false
     children.foreach { child =>
-      val local = if child.name.namespace == Wml.W then child.name.local else ""
+      val local  = if child.name.namespace == Wml.W then child.name.local else ""
+      val region = behind
+      behind = false
       local match
+        case "p" if region && top && context.sections && DocxSections.isBreakAlone(child) =>
+          child
+            .child(Wml.w("pPr"))
+            .flatMap(_.child(Wml.w("sectPr")))
+            .foreach(found => out += Block.SectionEnd(found))
         case "p" =>
           // A paragraph of the body that ends a section: its `w:sectPr` becomes a section break
           // after it (DX3).
@@ -189,6 +221,26 @@ private[docx] final class BodyReader(context: ReadContext):
           out += paragraph(bare, wraps, pending)
           pending = Vector.empty
           sectPr.foreach(found => out += Block.SectionEnd(found))
+        case "sdt" if DocxControls.part(child, context.parts).isDefined =>
+          DocxControls.part(child, context.parts).foreach {
+            case Control.Part(payload) =>
+              // The format of the part is that of the paragraph with its words.
+              val format = DocxControls
+                .contentOf(child)
+                .find(_.name == Wml.w("p"))
+                .map(paragraph(_, wraps, Vector.empty))
+                .fold(blockWrap(wraps).toVector)(p =>
+                  p.format.filterNot(_.isInstanceOf[PendingFormatChange]) ++
+                    p.style.map(ParagraphStyle(_))
+                )
+              out += Block.Part(payload, format)
+            case _ => ()
+          }
+        case "sdt" if regionOf(child, wraps).isDefined =>
+          val (block, end) = regionBlock(child, regionOf(child, wraps).get, top)
+          out += block
+          end.foreach(out += _)
+          behind = end.isEmpty
         case "sdt" =>
           val content = child.child(Wml.w("sdtContent")).toVector.flatMap(_.elements)
           val inner   =
@@ -231,6 +283,54 @@ private[docx] final class BodyReader(context: ReadContext):
           out += foreignBlock(child, Drawings.display(child, context.media), wraps)
     }
     Fields.tocs(trailing(out.result(), pending, wraps), context)
+
+  // Regions are flat, and a layout has one rest.
+  private var inRegion = false
+  private var restRead = false
+
+  /** The region or the rest a control is, where it can be one: in the body, outside of other
+    * regions and of every wrapper.
+    */
+  private def regionOf(control: XElem, wraps: Vector[DocxWrapper]): Option[Control] =
+    if !regions || inRegion || wraps.nonEmpty then None
+    else
+      DocxControls.region(control).filter {
+        case Control.Rest => !restRead
+        case _            => true
+      }
+
+  private def within[A](region: Boolean)(read: => A): A =
+    val before = inRegion
+    inRegion = before || region
+    try read
+    finally inRegion = before
+
+  /** A region of blocks or the rest, and the end of a section its last paragraph holds: a region
+    * has no sections in it.
+    */
+  private def regionBlock(
+      control: XElem,
+      found: Control,
+      top: Boolean
+  ): (Block, Option[Block]) =
+    if found == Control.Rest then restRead = true
+    val inner = within(found != Control.Rest)(
+      blocks(DocxControls.contentOf(control), Vector.empty, top = top)
+    )
+    val end  = inner.lastOption.filter(_.isInstanceOf[Block.SectionEnd])
+    val held = inner.filterNot(_.isInstanceOf[Block.SectionEnd])
+    (held.length + end.size until inner.length).foreach(_ =>
+      context.losses.add(DocxLossKind.DroppedProperty, "w:sectPr inside a region")
+    )
+    val content = held match
+      case Vector(Block.Paragraph(format, None, Vector(), mark))
+          if format.isEmpty && mark.isEmpty =>
+        Vector.empty
+      case other => other
+    val block = found match
+      case Control.Region(key) => Block.Region(key, content)
+      case _                   => Block.Rest(content)
+    (block, end)
 
   /** `built` with markers that stood after its last block: in its last paragraph, or in one of
     * their own.
@@ -382,7 +482,24 @@ private[docx] final class BodyReader(context: ReadContext):
       local match
         case "r"         => run(child, wraps)
         case "hyperlink" => link(child, wraps, inLink)
-        case "sdt"       =>
+        case "sdt" if DocxControls.part(child, context.parts).isDefined =>
+          DocxControls.part(child, context.parts).toVector.collect { case Control.Part(payload) =>
+            val words = inlines(DocxControls.contentOf(child), wraps, inLink)
+            Inline.Part(
+              payload,
+              words
+                .collectFirst { case text: Inline.Text => text.marks }
+                .getOrElse(wrapMarks(wraps))
+            )
+          }
+        case "sdt" if regionOf(child, wraps).exists(_ != Control.Rest) =>
+          regionOf(child, wraps).toVector.collect { case Control.Region(key) =>
+            val content = within(region = true)(
+              inlines(DocxControls.contentOf(child), Vector.empty, inLink)
+            )
+            Inline.Region(key, Fields.lines(content, context, inLink))
+          }
+        case "sdt" =>
           wrapped(
             child,
             child.child(Wml.w("sdtContent")).toVector.flatMap(_.elements),
@@ -774,6 +891,15 @@ private[docx] object Blocks:
           val inner = inlines(children)
           nodes += LinkNode(id, inner, target)
           id
+        case Inline.Region(key, children) =>
+          val id    = ids.next()
+          val inner = inlines(children)
+          nodes += RegionInlineNode(id, key, inner)
+          id
+        case Inline.Part(payload, marks) =>
+          val id = ids.next()
+          nodes += PartInlineNode(id, payload, marks)
+          id
         case Inline.Note(kind, content, marks) =>
           val id    = ids.next()
           val inner = content.map(block)
@@ -899,6 +1025,17 @@ private[docx] object Blocks:
         val id = ids.next()
         nodes += TocNode(id, spec)
         id
+      case Block.Region(key, content) =>
+        val id = ids.next()
+        nodes += RegionBlockNode(id, key, content.map(block))
+        id
+      case Block.Rest(content) =>
+        nodes += RegionRestNode(RegionRestNode.fixedId, content.map(block))
+        RegionRestNode.fixedId
+      case Block.Part(payload, format) =>
+        val id = ids.next()
+        nodes += PartBlockNode(id, payload, FormatSet.from(groups.format(format)))
+        id
     // A header or footer: its blocks, an empty paragraph where it has none (D-WL161).
     def story(read: StoryBlocks): NodeId =
       val id       = ids.next()
@@ -945,7 +1082,9 @@ private[docx] object Blocks:
         case Inline.TextBox(_, content, marks, _) =>
           add(wrapsOf(marks))
           content.foreach(block)
-        case Inline.Link(_, children) => children.foreach(inline)
+        case Inline.Link(_, children)   => children.foreach(inline)
+        case Inline.Region(_, children) => children.foreach(inline)
+        case Inline.Part(_, marks)      => add(wrapsOf(marks))
       def block(item: Block): Unit = item match
         case Block.Paragraph(format, _, items, _) =>
           add(blockWrapsOf(format))
@@ -963,6 +1102,9 @@ private[docx] object Blocks:
         case Block.Section(_, stories) => stories.foreach(_.blocks.foreach(block))
         case Block.SectionEnd(_)       => ()
         case Block.Toc(_)              => ()
+        case Block.Region(_, content)  => content.foreach(block)
+        case Block.Rest(content)       => content.foreach(block)
+        case Block.Part(_, format)     => add(blockWrapsOf(format))
       blocks.foreach(block)
       order.iterator.zipWithIndex.map((group, index) => group -> s"g${index + 1}").toMap
 
@@ -1001,6 +1143,8 @@ private[docx] object Blocks:
       case note: Inline.Note       => note.copy(marks = marks(note.marks))
       case box: Inline.TextBox     => box.copy(marks = marks(box.marks))
       case link: Inline.Link       => link.copy(children = link.children.map(inline))
+      case region: Inline.Region   => region.copy(children = region.children.map(inline))
+      case part: Inline.Part       => part.copy(marks = marks(part.marks))
 
   /** Bookmarks as the targets of references (DX3, D-WL184). */
   object Bookmarks:
@@ -1018,8 +1162,9 @@ private[docx] object Blocks:
       case _                       => true
 
     private def flat(items: Vector[Inline]): Vector[Inline] = items.flatMap {
-      case link: Inline.Link => flat(link.children)
-      case other             => Vector(other)
+      case link: Inline.Link     => flat(link.children)
+      case region: Inline.Region => flat(region.children)
+      case other                 => Vector(other)
     }
 
     private def tag(item: Inline): String = item match

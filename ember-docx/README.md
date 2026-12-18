@@ -11,7 +11,7 @@ on a server.
 | Artifact | `com.anjunar:scala-ee-ui-ember-docx` |
 | Platforms | Scala.js (`_sjs1_3`) and JVM (`_3`) |
 | Scala package | `ember.editor.docx` |
-| Production dependencies | `scala-ee-ui-ember-document-formats`, `-section`, `-note`, `-field`, `-review` and what they depend on (`-history` for tests) |
+| Production dependencies | `scala-ee-ui-ember-document-formats`, `-section`, `-note`, `-field`, `-review`, `-addin`, `-sdt` and what they depend on (`-history` for tests) |
 
 This is DX1 to DX4 of [the Word-level plan](../docs/WORD-LEVEL-PLAN.md) (section 5.10, appendix B; the evidence in
 appendices P, Q, T and U).
@@ -93,6 +93,14 @@ pictures in the body (`wp:anchor` as `Floating`, the file's anchor written back 
 text boxes (`wps:txbx`) as `TextBoxNode`, their fallback kept while it says what the box says. A text box whose
 content holds notes, comments, other boxes, floating drawings, a section's end or tracked changes stays a foreign
 object; a floating picture outside the body stays in its line.
+
+Since 3.6, where the profile has them, regions of a page ([`ember-sdt`](../ember-sdt/README.md)) and parts of add-ins
+([`ember-addin`](../ember-addin/README.md)) are content controls. A control for text in the body whose tag is the key of
+a region is that region; one in a region, around other content controls' wrappers, bound to data or for a date, a list
+or a picture stays what the file says. An empty region shows its name as the control's placeholder, which is no content
+when it comes back. A part is a locked control with its words in it, its settings a variable of the document
+(`w:docVars`); without its variable, as after a program that drops them, it comes back as its words. A section that ends
+behind a region ends in a paragraph of its own without height, which the import leaves out again.
 
 What Ember maps is written back into the elements the file had: a value Ember does not change is written as the
 file wrote it, so that a document read and written again is the same file in everything Ember did not touch.

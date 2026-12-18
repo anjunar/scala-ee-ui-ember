@@ -62,9 +62,14 @@ object DocumentFragment:
         case _                => Set.empty[NodeId]
       // The story the selection is in, whose top stands in for the fragment's root (C-WL16): a copy
       // inside a note is the note's blocks, not the body paragraph around the note, and a copy in a
-      // header under the head is the header's blocks.
+      // header under the head is the header's blocks. A copy of text inside one isolated container,
+      // a cell or a region, is that container's blocks in the same way, not a table around them.
       val top = range
-        .map((start, _) => Flow.storyOfPoint(document, start))
+        .map((start, end) =>
+          isolating(document, start)
+            .filter(isolating(document, end).contains)
+            .getOrElse(Flow.storyOfPoint(document, start))
+        )
         .orElse(
           selected.toVector
             .sortWith((left, right) =>
@@ -75,7 +80,12 @@ object DocumentFragment:
             .map(Flow.storyOf(document, _))
         )
         .getOrElse(document.rootId)
-      val kept                       = Map.empty[NodeId, EditorNode]
+      val kept = Map.empty[NodeId, EditorNode]
+      // What a range has of a frame (a region) that it leaves behind: its content, in its place.
+      val framed                          = Map.empty[NodeId, Vector[NodeId]]
+      def taken(children: Vector[NodeId]) = children.flatMap(id =>
+        framed.getOrElse(id, if kept.contains(id) then Vector(id) else Vector.empty)
+      )
       def whole(id: NodeId): Boolean =
         if selected.nonEmpty then
           selected.contains(id) || document.ancestorsOf(id).exists(selected.contains)
@@ -89,8 +99,7 @@ object DocumentFragment:
           }
       document.subtreeOf(top).flatMap(document.node).toVector.reverse.foreach {
         case story if story.id == top =>
-          kept(document.rootId) =
-            RootNode(document.rootId, document.childrenOf(top).filter(kept.contains))
+          kept(document.rootId) = RootNode(document.rootId, taken(document.childrenOf(top)))
         case text: TextNode =>
           if whole(text.id) then kept(text.id) = text
           else
@@ -103,8 +112,9 @@ object DocumentFragment:
                 if until > from then
                   kept(text.id) = text.copy(text = text.text.substring(from, until))
             }
-        case element: ElementNode =>
-          val children = element.children.filter(kept.contains)
+        case frame: FrameNode if range.isDefined => framed(frame.id) = taken(frame.children)
+        case element: ElementNode                =>
+          val children = taken(element.children)
           if children.nonEmpty || whole(element.id) then
             kept(element.id) = FragmentNodes.children(document, element, children)
         case atom => if whole(atom.id) then kept(atom.id) = atom
@@ -134,6 +144,11 @@ object DocumentFragment:
         .left
         .map(v => ClipboardError(v.map(_.render).mkString("; ")))
         .flatMap(create(_, edges._1, edges._2))
+
+  /** The innermost isolated container a point lies in. */
+  private def isolating(document: Document, point: Point): Option[NodeId] =
+    if Isolation.isIsolating(document, point.owner) then Some(point.owner)
+    else Isolation.of(document, point.owner)
 
   /** The heads a copy of `body` may carry, the narrowest first.
     *

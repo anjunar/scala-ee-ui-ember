@@ -2,6 +2,8 @@ package ember.editor.review
 
 import ember.editor.core.*
 import ember.editor.document.ForeignInlineNode
+import ember.editor.format.{NumberingDefinitionNode, NumberingSheetNode}
+import ember.editor.richtext.FillInNode
 
 import scala.util.Random
 
@@ -19,7 +21,10 @@ enum EditingRestriction(val wordName: String):
   /** Every edit is tracked: tracking stays on, and no change is accepted or rejected. */
   case TrackedChanges extends EditingRestriction("trackedChanges")
 
-  /** Filling in forms. Ember has no form fields: it treats the document as read-only. */
+  /** Filling in forms: what stands in the document's content controls can be changed, the regions
+    * of a page for one ([[FillInNode]]), and the editable ranges. Without any, the document is
+    * read.
+    */
   case Forms extends EditingRestriction("forms")
 
 object EditingRestriction:
@@ -273,6 +278,8 @@ enum ProtectionError extends EditorError:
       "The document is protected: only comments can be added, outside its editable ranges."
     case Protected(EditingRestriction.TrackedChanges) =>
       "The document is protected: every change is tracked, and none is accepted or rejected."
+    case Protected(EditingRestriction.Forms) =>
+      "The document is protected: only its content controls can be filled in, and its editable ranges."
     case Protected(_) =>
       "The document is protected: it can only be read, outside its editable ranges."
     case WrongPassword    => "The password is not the protection's."
@@ -326,17 +333,28 @@ private[review] object Permission:
 
 /** The document as a protection locks it (D-WL245): tokens without node ids of everything outside
   * the ranges `editor` may write, and of the head but the protection itself; with comments allowed,
-  * without the comments and their ranges. An edit the restriction allows leaves it as it was.
+  * without the comments and their ranges; with forms to fill in, without what stands in them and
+  * without the numbering a list in them brings. An edit the restriction allows leaves it as it was.
   */
 private[review] object LockedView:
 
   private val Blank = NodeId("ember.review.locked")
 
-  def of(document: DocumentRead, comments: Boolean, editor: Author): Vector[Any] =
-    val out     = Vector.newBuilder[Any]
-    var text    = Option.empty[(StringBuilder, MarkSet)]
-    var open    = Option.empty[String]
-    def flush() =
+  /** @param original
+    *   the document before the edit: a numbering definition it does not have is the form's
+    */
+  def of(
+      document: DocumentRead,
+      restriction: EditingRestriction,
+      editor: Author,
+      original: DocumentRead
+  ): Vector[Any] =
+    val comments = restriction == EditingRestriction.Comments
+    val forms    = restriction == EditingRestriction.Forms
+    val out      = Vector.newBuilder[Any]
+    var text     = Option.empty[(StringBuilder, MarkSet)]
+    var open     = Option.empty[String]
+    def flush()  =
       text.foreach((builder, marks) => out += (builder.result() -> marks))
       text = None
     def add(token: Any): Unit =
@@ -352,7 +370,10 @@ private[review] object LockedView:
           add("written" -> range)
         case _ =>
           node match
-            case _: ProtectionNode             => ()
+            case _: ProtectionNode                                                  => ()
+            case _: NumberingDefinitionNode if forms && !original.contains(id)      => ()
+            case sheet: NumberingSheetNode if forms && !original.contains(sheet.id) =>
+              document.childrenOf(id).foreach(visit)
             case _: CommentsNode if comments   => ()
             case run: TextNode if open.isEmpty =>
               val marks = if comments then withoutComments(run.marks) else run.marks
@@ -364,7 +385,8 @@ private[review] object LockedView:
             case _: TextNode => ()
             case other       =>
               if open.isEmpty then add("open" -> blank(document, other, comments))
-              document.childrenOf(id).foreach(visit)
+              if !forms || !other.isInstanceOf[FillInNode] then
+                document.childrenOf(id).foreach(visit)
               if open.isEmpty then add("close")
     }
     visit(document.rootId)
@@ -445,9 +467,7 @@ private[review] object Protection:
           if (origin != Origin.User && origin != Origin.History) || !candidate.documentChanged ||
             candidate.fields(Unprotecting)
           then None
-          else if candidate.changes.documentReplaced ||
-            !ProtectionNode.of(candidate.document).contains(protection)
-          then refused
+          else if !ProtectionNode.of(candidate.document).contains(protection) then refused
           else
             val after = candidate.document
             protection.restriction match
@@ -457,9 +477,9 @@ private[review] object Protection:
                 then refused
                 else None
               case restriction =>
-                val comments = restriction == EditingRestriction.Comments
-                val editor   = authors.current
-                if LockedView.of(before, comments, editor) != LockedView.of(after, comments, editor)
-                then refused
+                val editor                     = authors.current
+                def locked(document: Document) =
+                  LockedView.of(document, restriction, editor, before)
+                if locked(before) != locked(after) then refused
                 else None
   }
