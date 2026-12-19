@@ -3,6 +3,8 @@ package ember.editor.actions
 import ember.editor.core.*
 import ember.editor.input.{ChordBindings, KeyChord}
 import ember.editor.inputsupport.StandardInput
+import ember.editor.list.{ListCommands, ListItemNode, ListKind}
+import ember.editor.table.{TableCellNode, TableCommands, TableNode, TableSize, Tables}
 import ember.editor.toolbar.*
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -74,6 +76,32 @@ final class ShortcutHintsSpec extends AnyFunSuite:
     assert(press(fixture, ShortcutHints.chord("find-replace").get, () => opened += 1))
     assert(opened == 1)
     assert(fixture.form("find-replace").isRight)
+
+  test("Tab goes through the cells of a table, also from a list in one, and adds a row at its end"):
+    val fixture = RibbonFixture("Hallo")
+    val session = fixture.session
+    fixture.caret("t0", 5)
+    session.dispatch(TableCommands.InsertTable, TableSize(1, 2, header = false)): Unit
+    def cell = Tables.contextAt(session.document, session.selection).map(at => (at.row, at.column))
+    def rows = session.document.nodes.collectFirst { case table: TableNode =>
+      table.children.length
+    }
+    val (on, back) = (KeyChord("Tab", false, false, false), KeyChord("Tab", false, true, false))
+    assert(cell == Some((0, 0)))
+    session.dispatch(ListCommands.ToggleList, ListKind.Unordered): Unit
+    assert(session.document.nodes.exists(_.isInstanceOf[ListItemNode]))
+    assert(press(fixture, on) && cell == Some((0, 1)))
+    assert(press(fixture, back) && cell == Some((0, 0)))
+    assert(press(fixture, on) && press(fixture, on))
+    assert(cell == Some((1, 0)) && rows == Some(2))
+    assert(session.document.nodes.collect { case text: TextNode => text.text }.mkString == "Hallo")
+
+  test("Tab outside of a table moves a list item, and is a character in a paragraph"):
+    val fixture = RibbonFixture("Hallo")
+    val tab     = KeyChord("Tab", false, false, false)
+    fixture.caret("t0", 5)
+    assert(press(fixture, tab))
+    assert(fixture.runs("p0").map(_.text).mkString == "Hallo\t")
 
   test("The platforms' own keys are no key of a table, and each has its item"):
     val fixture = RibbonFixture("Hallo")

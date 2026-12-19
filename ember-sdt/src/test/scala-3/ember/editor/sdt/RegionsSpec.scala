@@ -4,6 +4,7 @@ import ember.editor.core.*
 import ember.editor.field.*
 import ember.editor.format.*
 import ember.editor.richtext.*
+import ember.editor.table.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -108,6 +109,28 @@ final class RegionsSpec extends AnyFlatSpec with Matchers:
     words(page, NodeId("a")) shouldBe ""
     Regions.split(page) shouldBe Right((placed, Vector(title)))
     right(Regions.display(placed, Vector(title))).childrenOf(NodeId("a")) shouldBe empty
+  }
+
+  it should "keep its empty lines from a reader, but for the one a cell has to have" in {
+    val cells = Vector(
+      TableCellNode(NodeId("c1"), Vector(NodeId("l2"), NodeId("a"))),
+      TableCellNode(NodeId("c2"), Vector(NodeId("l3")))
+    )
+    val table = Vector(
+      TableNode(
+        NodeId("t"),
+        Vector(NodeId("t-row")),
+        header = false,
+        Vector.fill(2)(ColumnAlignment.Default)
+      ),
+      TableRowNode(NodeId("t-row"), cells.map(_.id))
+    ) ++ cells ++ Vector("l2", "l3").flatMap(paragraph(_, "")) :+ region("a", "intro")
+    val placed = placing(paragraph("l1", ""), table)
+    val shown  = right(Regions.display(placed, Vector(intro)))
+    Vector("l1", "l2", "l3").map(id => shown.contains(NodeId(id))) shouldBe
+      Vector(false, false, true)
+    words(shown, shown.rootId) shouldBe "FirstSecond"
+    right(Regions.compose(placed, Vector(intro))).contains(NodeId("l1")) shouldBe true
   }
 
   it should "have a first region to write in where there is none" in {

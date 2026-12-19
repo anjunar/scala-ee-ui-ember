@@ -5,6 +5,7 @@ import ember.editor.format.*
 import ember.editor.input.*
 import ember.editor.list.{ListCommands, ListItemNode}
 import ember.editor.richtext.RichText
+import ember.editor.table.{CellDirection, TableCommands, Tables}
 
 /** The keys of the Word profile, in the neutral tables both platforms read
   * (docs/WORD-LEVEL-PLAN.md, 5.12, XT-WL3). Placed before the standard tables, they decide where
@@ -31,18 +32,28 @@ object DocumentInput:
       case KeyChord("3", true, false, true)  => style(DefaultTemplate.heading(3))
     }
 
-  /** Tab as in Word: a list item moves a level, anywhere else a tab character is typed. Shift+Tab
-    * moves a list item back. Only with a tab policy that lets the editor keep Tab, and Escape, then
-    * Tab, still leaves it.
+  /** Tab as in Word: in a table it goes to the next cell, with a new row behind the last one; a
+    * list item moves a level, and anywhere else a tab character is typed. Shift+Tab goes to the
+    * cell before, or moves a list item back. Only with a tab policy that lets the editor keep Tab,
+    * and Escape, then Tab, still leaves it.
     */
   val tab: ChordBindings =
     ChordBindings.of {
       case KeyChord("Tab", false, false, false) =>
         session =>
-          if inList(session) then session.dispatch(ListCommands.Indent)
+          if inTable(session) then session.dispatch(TableCommands.MoveToCell, CellDirection.Next)
+          else if inList(session) then session.dispatch(ListCommands.Indent)
           else session.dispatch(RichText.InsertText, "\t")
-      case KeyChord("Tab", false, true, false) => session => session.dispatch(ListCommands.Outdent)
+      case KeyChord("Tab", false, true, false) =>
+        session =>
+          if inTable(session) then
+            session.dispatch(TableCommands.MoveToCell, CellDirection.Previous)
+          else session.dispatch(ListCommands.Outdent)
     }
+
+  /** Whether the caret, or the cells selected, are in a table. */
+  private def inTable(session: EditorSession): Boolean =
+    Tables.contextAt(session.document, session.selection).isDefined
 
   /** Whether the caret is in a list item. */
   private def inList(session: EditorSession): Boolean =

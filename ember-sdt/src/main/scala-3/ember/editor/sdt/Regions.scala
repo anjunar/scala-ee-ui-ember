@@ -29,9 +29,11 @@ object Regions:
   def compose(layout: Document, content: Vector[Region]): Either[SdtError, Document] =
     build(layout, content, editing = true)
 
-  /** The page to show: without the hidden regions and without what [[split]] needs. */
+  /** The page to show: without the hidden regions, without the empty lines that are in a layout for
+    * its author to write in, and without what [[split]] needs.
+    */
   def display(layout: Document, content: Vector[Region]): Either[SdtError, Document] =
-    build(layout, content, editing = false)
+    build(withoutLines(layout), content, editing = false)
 
   /** The layout and the content of a page.
     *
@@ -132,6 +134,22 @@ object Regions:
         editing
       )
     yield page
+
+  // A cell keeps one, as it has to have a block.
+  private def withoutLines(layout: Document): Document =
+    val lines = layout
+      .subtreeOf(layout.rootId)
+      .flatMap(layout.node)
+      .collect { case line: ParagraphNode if Blank.isLine(layout, line) => line.id }
+      .toVector
+      .groupBy(layout.parentOf)
+      .toVector
+      .collect {
+        case (Some(holder), lines) if RegionPlaces.isHolder(layout, holder) =>
+          if lines.length == layout.childrenOf(holder).length then lines.tail else lines
+      }
+      .flatten
+    layout.applyAll(lines.map(Operation.Remove(_))).fold(_ => layout, _.document)
 
   private def restOf(document: Document): Either[SdtError, RegionRestNode] =
     document

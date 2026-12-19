@@ -17,9 +17,13 @@ private[sdt] object Blank:
       case RegionKind.Inline => silent(document, tops)
       case RegionKind.Block  =>
         tops.flatMap(document.node) match
-          case Vector(only: ParagraphNode) => only.format.isEmpty && silent(document, only.children)
+          case Vector(only: ParagraphNode) => isLine(document, only)
           case _                           => false
     if blank then Vector.empty else tops
+
+  /** Whether this paragraph is an empty line without a format. */
+  def isLine(document: DocumentRead, line: ParagraphNode): Boolean =
+    line.format.isEmpty && silent(document, line.children)
 
   private def silent(document: DocumentRead, line: Vector[NodeId]): Boolean =
     line.flatMap(document.node).forall {
