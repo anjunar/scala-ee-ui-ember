@@ -13,7 +13,8 @@ import ember.editor.json.JsonSupport
   */
 final case class AddInManifest(id: AddInId, version: String, name: String)
 
-/** A module of an application in Ember's documents: the parts it offers, without a view.
+/** A module of an application in Ember's documents: the parts it offers and the records it has,
+  * without a view.
   *
   * A document stores parts by their names and settings, and this says what they mean. The same
   * value serves the editor, a page and a server that checks what it stores. Views, ribbon and panes
@@ -27,6 +28,9 @@ trait AddIn:
   def manifest: AddInManifest
 
   def parts: Vector[PartType[?]] = Vector.empty
+
+  /** The kinds of records documents can be written for. */
+  def sources: Vector[RecordSource] = Vector.empty
 
   /** Nodes of its own, for the rare add-in whose content has an inside the editor edits. Most need
     * none: a part covers what only the add-in changes. A document with such nodes does not load
@@ -104,6 +108,11 @@ final class AddInRegistry private (
 
   def addInOf(key: PartKey): Option[AddIn] = byKey.get(key).map(_._1)
 
+  /** The kind of records of this name, with its add-in. */
+  def source(kind: String): Option[(AddIn, RecordSource)] = addIns.iterator
+    .flatMap(addIn => addIn.sources.iterator.filter(_.kind == kind).map(addIn -> _))
+    .nextOption()
+
   /** The parts an application offers, in the order of its add-ins. */
   def offered(filter: AddInFilter): Vector[(AddIn, PartType[?])] =
     for
@@ -126,12 +135,14 @@ object AddInRegistry:
 
   val empty: AddInRegistry = new AddInRegistry(Vector.empty, Map.empty)
 
-  /** The registry of these add-ins. Two add-ins of one id, two parts of one key and a part that
-    * does not carry its add-in's id are mistakes of the application and throw.
+  /** The registry of these add-ins. Two add-ins of one id, two parts of one key, a part that does
+    * not carry its add-in's id, two kinds of records of one name and two fields of one name in a
+    * kind are mistakes of the application and throw.
     */
   def of(addIns: Iterable[AddIn]): AddInRegistry =
-    val all   = addIns.toVector
-    val parts = all.flatMap(addIn => addIn.parts.map(part => (addIn, part)))
+    val all     = addIns.toVector
+    val parts   = all.flatMap(addIn => addIn.parts.map(part => (addIn, part)))
+    val sources = all.flatMap(_.sources)
 
     val problems =
       repeated(all.map(_.manifest.id.value)).map(id => s"the add-in `$id` is there twice") ++
@@ -139,7 +150,13 @@ object AddInRegistry:
         parts.collect {
           case (addIn, part) if part.key.addIn != addIn.manifest.id =>
             s"the part `${part.key}` belongs to another add-in than `${addIn.manifest.id.value}`"
-        }
+        } ++
+        repeated(sources.map(_.kind)).map(kind => s"the records `$kind` are there twice") ++
+        sources.flatMap(source =>
+          repeated(source.fields.map(_.name)).map(name =>
+            s"the records `${source.kind}` have the field `$name` twice"
+          )
+        )
     if problems.nonEmpty then
       throw EditorContractViolation(
         problems.mkString("The add-ins do not fit together: ", ", ", ".")

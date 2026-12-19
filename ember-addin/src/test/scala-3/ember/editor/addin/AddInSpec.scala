@@ -113,6 +113,38 @@ final class AddInSpec extends AnyFlatSpec with Matchers:
   private def open(blocks: (String, String)*): Opened = new Opened(shop, body(blocks*))
 
   // -------------------------------------------------------------------------------------------
+  // The records of an add-in
+  // -------------------------------------------------------------------------------------------
+
+  private def records(id: String, kinds: RecordSource*): AddIn = new AddIn:
+    val manifest                               = AddInManifest(AddInId(id), "1", id)
+    override val sources: Vector[RecordSource] = kinds.toVector
+
+  private val product =
+    RecordSource("shop-product", "Products", Vector(RecordField("title", "Title")))
+
+  "The kinds of records" should "be found by their name, with the add-in they belong to" in {
+    val (library, store) =
+      (records("library", RecordSource("book", "Books", Vector.empty)), records("store", product))
+    val known = AddInRegistry(library, store)
+    known.source("shop-product") shouldBe Some(store -> product)
+    known.source("book").map(_._1) shouldBe Some(library)
+    known.source("film") shouldBe None
+    product.field("title").map(_.title) shouldBe Some("Title")
+    product.field("price") shouldBe None
+    ShopAddIn.sources shouldBe empty
+  }
+
+  it should "be there once, and so should the fields of each" in {
+    def problem(addIns: AddIn*): String =
+      (the[EditorContractViolation] thrownBy AddInRegistry(addIns*)).getMessage
+    problem(records("one", product), records("two", product)) should
+      include("the records `shop-product` are there twice")
+    problem(records("one", product.copy(fields = product.fields ++ product.fields))) should
+      include("the records `shop-product` have the field `title` twice")
+  }
+
+  // -------------------------------------------------------------------------------------------
   // An add-in this application does not have
   // -------------------------------------------------------------------------------------------
 

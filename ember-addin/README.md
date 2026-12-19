@@ -23,6 +23,7 @@ rule that keeps settings readable, and their JSON and HTML. It shows nothing and
 | `PartBlockNode`, `PartInlineNode`, `PartNode.all` | The two nodes all parts are (`ember.addin.block/1`, `ember.addin.inline/1`), and every part of a document |
 | `AddInRegistry`, `PartReading` | The add-ins an application knows, and what a payload means to it: known, unknown, newer or invalid |
 | `AddInFilter` | Which of the known parts an application offers to its authors |
+| `RecordSource`, `RecordField` | A kind of records documents are written for, and what they can say of one |
 | `AddInCommands`, `PartChange` | Insert a part, change its settings |
 | `AddInExtension` | The nodes, the commands and the rule as an extension; `all` adds the add-ins' own |
 | `AddInJson`, `AddInHtml` | The JSON and the HTML, to add to a profile |
@@ -99,6 +100,21 @@ session.dispatch(AddInCommands.ChangePart, PartChange.of(node, ProductList, Prod
 `check` is not part of the rule. It says what an author still has to do, such as choosing a product; a form shows it
 and an application may ask for it before it publishes.
 
+## Records
+
+An add-in may have records that one document is written for, such as the products of a shop:
+
+```scala
+override val sources = Vector(
+  RecordSource("shop-product", "Products", Vector(RecordField("title", "Title"), RecordField("price", "Price")))
+)
+```
+
+What the document says of the record are Ember's merge fields (`FieldKind.MergeField("title")`), which the
+application fills with one record's values as it does a letter: `MailMerge.letter` of
+[`ember-merge`](../ember-merge/README.md). `AddInRegistry.source` finds a kind by its name; the name is the
+application's own, and two kinds of one name do not fit together.
+
 ## Where a part goes
 
 A block part goes before the caret's block when the caret is at its start or the block is empty, else after it; after
@@ -116,7 +132,7 @@ libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin" % "3.6.0"
 
 ## Tests
 
-On both platforms: `AddInSpec` (27: a document with parts of an unknown add-in unchanged through JSON, edits, deletion
+On both platforms: `AddInSpec` (32: kinds of records; a document with parts of an unknown add-in unchanged through JSON, edits, deletion
 and undo; 200 random payloads through JSON; known, older, newer and invalid settings; duplicates; names and bounds;
 inserting a block and an inline part at every kind of place; changing one as one step; the rule and what it lets
 through; where parts may stand; HTML; the clipboard between two documents).
