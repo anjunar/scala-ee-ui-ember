@@ -45,6 +45,8 @@ final case class PartBlockNode(
 ) extends PartNode
     with FormattedNode:
 
+  override def isBlock: Boolean = true
+
   def withPayload(payload: PartPayload): PartBlockNode = copy(payload = payload)
   def withFormat(format: FormatSet): PartBlockNode     = copy(format = format)
 

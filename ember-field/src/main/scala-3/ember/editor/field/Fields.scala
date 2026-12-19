@@ -141,7 +141,8 @@ final case class TocSpec(levels: Int = 3, pageNumbers: Boolean = true, links: Bo
 /** A table of contents (docs/WORD-LEVEL-PLAN.md, 5.6; D-WL168): a block atom whose entries are
   * derived from the headings and the pages, never stored.
   */
-final case class TocNode(id: NodeId, spec: TocSpec = TocSpec()) extends AtomNode
+final case class TocNode(id: NodeId, spec: TocSpec = TocSpec()) extends AtomNode:
+  override def isBlock: Boolean = true
 
 object TocNode extends NodeType[TocNode]:
 

@@ -68,6 +68,8 @@ final case class ForeignBlockNode(
 ) extends ForeignObjectNode
     with FormattedNode:
 
+  override def isBlock: Boolean = true
+
   def withFormat(format: FormatSet): ForeignBlockNode = copy(format = format)
 
 object ForeignBlockNode extends NodeType[ForeignBlockNode]:

@@ -8,6 +8,7 @@ import ember.editor.history.{History, HistoryCommands}
 import ember.editor.html.*
 import ember.editor.json.*
 import ember.editor.richtext.*
+import ember.editor.table.{TableCellNode, TableNode, TableRowNode}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -436,6 +437,27 @@ final class AddInSpec extends AnyFlatSpec with Matchers:
     opened.session
       .update(_.insert(root, 1, PartInlineNode(NodeId("i"), PartPayload.of(Price))): Unit)
       .isLeft shouldBe true
+  }
+
+  it should "stand in the cell of a table, a part in a line in a paragraph there" in {
+    val cells = Vector("c0", "c1").map(NodeId(_))
+    val table = Vector(
+      TableNode(NodeId("t"), Vector(NodeId("r"))),
+      TableRowNode(NodeId("r"), cells)
+    ) ++ cells.flatMap(cell =>
+      TableCellNode(cell, Vector(NodeId(s"${cell.value}-p"))) +: paragraph(s"${cell.value}-p", "")
+    )
+    val opened = new Opened(shop, RootNode(root, Vector(NodeId("t"))) +: table)
+    opened.session
+      .update { tx =>
+        tx.insert(cells(0), 0, PartBlockNode(NodeId("b"), shoes)): Unit
+        tx.insert(cells(1), 0, PartInlineNode(NodeId("i"), PartPayload.of(Price))): Unit
+      }
+      .fold(error => fail(error.render), identity)
+    val document = opened.session.document
+    document.childrenOf(cells(0)) shouldBe Vector(NodeId("b"), NodeId("c0-p"))
+    document.parentOf(NodeId("i")).flatMap(document.node) shouldBe a[Some[?]]
+    document.parentOf(NodeId("i")).flatMap(document.node).get shouldBe a[ParagraphNode]
   }
 
   // -------------------------------------------------------------------------------------------

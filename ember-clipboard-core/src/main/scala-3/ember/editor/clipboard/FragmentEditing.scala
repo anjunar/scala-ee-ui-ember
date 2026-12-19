@@ -334,8 +334,7 @@ private[clipboard] object FragmentEditing:
           val inline = roots.forall(r =>
             document.node(r).exists {
               case _: InlineElementNode | _: TextNode => true
-              case _: ThematicBreakNode               => false
-              case _: AtomNode                        => true
+              case atom: AtomNode                     => !atom.isBlock
               case _                                  => false
             }
           )

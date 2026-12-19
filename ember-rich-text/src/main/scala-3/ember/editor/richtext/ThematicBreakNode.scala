@@ -16,6 +16,8 @@ final case class ThematicBreakNode(id: NodeId, format: FormatSet = FormatSet.emp
     extends AtomNode
     with FormattedNode:
 
+  override def isBlock: Boolean = true
+
   def withFormat(format: FormatSet): ThematicBreakNode = copy(format = format)
 
 /** The descriptor of a thematic break. */

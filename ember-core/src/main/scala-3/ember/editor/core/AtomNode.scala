@@ -6,4 +6,9 @@ package ember.editor.core
   * Teilbereiche. Eine Bildunterschrift ist ein fachlicher Container, nicht ein impliziter UI-Slot
   * eines atomaren Blatts.
   */
-trait AtomNode extends EditorNode
+trait AtomNode extends EditorNode:
+
+  /** Whether it stands between blocks, as a rule or a table of contents does. Others stand in a
+    * line, as a picture does, and get a paragraph where they come among blocks.
+    */
+  def isBlock: Boolean = false

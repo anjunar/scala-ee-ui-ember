@@ -100,8 +100,7 @@ private[table] object TableNormalization:
         def isInline(id: NodeId): Boolean = document.node(id) match
           case Some(_: TextNode)          => true
           case Some(_: InlineElementNode) => true
-          case Some(_: ThematicBreakNode) => false
-          case Some(_: AtomNode)          => true
+          case Some(atom: AtomNode)       => !atom.isBlock
           case _                          => false
 
         val start = node.children.indexWhere(isInline)
