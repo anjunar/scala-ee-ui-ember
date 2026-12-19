@@ -482,6 +482,86 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
   }
 
   // ---------------------------------------------------------------------------------------------
+  // Blocks that stand alone
+  // ---------------------------------------------------------------------------------------------
+
+  /** A table with a header is a block of its own here, as a part of an add-in is on a page. */
+  private def apart(content: Vector[Region], blocks: Vector[EditorNode]*): PageEditor =
+    new PageEditor(
+      layout(blocks.toVector),
+      content,
+      standsAlone = {
+        case table: TableNode => table.header
+        case _                => false
+      }
+    )
+
+  private val piece: Vector[EditorNode] =
+    val table = columns("x", paragraph("cell", "Piece"))
+    table.updated(0, table.head.asInstanceOf[TableNode].copy(header = true))
+
+  private def bring(page: PageEditor, parent: String, index: Int): Unit =
+    page.edit(scope => scope.insert(NodeId(parent), index, piece.head, piece.tail): Unit)
+
+  private val told = "table<tablerow<tablecell<Piece>>>"
+
+  "A block that stands alone" should "divide the text it comes between" in {
+    val page = apart(all, placed("intro"), rest)
+    bring(page, page.place("intro").value, 1)
+    page.outline should fullyMatch regex
+      s"""intro\\[First\\] r-\\w+\\[$told\\] r-\\w+\\[Second\\] rest\\(.*\\)"""
+    page.contentNow.map(_._2) shouldBe Vector("Title", "First", "Piece", "Second", "More")
+    page.undo()
+    page.outline shouldBe "intro[First Second] rest(title[Title] more[More])"
+    page.redo()
+    page.contentNow.map(_._2) shouldBe Vector("Title", "First", "Piece", "Second", "More")
+  }
+
+  it should "leave the text its name, whether it comes before or after it" in {
+    val page = apart(all, placed("intro"), rest)
+    bring(page, page.place("intro").value, 0)
+    page.outline should fullyMatch regex
+      s"""r-\\w+\\[$told\\] intro\\[First Second\\] rest\\(.*\\)"""
+    val behind = apart(all, placed("intro"), rest)
+    bring(behind, behind.place("intro").value, 2)
+    behind.outline should fullyMatch regex
+      s"""intro\\[First Second\\] r-\\w+\\[$told\\] rest\\(.*\\)"""
+  }
+
+  it should "take the place of an empty region" in {
+    val page = apart(Vector(block("intro"), more), placed("intro"), placed("more"), rest)
+    bring(page, page.place("intro").value, 0)
+    page.outline shouldBe s"intro[$told] more[More] rest()"
+  }
+
+  it should "keep the empty line behind it where there is no other" in {
+    val page = apart(Vector(block("intro"), more), placed("more"), placed("intro"), rest)
+    bring(page, page.place("intro").value, 0)
+    page.outline should fullyMatch regex
+      s"""more\\[More\\] intro\\[$told\\] r-\\w+\\[_\\] rest\\(\\)"""
+    // It is there to write in, and it is no content before somebody does.
+    page.contentNow.map(_._2) shouldBe Vector("Piece", "More")
+    page.caretIn(RegionNode.all(page.page).last.key.value)
+    page.write("After")
+    page.contentNow.map(_._2) shouldBe Vector("Piece", "After", "More")
+  }
+
+  it should "be a region where the layout has it, and one in the rest" in {
+    val page = apart(all, columns("t", empty("a"), empty("b")), rest)
+    bring(page, "t-1", 0)
+    page.outline should include regex s"""tablecell<r-\\w+\\[$told\\] _>"""
+    val last = apart(all, rest)
+    bring(last, RegionRestNode.fixedId.value, 1)
+    last.contentNow.map(_._2) shouldBe Vector("Title", "Piece", "First|Second", "More")
+  }
+
+  it should "stay in a region where nobody brought it" in {
+    val mixed = block("intro", paragraph("i", "First"), piece, paragraph("j", "Second"))
+    val page  = apart(Vector(mixed), rest)
+    page.outline shouldBe s"rest(intro[First $told Second])"
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // What an author sees of it
   // ---------------------------------------------------------------------------------------------
 
@@ -552,10 +632,15 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
   // Whatever an author does
   // ---------------------------------------------------------------------------------------------
 
-  "A page" should "come apart after every edit, into a layout without text and all the content" in {
+  "A page" should "come apart after every edit, into a layout without text and all the content" in
+    anyAuthor(_ => false)
+
+  it should "do so with blocks that stand alone" in anyAuthor(_.isInstanceOf[TableNode])
+
+  private def anyAuthor(standsAlone: EditorNode => Boolean): Unit =
     (1 to 300).foreach { seed =>
       val made   = new PageGenerator(seed)
-      val page   = new PageEditor(made.layout, made.content)
+      val page   = new PageEditor(made.layout, made.content, standsAlone = standsAlone)
       val author = new scala.util.Random(seed)
       val done   = Vector.newBuilder[String]
       (1 to 12).foreach { _ =>
@@ -573,7 +658,6 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
         }
       }
     }
-  }
 
   // What every region with content says, once for all its places: they say the same.
   private def words(document: Document): Map[String, String] =

@@ -15,9 +15,14 @@ import ember.editor.richtext.*
   *   - Two places of one region show the same. What an edit made of a copy or a part of a region is
   *     a region of its own.
   *   - Regions are flat. What comes into a region loses the region it was in.
+  *   - A block that stands alone ([[SdtExtension.apply(generator,standsAlone)*]]) is a region of
+  *     its own, and the text it comes between is two.
   *   - Every region has a place for the caret.
   */
-private[sdt] final class PageRules(generator: NodeIdGenerator) extends Transform[EditorNode]:
+private[sdt] final class PageRules(
+    generator: NodeIdGenerator,
+    standsAlone: EditorNode => Boolean = _ => false
+) extends Transform[EditorNode]:
 
   val name: String                   = "sdt.page"
   val nodeType: NodeType[EditorNode] = PageRules.AnyNode
@@ -37,7 +42,7 @@ private[sdt] final class PageRules(generator: NodeIdGenerator) extends Transform
     def seen = settled.exists((from, to) => (from eq scope.previous) && (to eq scope.document))
     if !seen then
       val leaders  = leading.collect { case (from, map) if from eq scope.previous => map }
-      val settling = new Settling(scope, generator, leaders.getOrElse(Map.empty))
+      val settling = new Settling(scope, generator, leaders.getOrElse(Map.empty), standsAlone)
       // A state from the history, or one set from outside, is as it was when it was published: what
       // it does not have is not lost. Only the rules of other modules may have changed a part of it.
       if scope.changes.documentReplaced then settling.mirror() else settling.run()
@@ -58,7 +63,8 @@ private[sdt] object PageRules:
 private[sdt] final class Settling(
     scope: TransformScope,
     generator: NodeIdGenerator,
-    known: Map[RegionKey, NodeId] = Map.empty
+    known: Map[RegionKey, NodeId] = Map.empty,
+    standsAlone: EditorNode => Boolean = _ => false
 ):
 
   /** The place of a region that the others were made to follow. */
@@ -76,8 +82,10 @@ private[sdt] final class Settling(
       flatten()
       if !composing then
         giveLines()
+        standAlone()
         Regions.freeText(document).foreach(id => if isFree(id) then enclose(id))
         restStands()
+        divide()
       nameCopies()
       keepRegions()
       dropSpares()
@@ -159,8 +167,8 @@ private[sdt] final class Settling(
         }
       }
 
-  private def isFree(text: NodeId): Boolean =
-    document.contains(text) && RegionNode.around(document, text).isEmpty
+  private def isFree(node: NodeId): Boolean =
+    document.contains(node) && RegionNode.around(document, node).isEmpty
 
   private def enclose(text: NodeId): Unit =
     RegionPlaces.holderOf(document, text).foreach { holder =>
@@ -263,6 +271,83 @@ private[sdt] final class Settling(
         .zipWithIndex
         .foreach((child, i) => scope.move(child, parent, index + i): Unit)
       scope.remove(id): Unit
+
+  // ---------------------------------------------------------------------------------------------
+  // Blocks that stand alone
+  // ---------------------------------------------------------------------------------------------
+
+  /** A block that stands alone gets a region of its own where an edit put it among the blocks of
+    * the page.
+    */
+  private def standAlone(): Unit =
+    val made = scope.changes.created
+    bodyNodes
+      .filter(node => made(node.id) && standsAlone(node) && regionsIn(node.id).isEmpty)
+      .map(_.id)
+      .filter(id => isFree(id) && document.parentOf(id).exists(RegionPlaces.isHolder(document, _)))
+      .foreach { block =>
+        val holder = document.parentOf(block).get
+        val region = RegionBlockNode.empty(generator.nextFor(document), freshKey())
+        scope.insert(holder, document.indexOfChild(block).get, region): Unit
+        scope.move(block, region.id, 0): Unit
+      }
+
+  /** Where one was brought into a region, the region is divided. Its first text keeps its name, and
+    * with it what the other languages say there.
+    */
+  private def divide(): Unit =
+    val changed = scope.changes.changedNodes
+    RegionNode
+      .all(document)
+      .filter(region => changed(region.id) && !RegionNode.isHidden(region, document))
+      .filter(region => region.children.length > 1 && region.children.exists(isAlone))
+      .foreach(dividedAt)
+
+  private def isAlone(id: NodeId): Boolean = document.node(id).exists(standsAlone)
+
+  private def dividedAt(region: RegionNode): Unit =
+    val pieces = region.children.foldLeft(Vector.empty[Vector[NodeId]]) { (pieces, child) =>
+      pieces.lastOption match
+        case Some(piece) if !isAlone(child) && !isAlone(piece.last) =>
+          pieces.init :+ (piece :+ child)
+        case _ => pieces :+ Vector(child)
+    }
+    def alone(piece: Vector[NodeId]) = isAlone(piece.head)
+    val caret                        = scope.selection.collect { case range: RangeSelection =>
+      range.focus.owner
+    }
+    // An empty line beside such a block was there to write in it: it stays for who does, and where
+    // there is none behind the block.
+    val stays = pieces.zipWithIndex
+      .filter { (piece, index) =>
+        alone(piece) || !piece.forall(holdsNothing) ||
+        caret.exists(owner => piece.exists(document.subtreeOf(_).contains(owner))) ||
+        (index == pieces.length - 1 && !linesFollow(region.id))
+      }
+      .map(_._1)
+    pieces.diff(stays).flatten.foreach(id => scope.remove(id): Unit)
+    val own = stays
+      .indexWhere(piece => !alone(piece) && !piece.forall(holdsNothing))
+      .max(0)
+    val holder = document.parentOf(region.id).get
+    stays.zipWithIndex.foreach { (piece, index) =>
+      if index != own then
+        val at    = document.indexOfChild(region.id).get
+        val made  = RegionBlockNode.empty(generator.nextFor(document), freshKey())
+        val place = if index < own then at else at + index - own
+        scope.insert(holder, place, made): Unit
+        piece.zipWithIndex.foreach((id, i) => scope.move(id, made.id, i): Unit)
+    }
+
+  /** Whether the next place behind a region has a line for the caret. */
+  private def linesFollow(region: NodeId): Boolean =
+    document
+      .parentOf(region)
+      .flatMap(holder => document.childrenOf(holder).lift(document.indexOfChild(region).get + 1))
+      .exists(next =>
+        next != RegionRestNode.fixedId && !isAlone(next) &&
+          regionsIn(next).headOption.forall(other => other.children.headOption.exists(!isAlone(_)))
+      )
 
   // ---------------------------------------------------------------------------------------------
   // Names

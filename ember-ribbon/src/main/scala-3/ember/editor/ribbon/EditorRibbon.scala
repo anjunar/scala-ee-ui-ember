@@ -590,7 +590,7 @@ final class EditorRibbon private (
   // Commands
   // ---------------------------------------------------------------------------------------------
 
-  private val hints  = new RibbonHints(parts, element)
+  private val hints  = new RibbonHints(parts, element, () => host.openDialog.isDefined)
   private val tips   = new RibbonKeyTips(parts, element)
   private val notice = new RibbonNotice(parts, element)
 
@@ -960,10 +960,10 @@ final class EditorRibbon private (
   )
   element.addEventListener(
     "pointerdown",
-    (_: dom.Event) =>
+    (event: dom.Event) =>
       popups.pointerDown()
       endTips()
-      hints.hide()
+      hints.press(stopAt(event.target).map(_.element))
     ,
     true
   )
@@ -981,9 +981,9 @@ final class EditorRibbon private (
       if event.pointerType != "touch" then
         stopAt(event.target) match
           case Some(stop) => hints.rest(stop.element, stop.box, stop.id, stop.name)
-          case None       => hints.hide()
+          case None       => hints.leave()
   )
-  element.addEventListener("pointerleave", (_: dom.Event) => hints.hide())
+  element.addEventListener("pointerleave", (_: dom.Event) => hints.leave())
   element.addEventListener(
     "focusin",
     (event: dom.FocusEvent) =>

@@ -6,7 +6,10 @@ import ember.editor.core.*
   * of node ids it is also what an editor needs: the commands of [[RegionCommands]] and the rules
   * that keep a page one while it is edited, so that [[Regions.split]] takes it apart again.
   */
-final class SdtExtension private (generator: Option[NodeIdGenerator]) extends Extension:
+final class SdtExtension private (
+    generator: Option[NodeIdGenerator],
+    standsAlone: EditorNode => Boolean
+) extends Extension:
 
   val id: ExtensionId = SdtExtension.id
 
@@ -25,7 +28,7 @@ final class SdtExtension private (generator: Option[NodeIdGenerator]) extends Ex
     generator.fold(nodes)(ids =>
       nodes.copy(
         fields = Vector(ReturnedRegions),
-        transforms = Vector(new PageRules(ids)),
+        transforms = Vector(new PageRules(ids, standsAlone)),
         commands = Vector(
           CommandRegistration(RegionCommands.Insert)((scope, _) =>
             RegionEditing.insert(scope, ids)
@@ -37,7 +40,7 @@ final class SdtExtension private (generator: Option[NodeIdGenerator]) extends Ex
           CommandRegistration(RegionCommands.Join)((scope, _) => RegionEditing.join(scope)),
           CommandRegistration(RegionCommands.Delete)(RegionEditing.delete(_, _)),
           CommandRegistration(RegionCommands.Settle) { (scope, _) =>
-            new Settling(scope, ids).run()
+            new Settling(scope, ids, standsAlone = standsAlone).run()
             CommandResult.Handled
           }
         )
@@ -49,7 +52,14 @@ object SdtExtension:
   val id: ExtensionId = ExtensionId("ember.sdt")
 
   /** For a reader, or for a program that composes and splits. */
-  def apply(): SdtExtension = new SdtExtension(None)
+  def apply(): SdtExtension = new SdtExtension(None, _ => false)
 
   /** For an editor. */
-  def apply(generator: NodeIdGenerator): SdtExtension = new SdtExtension(Some(generator))
+  def apply(generator: NodeIdGenerator): SdtExtension = apply(generator, _ => false)
+
+  /** For an editor in which some blocks never share a region with text: what an edit brings on the
+    * page of them is a region of its own. A block that says the same in every language is one, or
+    * one that authors move about as a whole, such as a part of an add-in.
+    */
+  def apply(generator: NodeIdGenerator, standsAlone: EditorNode => Boolean): SdtExtension =
+    new SdtExtension(Some(generator), standsAlone)

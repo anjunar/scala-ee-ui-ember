@@ -8,6 +8,9 @@ import ember.editor.document.ProfileAddition
 import ember.editor.html.*
 import ember.editor.ui.ComponentSemantics
 
+import scala.concurrent.{ExecutionContext, Future}
+import scala.util.{Failure, Success, Try}
+
 /** The add-ins of an application in the browser: what its documents know ([[profile]]) and what its
   * editor offers ([[editing]]).
   *
@@ -33,7 +36,8 @@ final class BrowserAddIns private (
     val addIns: Vector[BrowserAddIn],
     val registry: AddInRegistry,
     val filter: AddInFilter,
-    byKey: Map[PartKey, PartView[?]]
+    byKey: Map[PartKey, PartView[?]],
+    made: Map[NodeId, () => AbstractComponent] = Map.empty
 ):
 
   /** The view of a part, if an add-in has one for it. */
@@ -62,6 +66,36 @@ final class BrowserAddIns private (
 
   private def readyWith[S](view: PartView[S], payload: PartPayload): Option[ReadyPart[S]] =
     PartReading.settingsOf(view.part, payload).toOption.map(new ReadyPart(view, _))
+
+  /** These add-ins with what the parts of this document load ([[PartView.load]]), for one page that
+    * shows it: with their [[profile]] every part is there at once, not later than the text around
+    * it. A part that could not be loaded is shown as if nobody had tried, and says so itself.
+    *
+    * @param query
+    *   what the address of the page asks for by a name
+    */
+  def loaded(document: DocumentRead, query: String => Option[String] = _ => None)(using
+      ExecutionContext
+  ): Future[BrowserAddIns] =
+    val loading = for
+      node <- PartNode.all(document)
+      part <- ready(node.payload)
+      make <- Try(part.load(new PartRequest(node.id, document, query))) match
+        case Success(answer) => answer
+        case Failure(error)  => Some(Future.failed(error))
+    yield make.transform(answer => Success(answer.toOption.map(node.id -> _)))
+    if loading.isEmpty then Future.successful(this)
+    else
+      Future
+        .sequence(loading)
+        .map(parts => new BrowserAddIns(addIns, registry, filter, byKey, parts.flatten.toMap))
+
+  /** The component of a part of a page. */
+  private[browseraddin] def component(
+      part: ReadyPart[?],
+      context: PartContext
+  ): AbstractComponent =
+    made.get(context.node).filterNot(_ => context.editing).fold(part.show(context))(_())
 
   /** The parts as components, and the HTML of the nodes the add-ins bring of their own. */
   val html: HtmlSupport = registry.addIns
@@ -120,6 +154,9 @@ private[browseraddin] final class ReadyPart[S](val view: PartView[S], val settin
 
   def show(context: PartContext): AbstractComponent = view.show(settings, context)
 
+  def load(request: PartRequest): Option[Future[() => AbstractComponent]] =
+    view.load(settings, request)
+
   def form(context: PartContext): Option[PartForm[S]] = view.form(settings, context)
 
 /** A part as the component of its add-in. Without components -- in an export, a mail, on the
@@ -157,7 +194,7 @@ private final class PartSemantics[N <: PartNode](
       profile: RenderProfile
   ): Option[AbstractComponent] =
     addIns.ready(node.payload) match
-      case Some(part) => Some(part.show(new PartContext(profile, node.id, document)))
+      case Some(part) => Some(addIns.component(part, new PartContext(profile, node.id, document)))
       case None       =>
         Option.when(profile == RenderProfile.Editor)(
           new TextComponent(AddInHtml.label(addIns.registry, node.payload))

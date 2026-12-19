@@ -6,6 +6,8 @@ import ember.editor.addin.{AddIn, PartType}
 import ember.editor.core.{DocumentRead, NodeId}
 import ember.editor.html.RenderProfile
 
+import scala.concurrent.Future
+
 /** What an add-in shows in the browser and on a server that renders for it: the views of its parts,
   * and for the editor its commands and its panes.
   *
@@ -47,6 +49,12 @@ trait PartView[S]:
     */
   def show(settings: S, context: PartContext): AbstractComponent
 
+  /** Loads what the part shows, for a page that is complete when its readers see it
+    * ([[BrowserAddIns.loaded]]): the answer makes what [[show]] makes, with what there is to show
+    * already in it. `None` for a part that has nothing to load, or that fills itself on the page.
+    */
+  def load(settings: S, request: PartRequest): Option[Future[() => AbstractComponent]] = None
+
   /** The form an author changes the settings with; `None` for a part without settings. */
   def form(settings: S, context: PartContext): Option[PartForm[S]] = None
 
@@ -68,3 +76,14 @@ final class PartContext(
     * nothing to show without its readers' input may say what it is.
     */
   def editing: Boolean = profile == RenderProfile.Editor
+
+/** What a part is loaded for, while there is no page yet and no component tree to ask.
+  *
+  * @param query
+  *   what the address of the page asks for by this name, as `2` for `page` in `/news?page=2`
+  */
+final class PartRequest(
+    val node: NodeId,
+    val document: DocumentRead,
+    val query: String => Option[String]
+)

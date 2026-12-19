@@ -134,7 +134,11 @@ test.describe('the editor', () => {
     await openEditor(page)
     await call(page, 'caret', 't3', 4)
     await page.locator('.ember-ribbon [data-command="part-insert"], .ember-ribbon [data-menu="part-insert"]').first().click()
-    await page.locator('.ember-ribbon [popover]:popover-open').getByText('Angebote', { exact: true }).click()
+    const menu = page.locator('.ember-ribbon [popover]:popover-open')
+    // Parts have names and no look to preview.
+    await expect(menu.getByRole('option').first()).toBeVisible()
+    await expect(menu).not.toContainText('AaBbCc')
+    await menu.getByRole('option', { name: 'Angebote', exact: true }).click()
     // The part has no title yet, so its settings open by themselves.
     await expect(dialog(page)).toBeVisible()
     await dialog(page).locator('[data-dialog="apply"]').click()
@@ -168,6 +172,23 @@ test.describe('the editor', () => {
     expect(await call(page, 'selection')).toBe('price')
     await call(page, 'undo')
     await expect(part(page, 'shop.price').locator('strong')).toHaveText('4,50 €')
+  })
+
+  test('shows no tip of the ribbon over the dialog its button opened', async ({ page }) => {
+    await openEditor(page)
+    await click(page, part(page, 'shop.offers'))
+    const tab = page.locator('.ember-ribbon [role="tab"]', { hasText: 'Add-in' })
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+    const button = page.locator('.ember-ribbon [data-command="part-settings"]').first()
+    const tip = page.locator('.ember-ribbon [role="tooltip"]:popover-open')
+    await button.hover()
+    await expect(tip).toBeVisible()
+    await button.click()
+    await expect(dialog(page)).toBeVisible()
+    await page.waitForTimeout(900)
+    await expect(tip).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
   })
 
   test('opens the settings with Enter and closes them with Escape, changing nothing', async ({ page }) => {

@@ -6,9 +6,14 @@ import scala.scalajs.js
 
 /** The screen tips (docs/RIBBON-PLAN.md, 9.6): a control's name, its shortcut and a line of help,
   * after a rest of the pointer or of the keyboard's focus, at once when another was up a moment
-  * before. They hold no control and go on Escape, on a key, or when the pointer leaves.
+  * before. They hold no control and go on Escape, on a key, or when the pointer leaves. A control
+  * that was pressed shows none until the pointer comes back to it.
   */
-private[ribbon] final class RibbonHints(parts: RibbonParts, root: dom.html.Element):
+private[ribbon] final class RibbonHints(
+    parts: RibbonParts,
+    root: dom.html.Element,
+    dialogIsOpen: () => Boolean
+):
 
   private val make = parts.make
 
@@ -23,13 +28,14 @@ private[ribbon] final class RibbonHints(parts: RibbonParts, root: dom.html.Eleme
 
   private var timer                     = 0
   private var over: Option[dom.Element] = None
+  private var used: Option[dom.Element] = None
   private var shown                     = false
   private var left                      = 0.0
 
   /** The control rests under the pointer, or has the keyboard's focus. */
   def rest(element: dom.html.Element, anchor: dom.html.Element, id: String, name: String): Unit =
-    if !over.contains(element) then
-      hide()
+    if !used.contains(element) && !over.contains(element) then
+      leave()
       over = Some(element)
       val soon = js.Date.now() - left < RibbonHints.Again
       timer = window.setTimeout(
@@ -44,7 +50,7 @@ private[ribbon] final class RibbonHints(parts: RibbonParts, root: dom.html.Eleme
       name: String
   ): Unit =
     timer = 0
-    if element.isConnected && !parts.popups.isOpen then
+    if element.isConnected && !parts.popups.isOpen && !dialogIsOpen() then
       val words = parts.model.words
       while shell.firstChild != null do shell.removeChild(shell.firstChild)
       val head = make.element("div", "hint-head")
@@ -74,6 +80,16 @@ private[ribbon] final class RibbonHints(parts: RibbonParts, root: dom.html.Eleme
       shell.style.top = s"${placed.y}px"
       element.setAttribute("aria-describedby", shell.id)
       shown = true
+
+  /** The pointer is on no control any more. */
+  def leave(): Unit =
+    used = None
+    hide()
+
+  /** The control under the pointer was pressed: whoever does that knows what it is. */
+  def press(element: Option[dom.Element]): Unit =
+    used = element
+    hide()
 
   /** Takes the tip away, and one that waits. */
   def hide(): Unit =

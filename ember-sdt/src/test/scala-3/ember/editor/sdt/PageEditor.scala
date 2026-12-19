@@ -16,7 +16,8 @@ import org.scalatest.Assertions.fail
 final class PageEditor(
     layout: Document,
     content: Vector[Region],
-    more: Vector[ProfileAddition] = Vector.empty
+    more: Vector[ProfileAddition] = Vector.empty,
+    standsAlone: EditorNode => Boolean = _ => false
 ):
 
   import Pages.{keyed, right}
@@ -25,7 +26,12 @@ final class PageEditor(
     Vector(
       ProfileAddition("fields", ids => Vector(FieldExtension(ids)), FieldJsonCodecs.json),
       ProfileAddition("notes", ids => Vector(NoteExtension(ids)), NoteJsonCodecs.json),
-      ProfileAddition("regions", ids => Vector(SdtExtension(ids)), SdtJson.json, SdtHtml.html)
+      ProfileAddition(
+        "regions",
+        ids => Vector(SdtExtension(ids, standsAlone)),
+        SdtJson.json,
+        SdtHtml.html
+      )
     ) ++ more
   )
 

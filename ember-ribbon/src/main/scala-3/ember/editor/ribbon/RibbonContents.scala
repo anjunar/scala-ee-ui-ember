@@ -1,6 +1,7 @@
 package ember.editor.ribbon
 
 import ember.editor.core.EditorError
+import ember.editor.toolbar.Preview
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -329,7 +330,9 @@ private[ribbon] final class SwatchContent(
 
   protected def start: Option[dom.html.Button] = started
 
-/** A gallery whole: every entry with its preview, and the entries under it (10.4). */
+/** A gallery whole: every entry with its preview, and the entries under it (10.4). A gallery of
+  * things that have none, such as parts to insert, is a list of their names.
+  */
 private[ribbon] final class CatalogueContent(
     gallery: BoundGallery,
     extra: Vector[BoundEntry],
@@ -340,15 +343,21 @@ private[ribbon] final class CatalogueContent(
 
   val element: dom.html.Element = make.element("div")
 
-  private val grid = make.element("div", "catalogue")
+  private val named   = gallery.entries.forall(_.preview == Preview())
+  private val columns = if named then 1 else 3
+
+  private val grid = make.element("div", if named then "list" else "catalogue")
   grid.setAttribute("role", "listbox")
   grid.setAttribute("aria-label", gallery.name)
-  grid.style.setProperty("grid-template-columns", "repeat(3, max-content)")
+  if !named then grid.style.setProperty("grid-template-columns", s"repeat($columns, max-content)")
   element.appendChild(grid)
 
   private val state = gallery.state
   private val cells = gallery.entries.zipWithIndex.map { (entry, index) =>
-    val made = RibbonPreview.of(make, entry, state.current.contains(index))
+    val chosen = state.current.contains(index)
+    val made   =
+      if named then RibbonPreview.name(make, entry, chosen)
+      else RibbonPreview.of(make, entry, chosen)
     made.setAttribute("data-value", index.toString)
     RibbonParts.onClick(made)(event =>
       parts.perform(RibbonParts.byKeys(event))(gallery.choose(index))
@@ -360,7 +369,7 @@ private[ribbon] final class CatalogueContent(
   private val below = UnderContent.of(element, extra, parts)
 
   protected val rows: Vector[Vector[dom.html.Button]] =
-    cells.grouped(3).toVector ++ below
+    cells.grouped(columns).toVector ++ below
 
   protected def start: Option[dom.html.Button] = state.current.flatMap(cells.lift)
 
@@ -375,6 +384,14 @@ private[ribbon] object RibbonPreview:
     made.setAttribute("aria-selected", current.toString)
     made.appendChild(make.sample(entry.preview))
     made.appendChild(make.span(entry.label, "name"))
+    made
+
+  /** The cell of an entry that is nothing but its name. */
+  def name(make: RibbonDom, entry: BoundPreview, current: Boolean): dom.html.Button =
+    val made = make.button("entry")
+    made.setAttribute("role", "option")
+    made.setAttribute("aria-selected", current.toString)
+    made.appendChild(make.span(entry.label))
     made
 
 /** The menu entries under a grid or a gallery, as rows of one. */
