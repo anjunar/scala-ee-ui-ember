@@ -40,14 +40,15 @@ final class PartSettings[S] private[browseraddin] (
 
   private var gone = false
 
-  /** Takes the settings over into the document, or says what is wrong with them: the form cannot be
-    * read, or the part finds them incomplete (`PartType.check`). The window stays open then.
+  /** Takes the settings over into the document, or says what is wrong with them, one problem per
+    * line: the form cannot be read, or the part finds them incomplete (`PartType.check`). The
+    * window stays open then.
     */
   def apply(): Either[String, Unit] = for
     settings <- form.settings.left.map(_.message)
     _        <- part.check(settings).map(_.message) match
       case Vector() => Right(())
-      case problems => Left(problems.mkString(" "))
+      case problems => Left(problems.mkString("\n"))
     _ <- submit(settings).left.map(_.message)
   yield ()
 

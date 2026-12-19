@@ -35,11 +35,14 @@ private[browseraddin] object AddInStyles:
     ".ember-part-bar{position:fixed;display:flex;align-items:center;gap:.25rem;height:26px;" +
       "box-sizing:border-box;padding:0 .25rem;font:13px/1 system-ui,sans-serif;white-space:nowrap;" +
       "color:#fff;background:var(--ember-handle,#2b579a);border-radius:3px;pointer-events:auto}",
-    ".ember-part-bar__name{max-width:20rem;overflow:hidden;text-overflow:ellipsis;padding:0 .25rem}",
+    ".ember-part-bar__name{max-width:min(20rem,40vw);overflow:hidden;text-overflow:ellipsis;" +
+      "padding:0 .25rem}",
     ".ember-part-bar__button{font:inherit;color:inherit;background:transparent;cursor:pointer;" +
       "border:0;border-radius:2px;padding:.3rem .4rem}",
     ".ember-part-bar__button:hover{background:rgb(255 255 255 / 20%)}",
     ".ember-part-fields{display:contents}",
+    // One problem per line.
+    ".ember-part-dialog .ember-dialog-error{white-space:pre-line}",
     s"$editor.ember-part-side{display:grid;column-gap:.5rem;align-items:start;" +
       "grid-template-columns:minmax(0,1fr) var(--ember-part-pane-width,20rem)}",
     s"$editor.ember-part-side>*{grid-column:1/-1}",

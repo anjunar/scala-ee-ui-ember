@@ -247,6 +247,22 @@ test.describe('the editor', () => {
     expect((await parts(page)).map((found) => found.key)).toEqual(['shop.offers', 'shop.price', 'maps.map'])
   })
 
+  test('keeps the bar of a part at the end of a line within the editor', async ({ page }) => {
+    await openEditor(page)
+    const price = part(page, 'shop.price')
+    await page.addStyleTag({
+      content: '#root p:has(> [data-ember-part="shop.price"]){display:flex}' +
+        '#root p > [data-ember-part="shop.price"]{order:1;margin-left:auto}'
+    })
+    await click(page, price)
+    const right = (locator) => locator.evaluate((element) => element.getBoundingClientRect().right)
+    const edge = await right(page.locator('.ember-document-editor__surface'))
+    expect(await right(price)).toBeGreaterThan(edge - 60)
+    expect(await right(bar(page))).toBeLessThanOrEqual(edge)
+    await bar(page).locator('[data-part-action="settings"]').click()
+    await expect(dialog(page)).toBeVisible()
+  })
+
   test('copies a part with its settings', async ({ page }) => {
     await openEditor(page)
     await click(page, part(page, 'shop.offers').locator('h2'))

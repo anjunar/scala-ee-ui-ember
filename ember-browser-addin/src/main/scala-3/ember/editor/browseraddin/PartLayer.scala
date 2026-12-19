@@ -270,11 +270,13 @@ private[browseraddin] final class PartLayer(
         place(edges, box.left - 2, box.top - 2)
         edges.style.width = s"${box.width + 4}px"
         edges.style.height = s"${box.height + 4}px"
-        // Above the part; over its first line where the window has no room above.
+        // Above the part; over its first line where the window has no room above. At the end of the
+        // line it begins further left, so that its buttons can be reached.
         val above = box.top - PartLayer.Bar
+        val fits  = shows.right - bar.getBoundingClientRect().width
         place(
           bar,
-          math.max(shows.left, box.left - 2),
+          math.max(shows.left, math.min(box.left - 2, fits)),
           if above >= 0 then above else math.max(0, box.top)
         )
 
