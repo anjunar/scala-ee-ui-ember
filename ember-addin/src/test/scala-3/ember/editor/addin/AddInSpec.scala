@@ -140,8 +140,31 @@ final class AddInSpec extends AnyFlatSpec with Matchers:
       (the[EditorContractViolation] thrownBy AddInRegistry(addIns*)).getMessage
     problem(records("one", product), records("two", product)) should
       include("the records `shop-product` are there twice")
-    problem(records("one", product.copy(fields = product.fields ++ product.fields))) should
+    val twice = RecordSource(product.kind, product.title, product.fields ++ product.fields)
+    problem(records("one", twice)) should
       include("the records `shop-product` have the field `title` twice")
+  }
+
+  it should "be named in the words of whoever asks, and only when somebody does" in {
+    var language                     = Option.empty[String]
+    def worded(word: String): String =
+      s"$word (${language.getOrElse(fail("nobody has asked for a title yet"))})"
+    val known = AddInRegistry(
+      records(
+        "store",
+        RecordSource(
+          "shop-product",
+          worded("Products"),
+          Vector(RecordField("title", worded("Title")))
+        )
+      )
+    )
+    val source = known.source("shop-product").map(_._2).get
+    language = Some("en")
+    source.title shouldBe "Products (en)"
+    language = Some("de")
+    source.title shouldBe "Products (de)"
+    source.fields.map(_.title) shouldBe Vector("Title (de)")
   }
 
   // -------------------------------------------------------------------------------------------

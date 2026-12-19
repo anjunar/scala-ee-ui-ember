@@ -113,7 +113,8 @@ override val sources = Vector(
 What the document says of the record are Ember's merge fields (`FieldKind.MergeField("title")`), which the
 application fills with one record's values as it does a letter: `MailMerge.letter` of
 [`ember-merge`](../ember-merge/README.md). `AddInRegistry.source` finds a kind by its name; the name is the
-application's own, and two kinds of one name do not fit together.
+application's own, and two kinds of one name do not fit together. Titles are asked each time they are shown, like that
+of a part, so that an add-in of the whole application can say them in the words of whoever asks.
 
 ## Where a part goes
 
