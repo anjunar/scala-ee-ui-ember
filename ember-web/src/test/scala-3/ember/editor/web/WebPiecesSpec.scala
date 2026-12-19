@@ -1,7 +1,9 @@
 package ember.editor.web
 
 import ember.editor.core.*
+import ember.editor.document.{DocumentProfile, ProfileAddition}
 import ember.editor.format.*
+import ember.editor.html.{HtmlExport, HtmlFragment}
 import ember.editor.richtext.*
 import ember.editor.sdt.*
 import ember.editor.section.*
@@ -15,6 +17,7 @@ import org.scalatest.matchers.should.Matchers
 final class WebPiecesSpec extends AnyFlatSpec with Matchers:
 
   import Pages.{plain as _, *}
+  import WebTestKit.px
 
   private val title = block("title", paragraph("h", "Title"))
   private val intro = block("intro", paragraph("i", "First"), paragraph("j", "Second"))
@@ -256,7 +259,35 @@ final class WebPiecesSpec extends AnyFlatSpec with Matchers:
     looks(twin) shouldBe Vector(shaded)
   }
 
-  they should "take what stands in the rest, and only what is asked for" in {
+  "A picture in a region" should "reach the edges of the cell the region stands in" in {
+    val room  = CellMargins(CellSpace(px(20), px(24), px(20), px(24)))
+    val cards = grid("g", "card").map {
+      case cell: TableCellNode => cell.copy(format = FormatSet.of(room, Corners(px(16))))
+      case other               => other
+    }
+    val top  = ParagraphNode(NodeId("top"), Vector(NodeId("top-t")), FormatSet.of(Flush()))
+    val card = block("card", Vector(top, Pages.text("top-t", "Top")), paragraph("under", "Under"))
+    val page = right(Regions.compose(laid(FormatSet.empty, cards, rest), Vector(card)))
+    val profile = new DocumentProfile(additions =
+      Vector(
+        WebProfile.addition(),
+        ProfileAddition("regions", _ => Vector(SdtExtension()), SdtJson.json, SdtHtml.html)
+      )
+    )
+    def all(fragment: HtmlFragment): Vector[HtmlFragment.Element] = fragment match
+      case element: HtmlFragment.Element => element +: element.children.flatMap(all)
+      case _                             => Vector.empty
+    val styles = HtmlExport
+      .fragments(page, profile.html)
+      .getOrElse(fail("a node without a shape"))
+      .flatMap(all)
+      .map(_.presentation.map(one => one.property.name -> one.value).toMap)
+    styles.filter(_.get("margin-top").contains("-20px")).map(_.get("margin-left")) shouldBe
+      Vector(Some("-24px"))
+    styles.filter(_.contains("border-radius")).map(_.get("overflow")) shouldBe Vector(Some("clip"))
+  }
+
+  "The bands of a page" should "take what stands in the rest, and only what is asked for" in {
     val page = editor(plain, title, intro, more)
     page.caret("First", 0)
     outline(done(WebPieces.bandsAt(page.page, page.session.selection))) shouldBe

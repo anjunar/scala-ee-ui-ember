@@ -8,9 +8,11 @@ import ember.editor.image.{ImageNode, MediaReference}
 import ember.editor.link.LinkNode
 import ember.editor.list.ListNumberings
 import ember.editor.richtext.{FrameNode, HeadingNode, ParagraphNode}
+import ember.editor.sdt.RegionBlockNode
 import ember.editor.section.{FirstSectionNode, FloatAlign, Floating, FloatWrap, SectionNode, SectionSetupNode, TextBoxNode}
 import ember.editor.table.{TableCellNode, TableNode, TablePlaces, TableRowNode, Tables}
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 
 /** A document as a web page (W2.2 of the add-ins' plan, 10.1): each section a band across the page,
@@ -336,19 +338,14 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
 
   // Over the space its cell keeps at the sides, and above the first and below the last of its blocks.
   private def flushIn(block: NodeId, document: DocumentRead): Vector[CssDeclaration] =
-    document
-      .parentOf(block)
-      .flatMap(document.node)
-      .collect { case cell: TableCellNode => cell }
-      .toVector
-      .flatMap { cell =>
-        val space                = spaceOf(cell, document)
-        def past(length: Length) = Length.emu(-length.toEmu)
-        val blocks               = document.childrenOf(cell.id)
-        Vector(Css.marginStart(past(space.start)), Css.marginEnd(past(space.end))) ++
-          Option.when(blocks.headOption.contains(block))(Css.marginTop(past(space.top))) ++
-          Option.when(blocks.lastOption.contains(block))(Css.marginBottom(past(space.bottom)))
-      }
+    WebLayout.cellAround(block, document).toVector.flatMap { cell =>
+      val space                = spaceOf(cell, document)
+      def past(length: Length) = Length.emu(-length.toEmu)
+      val blocks               = WebLayout.blocksIn(cell.id, document)
+      Vector(Css.marginStart(past(space.start)), Css.marginEnd(past(space.end))) ++
+        Option.when(blocks.headOption.contains(block))(Css.marginTop(past(space.top))) ++
+        Option.when(blocks.lastOption.contains(block))(Css.marginBottom(past(space.bottom)))
+    }
 
   // ---------------------------------------------------------------------------------------
   // Links as buttons
@@ -530,8 +527,8 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       val (rows, columns) = at.grid.extentOf(at.row, at.column)
       // What reaches a round edge ends there.
       val cut = Option.when(
-        format.contains(Corners.propertyId) && document
-          .childrenOf(cell.id)
+        format.contains(Corners.propertyId) && WebLayout
+          .blocksIn(cell.id, document)
           .exists(formatOf(_, document).format.contains(Flush.propertyId))
       )(CssLayout.cut)
       val look = looks(cell.id, format, document) ++ cut
@@ -754,6 +751,24 @@ object WebLayout:
           case _: InlineElementNode => holdsBox(child, document)
           case _                    => false
         }
+      )
+
+  /** The cell a block stands in, by itself or in a region that has its place there. */
+  @tailrec
+  private def cellAround(block: NodeId, document: DocumentRead): Option[TableCellNode] =
+    document.parentOf(block).flatMap(document.node) match
+      case Some(cell: TableCellNode)     => Some(cell)
+      case Some(region: RegionBlockNode) => cellAround(region.id, document)
+      case _                             => None
+
+  /** The blocks of a cell in their order; a region in it is as good as what it holds. */
+  private def blocksIn(node: NodeId, document: DocumentRead): Vector[NodeId] =
+    document
+      .childrenOf(node)
+      .flatMap(child =>
+        document.node(child) match
+          case Some(region: RegionBlockNode) => blocksIn(region.id, document)
+          case _                             => Vector(child)
       )
 
   private def looks(format: FormatSet, theme: ThemeNode): Vector[CssDeclaration] =
