@@ -124,5 +124,22 @@ object SettingsCodec:
       )
     )
 
+  /** A setting that is a list of objects, as the pictures of a gallery are. */
+  def list[A](settings: JsonValue.Obj, name: String, at: DiagnosticPath)(
+      read: (JsonValue.Obj, DiagnosticPath) => Either[DecodeError, A]
+  ): Either[DecodeError, Vector[A]] = settings
+    .array(name, at)
+    .flatMap(
+      _.zipWithIndex.foldLeft[Either[DecodeError, Vector[A]]](Right(Vector.empty)) {
+        case (done, (value, index)) =>
+          val here = at.field(name).index(index)
+          for
+            before <- done
+            entry  <- value.asObject(here)
+            read   <- read(entry, here)
+          yield before :+ read
+      }
+    )
+
   /** For a part without settings. */
   val none: SettingsCodec[Unit] = of[Unit](_ => JsonValue.obj())((_, _) => Right(()))

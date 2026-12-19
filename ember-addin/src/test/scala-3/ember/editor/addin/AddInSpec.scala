@@ -248,6 +248,18 @@ final class AddInSpec extends AnyFlatSpec with Matchers:
     SettingsCodec.choice(JsonValue.obj(), "look", Vector("grid"), at).isLeft shouldBe true
   }
 
+  "A setting with several entries" should "be read in order, or say which one cannot be" in {
+    val at                        = DiagnosticPath.field("settings")
+    def read(entries: JsonValue*) = SettingsCodec
+      .list(JsonValue.obj("pictures" -> JsonValue.arr(entries)), "pictures", at)(_.string("alt", _))
+    def picture(alt: String) = JsonValue.obj("alt" -> JsonValue.Str(alt))
+    read(picture("One"), picture("Two")) shouldBe Right(Vector("One", "Two"))
+    read() shouldBe Right(Vector.empty)
+    read(picture("One"), JsonValue.obj()) shouldBe
+      Left(DecodeError.MissingField("alt", at.field("pictures").index(1)))
+    read(JsonValue.Str("One")).isLeft shouldBe true
+  }
+
   "A registry" should "refuse two of a kind and a part of another add-in" in {
     an[EditorContractViolation] should be thrownBy AddInRegistry(ShopAddIn, ShopAddIn)
     val other = new AddIn:
