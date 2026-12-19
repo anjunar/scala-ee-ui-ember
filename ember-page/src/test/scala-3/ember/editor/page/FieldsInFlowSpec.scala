@@ -5,7 +5,7 @@ import ember.editor.core.*
 import ember.editor.document.{DocumentProfile, DocumentViews, ProfileAddition}
 import ember.editor.field.*
 import ember.editor.html.RenderProfile
-import ember.editor.richtext.{ParagraphNode, RichText}
+import ember.editor.richtext.{ParagraphNode, RichText, StandardMarks}
 import ember.editor.ui.DocumentView
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -72,6 +72,18 @@ final class FieldsInFlowSpec extends AnyFlatSpec with Matchers:
     editor.dispatch(FieldCommands.PreviewMerge, Some(1)) shouldBe a[Right[?, ?]]
     cursor.collectHtml() should include(">Grace</span>")
     cursor.collectHtml() shouldBe rendered(editor, RenderProfile.Editor)
+  }
+
+  it should "look as the text around it does" in {
+    val editor = open()
+    val run    = RangeSelection(Point.textBefore(NodeId("t"), 0), Point.textBefore(NodeId("t"), 5))
+    editor.update(_.select(run): Unit) shouldBe a[Right[?, ?]]
+    editor.dispatch(RichText.ToggleMark, StandardMarks.Strong) shouldBe a[Right[?, ?]]
+    val caret = Point.textBefore(NodeId("t"), 5)
+    editor.update(_.select(RangeSelection(caret, caret)): Unit) shouldBe a[Right[?, ?]]
+    editor.dispatch(FieldCommands.InsertField, FieldKind.MergeField("Name")) shouldBe a[Right[?, ?]]
+    rendered(editor, RenderProfile.Editor) should include("<strong>Ada</strong>")
+    rendered(editor, RenderProfile.Content) should include("<strong>Ada</strong>")
   }
 
   it should "be text for a reader" in {

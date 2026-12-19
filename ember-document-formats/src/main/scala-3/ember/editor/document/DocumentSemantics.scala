@@ -161,24 +161,47 @@ final class DocumentSemantics(
         document: DocumentRead,
         profile: RenderProfile
     ): HtmlShape =
-      TextBlocks.blockOf(document, node.id) match
-        case None        => shapeOf(node, profile)
-        case Some(block) =>
-          val context = contextOf(document, profile)
-          val base    = context.textWith(document, block, MarkSet.empty)
-          val run     = context.textWith(document, node.id, node.marks)
-          shapeOf(node, profile) match
-            case shape: HtmlShape.TextRun =>
-              // A language of its own is `lang`, which a screen reader and a spell check read.
-              val language = run.language
-                .filterNot(tag => base.language.contains(tag))
-                .flatMap(tag => HtmlAttribute.parse("lang", tag.value))
-              shape.copy(
-                attributes = shape.attributes ++ language,
-                marks = StandardMarkTags.tagsFor(FormatCss.tags(run)),
-                presentation = FormatCss.run(run, base, profile)
-              )
-            case other => other
+      shapeOf(node, profile) match
+        case shape: HtmlShape.TextRun => formatted(node.id, node.marks, shape, document, profile)
+        case other                    => other
+
+  /** What an atom of a line says, as a field its value, with the formatting a run with the atom's
+    * marks has there. One that has a look of its own, as a note's raised number, keeps it.
+    */
+  val atoms: HtmlRefinement = new HtmlRefinement:
+    def refine(
+        node: EditorNode,
+        document: DocumentRead,
+        profile: RenderProfile,
+        shape: HtmlShape
+    ): HtmlShape = (node, shape) match
+      case (atom: (AtomNode & MarkedNode), said: HtmlShape.TextRun)
+          if said.marks.isEmpty && said.presentation.isEmpty =>
+        formatted(atom.id, atom.marks, said, document, profile)
+      case _ => shape
+
+  private def formatted(
+      id: NodeId,
+      marks: MarkSet,
+      shape: HtmlShape.TextRun,
+      document: DocumentRead,
+      profile: RenderProfile
+  ): HtmlShape =
+    TextBlocks.blockOf(document, id) match
+      case None        => shape
+      case Some(block) =>
+        val context = contextOf(document, profile)
+        val base    = context.textWith(document, block, MarkSet.empty)
+        val run     = context.textWith(document, id, marks)
+        // A language of its own is `lang`, which a screen reader and a spell check read.
+        val language = run.language
+          .filterNot(tag => base.language.contains(tag))
+          .flatMap(tag => HtmlAttribute.parse("lang", tag.value))
+        shape.copy(
+          attributes = shape.attributes ++ language,
+          marks = StandardMarkTags.tagsFor(FormatCss.tags(run)),
+          presentation = FormatCss.run(run, base, profile)
+        )
 
   /** The document root. In the editor its blocks stand in a column whose margins add up, as Word
     * spaces paragraphs (space after and space before, not the larger of the two); CSS would

@@ -45,9 +45,16 @@ final class TextRunElement(tagName: String) extends SemanticElement(tagName):
   private var whole                     = ""
   private var range: Option[(Int, Int)] = None
 
+  private var locked = false
+
   override def compose(): Unit =
     super.compose()
+    if locked then host.setAttribute("contenteditable", "false")
     mountChain()
+
+  /** Makes the element one unit of its line, which nobody edits inside. Told before it is mounted.
+    */
+  private[ui] def lock(): Unit = locked = true
 
   def setText(value: String): Unit =
     whole = value

@@ -95,20 +95,8 @@ object NodeView:
       ): AbstractComponent =
         build(semantics.shapeIn(node, document, profile), node, profile)
 
-      // The text of an atom, as a field's value, is none the author writes in: an editor shows it as
-      // one unit, as `ember-page` does. A reader's page has plain text.
-      private def whole(node: N, marks: Vector[String], profile: RenderProfile): Boolean =
-        profile == RenderProfile.Editor && marks.isEmpty && node.isInstanceOf[AtomNode]
-
       private def build(shape: HtmlShape, node: N, profile: RenderProfile): AbstractComponent =
         shape match
-          case HtmlShape.TextRun(tag, value, attributes, marks, presentation)
-              if whole(node, marks, profile) =>
-            val element = new OpaqueElement(tag)
-            element.setAttributes(attributes)
-            element.setPresentation(presentation)
-            element.setText(value)
-            element
           case HtmlShape.Element(tag, attributes, inner, textBlock, presentation) =>
             val element = new ContainerElement(tag, profile == RenderProfile.Editor && textBlock)
             element.setAttributes(attributes)
@@ -121,32 +109,27 @@ object NodeView:
             element.setPresentation(presentation)
             element.setMarkTags(marks)
             element.setText(value)
+            // What an atom says, as a field its value, is none of the text its author writes in.
+            if profile == RenderProfile.Editor && node.isInstanceOf[AtomNode] then element.lock()
             element
 
       def accepts(component: AbstractComponent, node: N, profile: RenderProfile): Boolean =
-        fits(semantics.shapeOf(node, profile), component, node, profile)
+        fits(semantics.shapeOf(node, profile), component, profile)
 
       override def accepts(
           component: AbstractComponent,
           node: N,
           document: DocumentRead,
           profile: RenderProfile
-      ): Boolean = fits(semantics.shapeIn(node, document, profile), component, node, profile)
+      ): Boolean = fits(semantics.shapeIn(node, document, profile), component, profile)
 
-      private def fits(
-          shape: HtmlShape,
-          component: AbstractComponent,
-          node: N,
-          profile: RenderProfile
-      ): Boolean =
+      private def fits(shape: HtmlShape, component: AbstractComponent, profile: RenderProfile) =
         (shape, component) match
           case (HtmlShape.Element(tag, _, inner, textBlock, _), element: ContainerElement) =>
             tag == element.tagName && inner == element.innerTags &&
             element.editingTextBlock == (profile == RenderProfile.Editor && textBlock)
-          case (HtmlShape.TextRun(tag, _, _, marks, _), element: OpaqueElement) =>
-            whole(node, marks, profile) && tag == element.tagName
-          case (HtmlShape.TextRun(tag, _, _, marks, _), element: TextRunElement) =>
-            !whole(node, marks, profile) && tag == element.tagName
+          case (HtmlShape.TextRun(tag, _, _, _, _), element: TextRunElement) =>
+            tag == element.tagName
           case _ => false
 
       def update(component: AbstractComponent, node: N, profile: RenderProfile): Unit =
@@ -175,10 +158,6 @@ object NodeView:
             element.setMarkTags(marks)
             // Gleicher Wert schreibt nicht -- der No-op-Vertrag von `TextComponent`, in P08 im
             // Browser mit einem MutationObserver belegt.
-            element.setText(value)
-          case (HtmlShape.TextRun(_, value, attributes, _, presentation), element: OpaqueElement) =>
-            element.setAttributes(attributes)
-            element.setPresentation(presentation)
             element.setText(value)
           case _ =>
             // `accepts` said yes and then this did not match -- the two are inconsistent, which

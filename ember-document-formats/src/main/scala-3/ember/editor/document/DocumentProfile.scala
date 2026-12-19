@@ -81,7 +81,7 @@ final class DocumentProfile(
     */
   val html: HtmlSupport =
     additions
-      .foldLeft(semantics.everything ++ ForeignObjects.html)(_ ++ _.html)
+      .foldLeft(semantics.everything.refinedBy(semantics.atoms) ++ ForeignObjects.html)(_ ++ _.html)
       .refinedBy(Pictures.refinement)
 
   /** The import of HTML, Word's dialect and presentation included. */
