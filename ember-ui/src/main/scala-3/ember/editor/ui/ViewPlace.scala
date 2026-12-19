@@ -18,13 +18,19 @@ final class ViewPlace private (
     environment: => UiEnvironment
 ):
 
-  private lazy val slot: Option[DomRoot] =
-    owner.map(component => Runtime.mountDetached(new DomRoot(element), component))
+  // Made with the first component: a place that is given up unused asks nothing of its owner, which may be gone by then.
+  private var slot: Option[DomRoot] = None
+
+  private def slotOf(component: AbstractComponent): DomRoot = slot.getOrElse {
+    val made = Runtime.mountDetached(new DomRoot(element), component)
+    slot = Some(made)
+    made
+  }
 
   /** Mounts a component as the element's content, after what is there. */
-  def mount[A <: AbstractComponent](component: A): A = slot match
-    case Some(place) => Runtime.mount(component, place)
-    case None        => Runtime.mountRoot(component, new DomRoot(element), environment)
+  def mount[A <: AbstractComponent](component: A): A = owner match
+    case Some(holder) => Runtime.mount(component, slotOf(holder))
+    case None         => Runtime.mountRoot(component, new DomRoot(element), environment)
 
   /** Gives the place up, once what was mounted is unmounted. */
   def dispose(): Unit =

@@ -11,7 +11,7 @@ import ember.editor.html.{HtmlExport, RenderProfile}
 import ember.editor.json.JsonValue
 import ember.editor.richtext.ParagraphNode
 import ember.editor.toolbar.*
-import ember.editor.ui.DocumentView
+import ember.editor.ui.{DocumentView, ViewPlace}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -108,6 +108,17 @@ final class BrowserAddInsSpec extends AnyFlatSpec with Matchers:
         DocumentView.mountChild(session, this, views, RenderProfile.Content): Unit
     Runtime.mountRoot(shop, root, UiServer.environment())
     plain(root.collectHtml()) should include("Tea x2 EUR")
+  }
+
+  "A pane beside an editor" should "be given up unused when its owner is gone already" in {
+    val owner = new ElementComponent:
+      val tagName                  = "main"
+      override def compose(): Unit = ()
+    Runtime.mountRoot(owner, new SsrRoot(), UiServer.environment())
+    // Nothing was mounted, so nothing touches the element.
+    val place = ViewPlace.of(null, Some(owner))
+    Runtime.unmount(owner)
+    noException should be thrownBy place.dispose()
   }
 
   "An editor" should "hold a part as one unit, its inside inert and named" in {
