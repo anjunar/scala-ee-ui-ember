@@ -65,6 +65,36 @@ test.describe('the regions of a page', () => {
     await expect(frames(page)).toHaveCount(0)
   })
 
+  test('keep their frame in an editor over the whole window, wherever that stands on the site', async ({ page }) => {
+    await openEditor(page)
+    const cut = async () => {
+      await caret(page, 'Schön', 2)
+      const clip = await page.evaluate(() => document.querySelector('.ember-region-layer').style.clipPath)
+      const points = clip.match(/-?[\d.]+px -?[\d.]+px/g).map((point) => point.split(' ').map(parseFloat))
+      return [Math.min(...points.map(([x]) => x)), Math.max(...points.map(([x]) => x))]
+    }
+    // A scrolling box beside the site's menu cuts an editor in it, but not one that is fixed to the window.
+    await page.evaluate(() => {
+      const main = document.createElement('main')
+      main.style.cssText = 'margin-left:300px;width:600px;height:800px;overflow:auto'
+      const root = document.getElementById('root')
+      root.before(main)
+      main.append(root)
+      root.style.width = '900px'
+    })
+    const box = await page.evaluate(() => {
+      const { left, right } = document.querySelector('main').getBoundingClientRect()
+      return [left, right]
+    })
+    expect(await cut()).toEqual(box)
+    await page.evaluate(() => {
+      document.getElementById('root').style.cssText = 'position:fixed;inset:0;overflow:auto'
+    })
+    const [left, right] = await cut()
+    expect(left).toBeLessThan(20)
+    expect(right).toBeGreaterThan(1200)
+  })
+
   test('are not to be seen on a page whose layout says nothing', async ({ page }) => {
     await openEditor(page, { design: false })
     await caret(page, 'Schön', 2)

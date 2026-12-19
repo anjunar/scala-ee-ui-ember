@@ -101,7 +101,9 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
   def element(tag: String = "div"): dom.HTMLElement =
     owner.createElement(tag).asInstanceOf[dom.HTMLElement]
 
-  /** The part of the window the surface shows: its box, cut by every scrolling box around it. */
+  /** The part of the window the surface shows: its box, cut by every scrolling box around it. One
+    * that is fixed to the window is the last: what it stands in does not cut it.
+    */
   def visible: (Double, Double, Double, Double) =
     val box                        = surface.getBoundingClientRect()
     var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
@@ -117,8 +119,8 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
         right = math.min(right, cut.right)
         bottom = math.min(bottom, cut.bottom)
       around = around.parentNode match
-        case element: dom.Element => element
-        case _                    => null
+        case element: dom.Element if style.position != "fixed" => element
+        case _                                                 => null
     (left, top, math.max(left, right), math.max(top, bottom))
 
   /** The elements that show node `id` in the surface. */

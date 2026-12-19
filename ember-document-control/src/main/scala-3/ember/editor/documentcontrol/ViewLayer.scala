@@ -104,14 +104,15 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
     element.style.top = s"${top}px"
 
   /** The part of the window that shows the document: the surface's box, cut by every scrolling box
-    * around it.
+    * around it. A box that is fixed to the window, as an editor over a whole page is, is the last
+    * of them: what it stands in does not cut it.
     */
   protected def visible: ViewLayer.Box =
     val box                        = surface.getBoundingClientRect()
     var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
     var around                     = parentOf(surface)
     while around.exists(_ ne owner.body) do
-      around.foreach { element =>
+      around = around.flatMap { element =>
         val style = owner.defaultView.getComputedStyle(element)
         if style.overflowX != "visible" || style.overflowY != "visible" then
           val cut = element.getBoundingClientRect()
@@ -119,8 +120,8 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
           top = math.max(top, cut.top)
           right = math.min(right, cut.right)
           bottom = math.min(bottom, cut.bottom)
+        if style.position == "fixed" then None else parentOf(element)
       }
-      around = around.flatMap(parentOf)
     ViewLayer.Box(left, top, math.max(left, right), math.max(top, bottom))
 
   private def parentOf(element: dom.Element): Option[dom.Element] = element.parentNode match
