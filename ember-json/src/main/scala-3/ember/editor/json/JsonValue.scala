@@ -69,6 +69,10 @@ object JsonValue:
         Left(DecodeError.InvalidValue(s"`$number` ist keine ganze Zahl im Int-Bereich.", at))
       case other => Left(DecodeError.TypeMismatch("number", kindOf(other), at))
 
+    def asBoolean(at: DiagnosticPath): Either[DecodeError, Boolean] = value match
+      case Bool(answer) => Right(answer)
+      case other        => Left(DecodeError.TypeMismatch("boolean", kindOf(other), at))
+
   extension (obj: JsonValue.Obj)
 
     /** Der Wert zu einem Feldnamen, oder `None`.
@@ -88,6 +92,9 @@ object JsonValue:
 
     def int(name: String, at: DiagnosticPath): Either[DecodeError, Int] =
       required(name, at).flatMap(_.asInt(at.field(name)))
+
+    def boolean(name: String, at: DiagnosticPath): Either[DecodeError, Boolean] =
+      required(name, at).flatMap(_.asBoolean(at.field(name)))
 
     def array(name: String, at: DiagnosticPath): Either[DecodeError, Vector[JsonValue]] =
       required(name, at).flatMap(_.asArray(at.field(name)))
