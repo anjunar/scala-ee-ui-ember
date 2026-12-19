@@ -2659,7 +2659,7 @@ lazy val emberWeb = projectMatrix
     emberHistory % "test->compile",
     emberDocx    % "test->compile",
     emberOdt     % "test->compile",
-    emberSdt     % "test->test"
+    emberSdt     % "compile->compile;test->test"
   )
   .settings(
     name        := "scala-ee-ui-ember-web",

@@ -28,7 +28,12 @@ final class WebExtension private (generator: NodeIdGenerator) extends Extension:
           WebEditing.insertBand(scope, generator, setup)
         ),
         CommandRegistration(WebCommands.DeleteBand)((scope, _) => WebEditing.deleteBand(scope)),
-        CommandRegistration(WebCommands.MoveBand)((scope, move) => WebEditing.moveBand(scope, move))
+        CommandRegistration(WebCommands.MoveBand)((scope, move) =>
+          WebEditing.moveBand(scope, move)
+        ),
+        CommandRegistration(WebCommands.InsertPiece)((scope, piece) =>
+          PieceEditing.insert(scope, piece)
+        )
       )
     )
 

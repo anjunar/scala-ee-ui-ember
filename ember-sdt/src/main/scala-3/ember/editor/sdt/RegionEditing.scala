@@ -25,7 +25,7 @@ private[sdt] object RegionEditing:
   /** The name of the region a page begins with. */
   def firstKey(document: Document): RegionKey = Blank.freeKey(keysOf(document))
 
-  private def keysOf(document: Document): Set[RegionKey] =
+  def keysOf(document: DocumentRead): Set[RegionKey] =
     RegionNode.all(document).map(_.key).toSet ++
       ComposedNode
         .of(document)
@@ -305,7 +305,7 @@ private[sdt] object RegionEditing:
       if isPage(scope)
       holder <- RegionPlaces.holderOf(document, point.owner)
       block  <- (point.owner +: document.ancestorsOf(point.owner)).takeWhile(_ != holder).lastOption
-      if isBlank(document, block)
+      if RegionPlaces.isBlank(document, block)
       siblings = document.childrenOf(holder)
       at       = siblings.indexOf(block)
       before   = siblings.lift(at - 1).flatMap(endOf(document, _))
@@ -317,18 +317,6 @@ private[sdt] object RegionEditing:
       scope.remove(block): Unit
       true
     })
-
-  private def isBlank(document: DocumentRead, block: NodeId): Boolean =
-    document.node(block).exists {
-      case region: RegionNode  => Blank.content(document, region).isEmpty
-      case line: ParagraphNode =>
-        Blank.isLine(document, line) || line.children
-          .flatMap(document.node)
-          .match
-            case Vector(region: RegionInlineNode) => Blank.content(document, region).isEmpty
-            case _                                => false
-      case _ => false
-    }
 
   private def startOf(document: DocumentRead, block: NodeId): Option[Point] =
     Flow.firstRunIn(document, block).map(Point.textBefore(_, 0))

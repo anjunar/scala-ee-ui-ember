@@ -2,7 +2,7 @@ package ember.editor.sdt
 
 import ember.editor.core.*
 import ember.editor.image.ImageNode
-import ember.editor.richtext.{Flow, HeadingNode, IsolatingElementNode}
+import ember.editor.richtext.{Flow, HeadingNode, IsolatingElementNode, ParagraphNode}
 
 /** One region that became part of another: everything of `from` stands at the end of `into`. */
 final case class RegionJoin(from: RegionKey, into: RegionKey)
@@ -142,6 +142,21 @@ object RegionPlaces:
     if RegionNode.isHidden(region, page) then RegionState.Hidden
     else if inRest(page, region.id) then RegionState.InRest
     else RegionState.Placed
+
+  /** Whether a block of a page is only a place to write in, where nobody has written yet: an empty
+    * region, or an empty line of the layout.
+    */
+  def isBlank(page: DocumentRead, block: NodeId): Boolean =
+    page.node(block).exists {
+      case region: RegionNode  => Blank.content(page, region).isEmpty
+      case line: ParagraphNode =>
+        Blank.isLine(page, line) || line.children
+          .flatMap(page.node)
+          .match
+            case Vector(region: RegionInlineNode) => Blank.content(page, region).isEmpty
+            case _                                => false
+      case _ => false
+    }
 
   private[sdt] def inRest(page: DocumentRead, node: NodeId): Boolean =
     page.ancestorsOf(node).contains(RegionRestNode.fixedId)

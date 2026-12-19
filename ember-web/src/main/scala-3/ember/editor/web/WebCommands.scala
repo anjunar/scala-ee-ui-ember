@@ -23,6 +23,12 @@ object WebCommands:
   /** Moves the band the caret stands in past the one after it, or before it. */
   val MoveBand: EditorCommand[BandMove] = EditorCommand.of[BandMove]("web.move-band")
 
+  /** Puts a piece of another page behind the block the caret stands in, with the caret in its first
+    * text; see [[WebPieces]] for where exactly. In an empty line, or a region nobody wrote in yet,
+    * it goes in front of it.
+    */
+  val InsertPiece: EditorCommand[WebPiece] = EditorCommand.of[WebPiece]("web.insert-piece")
+
   /** A grid for `TableCommands.InsertFormattedTable`: so many columns of one width, without a
     * header and without lines.
     */
@@ -142,13 +148,13 @@ private object WebEditing:
       case _ => Right(())
 
   // The break a band begins with; the first band begins with the page, and its section's node is in the head.
-  private def markerOf(document: DocumentRead, band: Section): Option[SectionNode] =
+  def markerOf(document: DocumentRead, band: Section): Option[SectionNode] =
     band.node.flatMap(document.node).collect { case marker: SectionNode => marker }
 
   // What the first section says for the whole document stays with the first section.
-  private val wholeDocument: Set[PropertyId] = Set(OddEvenPages.propertyId, Hyphenation.propertyId)
+  val wholeDocument: Set[PropertyId] = Set(OddEvenPages.propertyId, Hyphenation.propertyId)
 
-  private def ownOf(setup: FormatSet): FormatSet = wholeDocument.foldLeft(setup)(_ - _)
+  def ownOf(setup: FormatSet): FormatSet = wholeDocument.foldLeft(setup)(_ - _)
 
   // What a band says, as the first one says it: without a break, and with what stays with the first section.
   private def ofFirst(document: DocumentRead, setup: FormatSet): FormatSet =
@@ -171,7 +177,7 @@ private object WebEditing:
         )
       case _ => Right(())
 
-  private def caretIn(document: DocumentRead, block: NodeId): Option[Point] =
+  def caretIn(document: DocumentRead, block: NodeId): Option[Point] =
     document
       .subtreeOf(block)
       .flatMap(document.node)
@@ -184,6 +190,6 @@ private object WebEditing:
       done.flatMap(_ => step(value))
     )
 
-  private def handled(result: Either[UpdateError, Unit]): CommandResult =
+  def handled(result: Either[UpdateError, Unit]): CommandResult =
     result: Unit
     CommandResult.Handled
