@@ -7,10 +7,13 @@ import ember.editor.addin.PartProblem
 import ember.editor.toolbar.{FormFields, FormSection}
 import org.scalajs.dom
 
+import scala.concurrent.{ExecutionContext, Future}
+
 /** The form of a part's settings: any component, and what its fields say when the author is done.
   *
   * The editor shows it in a dialog with OK and Cancel. For a few plain fields [[PartForm.fields]]
-  * builds one, which looks like the editor's own dialogs.
+  * builds one, which looks like the editor's own dialogs; [[PartForm.loading]] does where a field
+  * offers something that has to be loaded first.
   */
 trait PartForm[S]:
 
@@ -38,20 +41,61 @@ object PartForm:
       read: Map[String, String] => Either[PartProblem, S]
   ): PartForm[S] = new PartForm[S]:
 
-    private val inputs = new FormFields(sections.toVector)
-
-    private val box = new ElementComponent:
-      val tagName                  = "div"
-      override def compose(): Unit =
-        addClass("ember-part-fields")
-        inputs.mountInto(this)
+    private val box = new FieldBox(_.fill(sections.toVector))
 
     def component: AbstractComponent = box
 
-    def settings: Either[PartProblem, S] = read(inputs.values)
+    def settings: Either[PartProblem, S] = read(box.values.getOrElse(Map.empty))
 
-    override def shown(): Unit =
-      DomNodes.option(box.host).foreach { element =>
-        inputs.shown(element.asInstanceOf[dom.HTMLElement])
-        inputs.focus()
+    override def shown(): Unit = box.shown()
+
+  /** As [[fields]], for fields that offer what has to be loaded first: a blog's tags, the shops of
+    * a site. Until that is there the form is empty, and stays so if it cannot be loaded; the
+    * settings are then the ones it began with.
+    *
+    * @param offered
+    *   what the fields need, asked for once, when the form is shown
+    */
+  def loading[A, S](before: S)(offered: => Future[A])(sections: A => Vector[FormSection])(
+      read: Map[String, String] => Either[PartProblem, S]
+  )(using ExecutionContext): PartForm[S] = new PartForm[S]:
+
+    private val box = new FieldBox(box => offered.foreach(found => box.fill(sections(found))))
+
+    def component: AbstractComponent = box
+
+    def settings: Either[PartProblem, S] = box.values.fold(Right(before))(read)
+
+    override def shown(): Unit = box.shown()
+
+  /** The fields of a form, as soon as there are any. */
+  private final class FieldBox(start: FieldBox => Unit) extends ElementComponent:
+    val tagName = "div"
+
+    private var fields  = Option.empty[FormFields]
+    private var visible = false
+
+    override def compose(): Unit =
+      addClass("ember-part-fields")
+      start(this)
+
+    def fill(sections: Vector[FormSection]): Unit =
+      if !isDisposed then
+        val made = new FormFields(sections)
+        made.mountInto(this)
+        fields = Some(made)
+        if visible then settle(made)
+
+    /** The fields' values by key, once there are fields. */
+    def values: Option[Map[String, String]] = fields.map(_.values)
+
+    def shown(): Unit =
+      visible = true
+      fields.foreach(settle)
+
+    // The labels are measured and the first field gets the focus in a visible element.
+    private def settle(made: FormFields): Unit =
+      DomNodes.option(host).foreach { element =>
+        made.shown(element.asInstanceOf[dom.HTMLElement])
+        made.focus()
       }

@@ -2,16 +2,18 @@ package ember.editor.browseraddin
 
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
+import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import ember.editor.addin.*
 import ember.editor.core.*
 import ember.editor.document.{DocumentProfile, DocumentViews}
 import ember.editor.html.RenderProfile
 import ember.editor.richtext.ParagraphNode
+import ember.editor.toolbar.{FormField, FormSection}
 import ember.editor.ui.DocumentView
 import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.{ExecutionContext, Future, Promise}
 
 /** A page whose parts have what they show before anybody sees it. */
 final class LoadedPartsSpec extends AsyncFlatSpec with Matchers:
@@ -63,6 +65,27 @@ final class LoadedPartsSpec extends AsyncFlatSpec with Matchers:
     val views = DocumentViews.of(new DocumentProfile(additions = Vector(set.profile)))
     val html  = DocumentView.renderToHtml(document, views, profile).replaceAll("<!--.*?-->", "")
     """<i>(.*?)</i>""".r.findAllMatchIn(html).map(_.group(1)).toVector
+
+  "A form that loads what it offers" should "give the settings it began with until the fields are there" in {
+    val shops = Promise[Vector[String]]()
+    var asked = 0
+    val form  = PartForm.loading("Tea") {
+      asked += 1
+      shops.future
+    }(names =>
+      Vector(FormSection("", Vector(FormField.Text("shop", "Shop", names.mkString(" or ")))))
+    )(values => Right(values("shop")))
+    val root = new SsrRoot()
+    Runtime.mountRoot(form.component, root, UiServer.environment())
+    form.settings shouldBe Right("Tea")
+    root.collectHtml() should not include "<input"
+    shops.success(Vector("Books", "Merch"))
+    shops.future.map(_ => ()).map { _ =>
+      root.collectHtml() should include("<input")
+      form.settings shouldBe Right("Books or Merch")
+      asked shouldBe 1
+    }
+  }
 
   "The parts of a page" should "show what was loaded for them, each its own" in {
     val set  = BrowserAddIns(new Prices((price, _) => Some(Future(s"$price EUR"))))
