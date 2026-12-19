@@ -199,6 +199,23 @@ object CssLayout:
         )
       case _ => declaration
 
+  /** The space between letters of this size as a share of it: letters that get smaller with the
+    * window stand as close in a narrow one as in a wide one.
+    */
+  def spacedWith(size: Length)(declaration: CssDeclaration): CssDeclaration =
+    declaration.typed match
+      case CssValue.Size(space)
+          if (declaration.property eq CssProperty.LetterSpacing) && size.toEmu > 0 =>
+        val thousandths = math.round(space.toEmu * 1000.0 / size.toEmu)
+        val digits      = ("00" + math.abs(thousandths % 1000)).takeRight(3)
+        val sign        = if thousandths < 0 then "-" else ""
+        new CssDeclaration(
+          declaration.property,
+          s"$sign${math.abs(thousandths / 1000)}.${digits}em",
+          declaration.typed
+        )
+      case _ => declaration
+
   def margin(side: CssProperty, value: Length): CssDeclaration = declare(side, pixels(value))
 
   // ---------------------------------------------------------------------------------------

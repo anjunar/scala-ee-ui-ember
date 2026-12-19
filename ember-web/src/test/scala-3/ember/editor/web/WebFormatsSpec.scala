@@ -68,7 +68,8 @@ final class WebFormatsSpec extends AsyncFlatSpec with Matchers:
       beside = px(28),
       gap = px(12),
       whole = true,
-      others = Some(ButtonLook(Some(dark), light, Some(light), framed = false))
+      others = Some(ButtonLook(Some(dark), light, Some(light), framed = false)),
+      framed = false
     ),
     PlainLinks(),
     TextWeight(600),

@@ -204,7 +204,9 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       case _ => shape
     def shown(presentation: Vector[CssDeclaration]) =
       if presentation.isEmpty then presentation
-      else presentation.map(shownIn(themeAt(node.id, document)))
+      else
+        val theme = themeAt(node.id, document)
+        spaced(presentation, theme).map(shownIn(theme))
     laidOut match
       case element: HtmlShape.Element =>
         element.copy(presentation = shown(element.presentation))
@@ -221,6 +223,19 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       CssLayout.inPixels(
         window.fold(coloured)(CssLayout.fluid(_, WebLayout.LargeLetters)(coloured))
       )
+
+  // The space between letters that get smaller with the window gets smaller with them.
+  private def spaced(
+      presentation: Vector[CssDeclaration],
+      theme: ThemeNode
+  ): Vector[CssDeclaration] =
+    val growing = WebLayout
+      .pageOf(theme, options)
+      .window
+      .flatMap(_ => presentation.find(_.property eq CssProperty.FontSize))
+      .map(_.typed)
+      .collect { case CssValue.Size(size) if size.toEmu > WebLayout.LargeLetters.toEmu => size }
+    growing.fold(presentation)(size => presentation.map(CssLayout.spacedWith(size)))
 
   private def over(
       declarations: Vector[CssDeclaration],

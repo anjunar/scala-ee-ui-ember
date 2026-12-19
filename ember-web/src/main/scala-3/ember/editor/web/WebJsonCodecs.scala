@@ -632,7 +632,8 @@ object WebJsonCodecs:
             beside,
             gap,
             whole,
-            others
+            others,
+            first.framed
           )
         )
       yield links

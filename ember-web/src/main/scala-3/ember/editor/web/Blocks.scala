@@ -229,6 +229,9 @@ object MaxWidth extends FormatPropertyType[MaxWidth]("ember.web.max-width/1"):
   *   whether each button is as wide as the paragraph and so on a line of its own
   * @param others
   *   the look of every link after the first, where it is another
+  * @param framed
+  *   `false` for links without a colour that have no frame either: the words alone, with the room
+  *   of a button above and below them
   */
 final case class ButtonLinks(
     fill: Option[Color.Rgb],
@@ -239,7 +242,8 @@ final case class ButtonLinks(
     beside: Length = ButtonLinks.DefaultBeside,
     gap: Length = Length.zero,
     whole: Boolean = false,
-    others: Option[ButtonLook] = None
+    others: Option[ButtonLook] = None,
+    framed: Boolean = true
 ) extends FormatProperty:
   notNegative(corners, "The corners of a button")
   Vector(above, beside).foreach(notNegative(_, "The space in a button"))
@@ -248,7 +252,7 @@ final case class ButtonLinks(
   def propertyId: PropertyId = ButtonLinks.propertyId
 
   /** The look of the first link. */
-  def first: ButtonLook = ButtonLook(fill, text, frame)
+  def first: ButtonLook = ButtonLook(fill, text, frame, framed)
 
 /** The colours of a button.
   *

@@ -168,6 +168,10 @@ object FormatCss:
       Option.when(run.allCaps)(Css.allCaps(true)) ++
       Option.when(run.smallCaps)(Css.smallCaps(true))
 
+  private def slotOf(declaration: CssDeclaration): Option[String] = declaration.typed match
+    case CssValue.Colour(color) => color.slot
+    case _                      => None
+
   /** The value that cancels an inherited declaration of this property. */
   private def reset(property: CssProperty): Option[CssDeclaration] = property match
     case CssProperty.Color         => Some(Css.color(CssColor.rgb(0)))
@@ -189,7 +193,11 @@ object FormatCss:
   ): Vector[CssDeclaration] =
     val mine   = inherited(run)
     val theirs = inherited(base)
-    val differ = mine.filterNot(theirs.contains)
+    // Two slots of a theme may have the same colour here and others in a band with colours of its own.
+    val differ =
+      mine.filterNot(declaration =>
+        theirs.exists(their => their == declaration && slotOf(their) == slotOf(declaration))
+      )
     val resets = theirs
       .filterNot(declaration => mine.exists(_.property eq declaration.property))
       .flatMap(declaration => reset(declaration.property))

@@ -36,15 +36,20 @@ final class ThemeSpec extends AnyFlatSpec with Matchers:
     schema
   )
 
-  private def themed(document: Document, theme: ThemeNode): Document =
+  private def themed(
+      document: Document,
+      theme: ThemeNode,
+      look: StyleFormat = StyleFormat.empty
+  ): Document =
     Document
       .build(
         document.schema,
         document.rootId,
         document.nodes.toVector
           .map {
-            case head: HeadNode => head.copy(children = head.children :+ theme.id)
-            case node           => node
+            case head: HeadNode        => head.copy(children = head.children :+ theme.id)
+            case sheet: StyleSheetNode => sheet.copy(defaults = sheet.defaults.overlaid(look))
+            case node                  => node
           } :+ theme,
         document.headId
       )
@@ -81,6 +86,29 @@ final class ThemeSpec extends AnyFlatSpec with Matchers:
       "font-size: [^;\"]+".r.findAllIn(html(themed(document(nodes), theme))).toVector
     sizes(64) should contain("font-size: clamp(28px, 5cqi, 64px)")
     sizes(20) should contain("font-size: 20px")
+  }
+
+  it should "set large letters as close in a narrower window" in {
+    def spaces(size: Int) =
+      val marks = MarkSet.of(FontSize(px(size)), CharacterSpacing(px(-3)))
+      val nodes = RootNode(root, ids("a")) +:
+        Vector(ParagraphNode(NodeId("a"), ids("a-t")), words("a-t", "Text", marks))
+      "letter-spacing: [^;\"]+".r.findAllIn(html(themed(document(nodes), theme))).toVector
+    spaces(64) should contain("letter-spacing: -0.047em")
+    spaces(20) should contain("letter-spacing: -3px")
+  }
+
+  it should "tell two of its colours apart that are the same for now" in {
+    def slot(name: String) = TextColor(Color.Rgb(0x808080, Some(ThemeColor(name))))
+    val look               = StyleFormat(marks = MarkSet.of(slot("text1")))
+    val nodes              = RootNode(root, ids("a")) +:
+      Vector(
+        ParagraphNode(NodeId("a"), ids("a-t", "a-u")),
+        words("a-t", "One", MarkSet.empty),
+        words("a-u", "two", MarkSet.of(slot("accent1")))
+      )
+    val shown = html(themed(document(nodes), theme, look))
+    shown should include regex "color: #af491f[^>]*>(<[^>]+>)*two"
   }
 
   // A light band, one of the theme's dark ones, and a dark one with a background of its own.
