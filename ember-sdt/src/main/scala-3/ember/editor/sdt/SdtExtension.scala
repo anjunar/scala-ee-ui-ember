@@ -1,6 +1,7 @@
 package ember.editor.sdt
 
 import ember.editor.core.*
+import ember.editor.richtext.RichText
 
 /** The regions' nodes for a schema: what it takes to read, compose and show a page. With a source
   * of node ids it is also what an editor needs: the commands of [[RegionCommands]] and the rules
@@ -39,6 +40,16 @@ final class SdtExtension private (
           CommandRegistration(RegionCommands.Split)((scope, _) => RegionEditing.split(scope, ids)),
           CommandRegistration(RegionCommands.Join)((scope, _) => RegionEditing.join(scope)),
           CommandRegistration(RegionCommands.Delete)(RegionEditing.delete(_, _)),
+          CommandRegistration(
+            RichText.DeleteBackward,
+            CommandPriority.High,
+            (scope, _) => RegionEditing.leaveBlank(scope, backward = true)
+          ),
+          CommandRegistration(
+            RichText.DeleteForward,
+            CommandPriority.High,
+            (scope, _) => RegionEditing.leaveBlank(scope, backward = false)
+          ),
           CommandRegistration(RegionCommands.Settle) { (scope, _) =>
             new Settling(scope, ids, blocks = blocks).run()
             CommandResult.Handled

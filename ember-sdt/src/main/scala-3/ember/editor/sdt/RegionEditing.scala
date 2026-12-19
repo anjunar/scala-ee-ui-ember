@@ -292,6 +292,52 @@ private[sdt] object RegionEditing:
       true
     })
 
+  /** Backspace and Delete in a region, or in a line of the layout, with nothing in it: it goes, and
+    * the caret to the text beside it. A region the page had before is not gone for good by that: it
+    * is asked about as any other whose place is deleted ([[ReturnedRegions]]).
+    */
+  def leaveBlank(scope: TransformScope, backward: Boolean): CommandResult =
+    val document = scope.document
+    val left     = for
+      point <- scope.selection.collect {
+        case range: RangeSelection if range.isCollapsed => range.focus
+      }
+      if isPage(scope)
+      holder <- RegionPlaces.holderOf(document, point.owner)
+      block  <- (point.owner +: document.ancestorsOf(point.owner)).takeWhile(_ != holder).lastOption
+      if isBlank(document, block)
+      siblings = document.childrenOf(holder)
+      at       = siblings.indexOf(block)
+      before   = siblings.lift(at - 1).flatMap(endOf(document, _))
+      behind   = siblings.lift(at + 1).flatMap(startOf(document, _))
+      caret <- if backward then before.orElse(behind) else behind.orElse(before)
+    yield (block, caret)
+    answer(left.exists { (block, caret) =>
+      scope.select(RangeSelection.caret(caret)): Unit
+      scope.remove(block): Unit
+      true
+    })
+
+  private def isBlank(document: DocumentRead, block: NodeId): Boolean =
+    document.node(block).exists {
+      case region: RegionNode  => Blank.content(document, region).isEmpty
+      case line: ParagraphNode =>
+        Blank.isLine(document, line) || line.children
+          .flatMap(document.node)
+          .match
+            case Vector(region: RegionInlineNode) => Blank.content(document, region).isEmpty
+            case _                                => false
+      case _ => false
+    }
+
+  private def startOf(document: DocumentRead, block: NodeId): Option[Point] =
+    Flow.firstRunIn(document, block).map(Point.textBefore(_, 0))
+
+  private def endOf(document: DocumentRead, block: NodeId): Option[Point] =
+    Flow.lastRunIn(document, block).flatMap(document.node).collect { case text: TextNode =>
+      Point.textBefore(text.id, text.text.length)
+    }
+
   def split(scope: TransformScope, generator: NodeIdGenerator): CommandResult =
     val at = for
       point  <- focus(scope)

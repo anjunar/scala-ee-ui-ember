@@ -481,6 +481,45 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     Regions.changes(page.page).joined shouldBe Vector(RegionJoin(keyed("more"), keyed("intro")))
   }
 
+  "Backspace in an empty region" should "take it away, with the caret at the end of the text before" in {
+    val page = editor(all, rest)
+    page.caret("Second", 6)
+    page.run(RegionCommands.Insert)
+    page.outline should fullyMatch regex
+      """rest\(title\[Title\] intro\[First Second\] r-\w+\[_\] more\[More\]\)"""
+    page.run(RichText.DeleteBackward) shouldBe CommandResult.Handled
+    page.outline shouldBe "rest(title[Title] intro[First Second] more[More])"
+    page.write("!")
+    page.outline shouldBe "rest(title[Title] intro[First Second!] more[More])"
+  }
+
+  it should "ask about one the page had before" in {
+    val page = editor(all, rest)
+    page.select(page.point("First", 0), page.point("Second", 6))
+    page.remove()
+    page.outline shouldBe "rest(title[Title] intro[_] more[More])"
+    page.run(RichText.DeleteForward) shouldBe CommandResult.Handled
+    page.outline shouldBe "rest(title[Title] intro[_] more[More])"
+    ReturnedRegions.in(page.session) shouldBe Vector(keyed("intro"))
+    page.write("So ")
+    page.outline shouldBe "rest(title[Title] intro[_] more[So More])"
+    page.caretIn("intro")
+    page.run(RichText.DeleteBackward)
+    page.run(RegionCommands.Delete, keyed("intro"))
+    page.outline shouldBe "rest(title[Title] more[So More])"
+  }
+
+  it should "take away an empty line of the layout, and leave the only one of a cell" in {
+    val page = editor(all, placed("intro"), empty("gap"), columns("t", empty("a")), rest)
+    page.caretAt(before("gap-t"))
+    page.run(RichText.DeleteBackward) shouldBe CommandResult.Handled
+    page.outline should startWith("intro[First Second] table<tablerow<tablecell<_>>>")
+    val was = page.outline
+    page.caretAt(before("a-t"))
+    page.run(RichText.DeleteBackward)
+    page.outline shouldBe was
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Blocks that stand alone
   // ---------------------------------------------------------------------------------------------
