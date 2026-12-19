@@ -308,6 +308,13 @@ private[ribbon] final class SwatchContent(
     Vector(made)
   }
 
+  private val design =
+    val colours = parts.model.themeColours
+    if colours.isEmpty then Vector.empty
+    else
+      element.appendChild(make.span(parts.word("ribbon-theme"), "title"))
+      swatches(colours.grouped(8).toVector, parts.word("ribbon-theme"))
+
   private val offered =
     val colours = control.offers match
       case ColourChoice.Tints     => Palette.rows.map(_.map(_.rgb))
@@ -326,7 +333,7 @@ private[ribbon] final class SwatchContent(
     line(s"${control.id}:more", parts.word("ribbon-more-colours"), make.icon("palette", 18))(more)
 
   protected val rows: Vector[Vector[dom.html.Button]] =
-    none.toVector ++ offered ++ recent :+ Vector(others)
+    none.toVector ++ design ++ offered ++ recent :+ Vector(others)
 
   protected def start: Option[dom.html.Button] = started
 

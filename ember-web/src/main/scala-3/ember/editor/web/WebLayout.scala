@@ -1,6 +1,7 @@
 package ember.editor.web
 
 import ember.editor.core.*
+import ember.editor.document.FormatCss
 import ember.editor.format.*
 import ember.editor.html.*
 import ember.editor.image.ImageNode
@@ -52,12 +53,13 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
     def markerOf(child: HtmlChild): Option[SectionNode] = child match
       case HtmlChild.Node(id) => document.node(id).collect { case marker: SectionNode => marker }
       case _                  => None
+    val theme                                                        = ThemeNode.in(document)
     def band(key: String, setup: FormatSet, held: Vector[HtmlChild]) =
       val (markers, blocks) = held.partition(markerOf(_).isDefined)
       val shown             = if profile == RenderProfile.Editor then markers else Vector.empty
       HtmlChild.Group(
         key,
-        WebLayout.band(key, setup, profile, options),
+        WebLayout.band(key, setup, profile, options, theme),
         shown ++ folded(blocks, document, profile)
       )
     val (before, rest) = children.span(markerOf(_).isEmpty)
@@ -154,11 +156,17 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
           if !frame.isInstanceOf[InlineElementNode] =>
         element.copy(presentation = over(element.presentation, Css.column))
       case _ => shape
+    // As a web page writes them: the colours of the theme as it is now, and lengths in pixels.
+    val theme                                              = ThemeNode.in(document)
+    def shown(declaration: CssDeclaration): CssDeclaration =
+      CssLayout.inPixels(
+        if theme.colors.isEmpty then declaration
+        else CssLayout.recoloured(theme.slot(_).map(CssColor.rgb))(declaration)
+      )
     laidOut match
       case element: HtmlShape.Element =>
-        element.copy(presentation = element.presentation.map(CssLayout.inPixels))
-      case run: HtmlShape.TextRun =>
-        run.copy(presentation = run.presentation.map(CssLayout.inPixels))
+        element.copy(presentation = element.presentation.map(shown))
+      case run: HtmlShape.TextRun => run.copy(presentation = run.presentation.map(shown))
 
   private def over(
       declarations: Vector[CssDeclaration],
@@ -221,8 +229,8 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       document: DocumentRead
   ): HtmlShape =
     buttonAt(link.id, document).fold(element) { button =>
-      val text  = CssColor.rgb(button.text.value)
-      val frame = button.fill.fold(text)(fill => CssColor.rgb(fill.value))
+      val text  = FormatCss.color(button.text)
+      val frame = button.fill.fold(text)(FormatCss.color)
       val edge  = CssBorder.Line(CssBorderStyle.Solid, WebLayout.ButtonFrame, frame)
       element.copy(presentation =
         over(
@@ -242,7 +250,7 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
             Css.borderEnd(edge),
             CssLayout.radius(button.corners),
             Css.textLines(Set.empty)
-          ) ++ button.fill.map(fill => Css.backgroundColor(CssColor.rgb(fill.value)))
+          ) ++ button.fill.map(fill => Css.backgroundColor(FormatCss.color(fill)))
         )
       )
     }
@@ -520,9 +528,11 @@ object WebLayout:
       key: String,
       setup: FormatSet,
       profile: RenderProfile,
-      options: WebOptions
+      options: WebOptions,
+      theme: ThemeNode
   ): HtmlShape.Element =
-    val tag = setup.get(BandRole).map(_.part) match
+    val page = theme.setup.get(PageWidth).getOrElse(PageWidth(options.content, options.side))
+    val tag  = setup.get(BandRole).map(_.part) match
       case None                      => "section"
       case Some(BandPart.Header)     => "header"
       case Some(BandPart.Navigation) => "nav"
@@ -537,14 +547,14 @@ object WebLayout:
       case BandAlign.Bottom => CssLayout.justify(CssJustify.End)
     }
     val padding = setup.get(BandPadding)
-    val width   = setup.get(BandWidth).fold(Some(options.content))(_.content)
+    val width   = setup.get(BandWidth).fold(Some(page.content))(_.content)
     def side(property: CssProperty, stated: BandPadding => Length) = width match
       // A stated space beside limited content is its least one: the rest of the window is shared by both sides.
       case Some(content) =>
         CssLayout.paddingAround(
           property,
           content,
-          padding.map(stated).filter(_ != Length.zero).getOrElse(options.side)
+          padding.map(stated).filter(_ != Length.zero).getOrElse(page.side)
         )
       case None => CssLayout.padding(property, padding.fold(Length.zero)(stated))
     val sticky =
@@ -558,11 +568,11 @@ object WebLayout:
         side(CssProperty.PaddingRight, _.end),
         CssLayout.padding(CssProperty.PaddingBottom, padding.fold(Length.zero)(_.bottom)),
         side(CssProperty.PaddingLeft, _.start)
-      ) ++ setup.get(BandBackground).toVector.flatMap(behind) ++ sticky
+      ) ++ setup.get(BandBackground).toVector.flatMap(behind(_, theme)) ++ sticky
     )
 
-  private def behind(background: BandBackground): Vector[CssDeclaration] =
-    def color(value: Color.Rgb) = CssColor.rgb(value.value)
+  private def behind(background: BandBackground, theme: ThemeNode): Vector[CssDeclaration] =
+    def color(value: Color.Rgb) = CssColor.rgb(theme.valueOf(value))
     val layers                  = background.picture.toVector.flatMap { picture =>
       val position = picture.focus match
         case PictureFocus.Center => CssPosition.Center

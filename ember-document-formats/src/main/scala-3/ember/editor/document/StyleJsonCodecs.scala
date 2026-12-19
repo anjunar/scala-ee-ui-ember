@@ -219,4 +219,87 @@ object StyleJsonCodecs:
         }
         .map(values => MetadataNode.of(values).copy(id = id))
 
+  /** The theme: its colours by slot, its fonts and the profile's own properties, each left out when
+    * empty: `"colors":{"accent1":"#af491f"},"fonts":["Inter"],"setup":[...]`.
+    */
+  val theme: NodeJsonCodec[ThemeNode] = new NodeJsonCodec[ThemeNode]:
+    val nodeType: NodeType[ThemeNode] = ThemeNode
+
+    def encode(
+        node: ThemeNode,
+        context: EncodeContext
+    ): Either[EncodeError, Vector[(String, JsonValue)]] =
+      FormatJson
+        .formatAs("setup", node.setup, context)
+        .map(setup =>
+          Option
+            .when(node.colors.nonEmpty)(
+              "colors" -> JsonValue.Obj(
+                node.colors.map(color => color.slot -> JsonValue.Str(color.color.hex))
+              )
+            )
+            .toVector ++
+            Option
+              .when(node.fonts.nonEmpty)(
+                "fonts" -> JsonValue.arr(node.fonts.map(font => JsonValue.Str(font.name)))
+              ) ++ setup
+        )
+
+    def decode(
+        id: NodeId,
+        payload: JsonValue.Obj,
+        context: DecodeContext
+    ): Either[DecodeError, ThemeNode] =
+      for
+        colors <- readColors(payload, context.path.field("colors"))
+        fonts  <- readFonts(payload, context.path.field("fonts"))
+        setup  <- FormatJson.readFormatAs("setup", payload, context)
+      yield ThemeNode(id, colors, fonts, setup)
+
+  private def readColors(
+      payload: JsonValue.Obj,
+      at: DiagnosticPath
+  ): Either[DecodeError, Vector[ThemeSlot]] =
+    payload.get("colors") match
+      case None | Some(JsonValue.Null) => Right(Vector.empty)
+      case Some(value)                 =>
+        value
+          .asObject(at)
+          .flatMap(
+            _.fields.foldLeft[Either[DecodeError, Vector[ThemeSlot]]](Right(Vector.empty)) {
+              case (done, (slot, value)) =>
+                for
+                  read  <- done
+                  raw   <- value.asString(at.field(slot))
+                  color <- Color
+                    .parseHex(raw)
+                    .toRight(DecodeError.InvalidValue(s"Not a colour: `$raw`", at.field(slot)))
+                  known <- guarded(at.field(slot))(ThemeSlot(slot, color.value))
+                yield read :+ known
+            }
+          )
+
+  private def readFonts(
+      payload: JsonValue.Obj,
+      at: DiagnosticPath
+  ): Either[DecodeError, Vector[FontName]] =
+    payload.get("fonts") match
+      case None | Some(JsonValue.Null) => Right(Vector.empty)
+      case Some(value)                 =>
+        value
+          .asArray(at)
+          .flatMap(
+            _.zipWithIndex.foldLeft[Either[DecodeError, Vector[FontName]]](Right(Vector.empty)) {
+              case (done, (item, index)) =>
+                for
+                  read <- done
+                  name <- item.asString(at.index(index))
+                  font <- guarded(at.index(index))(FontName(name))
+                yield read :+ font
+            }
+          )
+
+  /** The theme's, for a profile with [[ThemeExtension]]. */
+  val themed: JsonSupport = JsonSupport.of(theme)
+
   val json: JsonSupport = JsonSupport.of(CoreJsonSupport.head, styleSheet, style, metadata)

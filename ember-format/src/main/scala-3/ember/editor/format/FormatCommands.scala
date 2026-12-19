@@ -73,10 +73,10 @@ object FormatCommands:
   // Marks
   // -----------------------------------------------------------------------------------------
 
-  private def typesOf(document: DocumentRead): MarkTypes =
+  private[format] def typesOf(document: DocumentRead): MarkTypes =
     document.schema.markTypes.orElse(FormatMarks.types)
 
-  private def isAnnotation(types: MarkTypes, mark: TextMark): Boolean =
+  private[format] def isAnnotation(types: MarkTypes, mark: TextMark): Boolean =
     types.kindOf(MarkOff.targetOf(mark.markId).getOrElse(mark.markId)) == MarkKind.Annotation
 
   /** Rewrites the marks of the selection's text, or the typing marks at a caret. */
@@ -144,11 +144,11 @@ object FormatCommands:
   ): Either[UpdateError, Unit] =
     if next == node then Right(()) else scope.replace(node.id, next)
 
-  private def formatOf(block: TextBlock): FormatSet = block match
+  private[format] def formatOf(block: TextBlock): FormatSet = block match
     case paragraph: ParagraphNode => paragraph.format
     case heading: HeadingNode     => heading.format
 
-  private def withFormat(block: TextBlock, format: FormatSet): EditorNode = block match
+  private[format] def withFormat(block: TextBlock, format: FormatSet): EditorNode = block match
     case paragraph: ParagraphNode => paragraph.copy(format = format)
     case heading: HeadingNode     => heading.copy(format = format)
 

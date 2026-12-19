@@ -211,8 +211,25 @@ enum CssLineHeight:
   case Multiple(thousandths: Int)
   case Exactly(length: Length)
 
-/** A colour as red, green and blue, each 0 to 255. */
+/** A colour as red, green and blue, each 0 to 255.
+  *
+  * [[slot]] names the colour of a theme it came from, for a layout that knows the theme
+  * ([[CssLayout.recoloured]]). It is no part of the colour: two of the same channels are equal, and
+  * what is written is the channels.
+  */
 final case class CssColor private (red: Int, green: Int, blue: Int):
+
+  // Set by `from` alone, before anybody has the colour: the constructor is the one of 3.5.
+  private var origin: Option[String] = None
+
+  /** The slot of a theme the colour came from. */
+  def slot: Option[String] = origin
+
+  /** The same colour, from a slot of a theme. */
+  def from(slot: String): CssColor =
+    val named = new CssColor(red, green, blue)
+    named.origin = Some(slot)
+    named
 
   /** `#rrggbb`. */
   def hex: String =

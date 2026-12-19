@@ -74,6 +74,26 @@ object CssLayout:
         written(s"${pixels(width)} ${style.keyword} ${color.hex}")
       case _ => declaration
 
+  /** A declaration of [[Css]] whose colour came from a slot, with the colour `theme` gives the slot
+    * now; any other as it is. For the declarations as [[Css]] writes them, so before [[inPixels]].
+    */
+  def recoloured(theme: String => Option[CssColor])(declaration: CssDeclaration): CssDeclaration =
+    def now(color: CssColor) = color.slot.flatMap(theme).filter(_ != color)
+    declaration.typed match
+      case CssValue.Colour(color) =>
+        now(color).fold(declaration)(found =>
+          new CssDeclaration(declaration.property, found.hex, CssValue.Colour(found))
+        )
+      case CssValue.Edge(CssBorder.Line(style, width, color)) =>
+        now(color).fold(declaration)(found =>
+          new CssDeclaration(
+            declaration.property,
+            declaration.value.replace(color.hex, found.hex),
+            CssValue.Edge(CssBorder.Line(style, width, found))
+          )
+        )
+      case _ => declaration
+
   // ---------------------------------------------------------------------------------------
   // Sizes
   // ---------------------------------------------------------------------------------------

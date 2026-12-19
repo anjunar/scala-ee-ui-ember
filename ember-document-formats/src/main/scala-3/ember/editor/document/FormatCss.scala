@@ -37,7 +37,12 @@ object FormatCss:
   // Values
   // ---------------------------------------------------------------------------------------
 
-  def color(value: Color.Rgb): CssColor = CssColor.rgb(value.value)
+  /** The colour, and the slot of the theme it is, for a layout that knows the theme. */
+  def color(value: Color.Rgb): CssColor =
+    val plain = CssColor.rgb(value.value)
+    value.theme
+      .filter(theme => theme.tint == 0 && theme.shade == 0)
+      .fold(plain)(theme => plain.from(theme.slot))
 
   /** A border side as CSS draws it: the closest of CSS's four styles (D-WL33). */
   def border(value: Border): CssBorder =

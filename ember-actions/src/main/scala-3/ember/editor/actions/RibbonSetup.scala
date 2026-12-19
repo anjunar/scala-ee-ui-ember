@@ -57,7 +57,8 @@ object RibbonSetup:
       state,
       options.onState,
       options.mode,
-      options.density
+      options.density,
+      () => ThemeColours.of(parts.session.document, text)
     )
 
   private val Home = "home"

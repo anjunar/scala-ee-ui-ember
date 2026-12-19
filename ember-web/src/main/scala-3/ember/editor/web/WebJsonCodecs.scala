@@ -308,6 +308,21 @@ object WebJsonCodecs:
       yield grid
     }
 
+  // ---------------------------------------------------------------------------------------
+  // The theme
+  // ---------------------------------------------------------------------------------------
+
+  val pageWidth: PropertyJsonCodec[PageWidth] =
+    property(PageWidth)(value =>
+      Vector("content" -> length(value.content), "side" -> length(value.side))
+    ) { (payload, at) =>
+      for
+        content <- lengthAt(payload, "content", at)
+        side    <- lengthAt(payload, "side", at)
+        width   <- guarded(at)(PageWidth(content, side))
+      yield width
+    }
+
   /** Every web property; `media` says which background pictures a document may name. */
   def properties(media: MediaUrlPolicy = MediaUrlPolicy.default): PropertySupport =
     PropertySupport.of(
@@ -323,5 +338,6 @@ object WebJsonCodecs:
       maxWidth,
       buttonLinks,
       collapsible,
-      grid
+      grid,
+      pageWidth
     )

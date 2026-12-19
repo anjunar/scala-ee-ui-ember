@@ -13,9 +13,13 @@ import ember.editor.web.*
   * of it, so that an emptied field takes away what it said; the others change what was changed in
   * them, since what they show may be one of several.
   */
-private[webactions] final class WebForms(text: ActionText, media: MediaUrlPolicy):
+private[webactions] final class WebForms(
+    text: ActionText,
+    media: MediaUrlPolicy,
+    theme: () => ThemeNode
+):
 
-  private val fields = new WebFields(text)
+  private val fields = new WebFields(text, theme)
   import fields.*
 
   private def form(title: String, sections: Vector[FormSection])(

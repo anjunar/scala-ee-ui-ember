@@ -173,6 +173,7 @@ final class RibbonModelSpec extends AnyFunSuite:
     assert(ribbon.recentSymbols == Symbols.start)
     ribbon.usedSymbol("Ω")
     assert(ribbon.recentSymbols == Vector("Ω"))
+    assert(ribbon.themeColours.isEmpty)
   }
 
   test(

@@ -140,6 +140,29 @@ object GridLayout extends FormatPropertyType[GridLayout]("ember.web.grid/1"):
   ): Vector[Violation] =
     onlyOn(node, "Only a table is a grid.")(_.isInstanceOf[TableNode])
 
+/** How wide the pages of a site are, for a theme to say ([[ember.editor.format.ThemeNode.setup]]):
+  * in place of [[WebOptions.content]] and [[WebOptions.side]].
+  *
+  * @param content
+  *   how wide the content of a band is that says nothing of it ([[BandWidth]])
+  * @param side
+  *   the space content keeps to both edges of the window, where it is as wide
+  */
+final case class PageWidth(content: Length, side: Length) extends FormatProperty:
+  if content.toEmu <= 0 then
+    throw EditorContractViolation(s"Content has a width: ${content.toEmu} EMU")
+  notNegative(side, "The space beside the content")
+
+  def propertyId: PropertyId = PageWidth.propertyId
+
+object PageWidth extends FormatPropertyType[PageWidth]("ember.web.page-width/1"):
+  override def validate(
+      property: PageWidth,
+      node: FormattedNode,
+      document: DocumentRead
+  ): Vector[Violation] =
+    onlyOn(node, "Only a theme says how wide the pages are.")(_ => false)
+
 /** The descriptors of the web vocabulary, for an extension to contribute. */
 object WebProperties:
 
@@ -151,4 +174,7 @@ object WebProperties:
   val blocks: Vector[PropertyType[?]] =
     Vector(Corners, Shadow, MaxWidth, ButtonLinks, Collapsible, GridLayout)
 
-  val all: Vector[PropertyType[?]] = bands ++ blocks
+  /** The properties of a theme. */
+  val pages: Vector[PropertyType[?]] = Vector(PageWidth)
+
+  val all: Vector[PropertyType[?]] = bands ++ blocks ++ pages

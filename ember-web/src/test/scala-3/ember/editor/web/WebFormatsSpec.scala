@@ -66,9 +66,9 @@ final class WebFormatsSpec extends AsyncFlatSpec with Matchers:
     )
 
   "The test" should "name every property" in {
-    (bands ++ onHeading ++ onTable).map(_.propertyId).toSet shouldBe WebProperties.all
+    (bands ++ onHeading ++ onTable ++ ThemeSpec.theme.setup.properties)
       .map(_.propertyId)
-      .toSet
+      .toSet shouldBe WebProperties.all.map(_.propertyId).toSet
   }
 
   "JSON" should "keep every property" in {
@@ -95,7 +95,7 @@ final class WebFormatsSpec extends AsyncFlatSpec with Matchers:
       .resolve(profile.extensions(NodeIdGenerator.sequential("w")) :+ new DocxExtension())
       .fold(errors => fail(errors.map(_.render).mkString("; ")), _.schema)
 
-  private val names = WebProperties.all.map(_.propertyId.value).toSet
+  private val names = (WebProperties.bands ++ WebProperties.blocks).map(_.propertyId.value).toSet
 
   "DOCX" should "report every web property and keep the sections and the tables" in {
     val media = DocxMediaStore.inMemory()

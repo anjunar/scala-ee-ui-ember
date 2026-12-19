@@ -30,6 +30,9 @@ trait RibbonWords:
   *   the mode the application wants; `Auto` leaves it to the user and to the width (8.1)
   * @param density
   *   the density the application wants; `Auto` goes by the pointer (8.4)
+  * @param theme
+  *   the colours of the document's design and what they are called, read when swatches open: they
+  *   stand before all others (3.6)
   */
 final class RibbonModel(
     val ribbon: ResolvedRibbon,
@@ -37,8 +40,19 @@ final class RibbonModel(
     initial: RibbonState = new RibbonState(),
     changed: RibbonState => Unit = _ => (),
     mode: RibbonMode = RibbonMode.Auto,
-    density: RibbonDensity = RibbonDensity.Auto
+    density: RibbonDensity = RibbonDensity.Auto,
+    theme: () => Vector[(Int, String)] = () => Vector.empty
 ):
+
+  /** The same without a design. */
+  def this(
+      ribbon: ResolvedRibbon,
+      words: RibbonWords,
+      initial: RibbonState,
+      changed: RibbonState => Unit,
+      mode: RibbonMode,
+      density: RibbonDensity
+  ) = this(ribbon, words, initial, changed, mode, density, () => Vector.empty)
 
   private var remembered: RibbonState = initial
   private var tabs: TabSelection      =
@@ -161,6 +175,9 @@ final class RibbonModel(
   def collapsed: Boolean = hasStrip && state.collapsed
 
   def collapsed_=(on: Boolean): Unit = if hasStrip then remember(state.withCollapsed(on))
+
+  /** The colours of the document's design, each with its name; none for a document without one. */
+  def themeColours: Vector[(Int, String)] = theme()
 
   /** The colour the main part of a colour control applies: the one used last, or where the control
     * starts.

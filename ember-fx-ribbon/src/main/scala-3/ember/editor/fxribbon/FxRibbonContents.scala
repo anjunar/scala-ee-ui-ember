@@ -284,14 +284,16 @@ private[fxribbon] final class FxSwatchContent(
     }
 
   private def swatches(colours: Vector[Vector[Int]]): Vector[Vector[jfxc.ButtonBase]] =
+    named(colours.map(_.map(rgb => rgb -> Palette.name(rgb, parts.word(_)))))
+
+  private def named(colours: Vector[Vector[(Int, String)]]): Vector[Vector[jfxc.ButtonBase]] =
     val grid = new GridPane()
     grid.getStyleClass.add("ember-ribbon-swatches")
     node.getChildren.add(grid)
     colours.zipWithIndex.map { (row, y) =>
-      row.zipWithIndex.map { (rgb, x) =>
+      row.zipWithIndex.map { case ((rgb, name), x) =>
         val made    = make.button("ember-ribbon-swatch")
         val current = state.current.contains(Some(rgb))
-        val name    = Palette.name(rgb, parts.word(_))
         made.setAccessibleRole(AccessibleRole.LIST_ITEM)
         made.setAccessibleText(name)
         made.setTooltip(new jfxc.Tooltip(name))
@@ -326,6 +328,13 @@ private[fxribbon] final class FxSwatchContent(
     Vector[jfxc.ButtonBase](made)
   }
 
+  private val design =
+    val colours = parts.model.themeColours
+    if colours.isEmpty then Vector.empty
+    else
+      node.getChildren.add(make.text(parts.word("ribbon-theme"), "ember-ribbon-title"))
+      named(colours.grouped(8).toVector)
+
   private val offered = swatches(control.offers match
     case ColourChoice.Tints     => Palette.rows.map(_.map(_.rgb))
     case ColourChoice.Suggested => control.colour.suggestions.grouped(8).toVector)
@@ -346,7 +355,7 @@ private[fxribbon] final class FxSwatchContent(
     )(more)
 
   protected val rows: Vector[Vector[jfxc.ButtonBase]] =
-    none ++ offered ++ recent :+ Vector(others)
+    none ++ design ++ offered ++ recent :+ Vector(others)
 
   protected def start: Option[jfxc.ButtonBase] = started
 

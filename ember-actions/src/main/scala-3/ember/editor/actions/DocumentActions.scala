@@ -43,6 +43,26 @@ final class DocumentActions(
 
   private def context: FormatContext = resolver.contextOf(session.document)
 
+  private def theme: ThemeNode = ThemeNode.in(session.document)
+
+  /** The fonts the tools offer: those of the document's design, or the usual ones. */
+  def fonts: Vector[String] =
+    val own = theme.fonts.map(_.name)
+    if own.isEmpty then DocumentActions.fonts else own
+
+  /** The colours the tools offer: those of the document's design, then the usual ones. */
+  def colors: Vector[Int] = (theme.colors.map(_.value) ++ DocumentActions.colors).distinct
+
+  /** The colour for a value a user chose: the design's own, which changes with the design, where it
+    * has this value.
+    */
+  def colorOf(rgb: Int): Color.Rgb = theme.colorOf(rgb)
+
+  /** The value a colour shows, under the document's design; none for automatic. */
+  def valueOf(color: Color): Option[Int] = color match
+    case rgb: Color.Rgb => Some(theme.valueOf(rgb))
+    case _              => None
+
   // What the toolbar's states read many times after one change, read once for each state of the
   // session: every toggle, list and alignment asks for the runs or the paragraphs (WL5.6).
   private var runsRead: (EditorState, Vector[ResolvedRunFormat]) | Null          = null
@@ -252,10 +272,7 @@ final class DocumentActions(
     Preview(
       family = run.font.map(_.name),
       size = run.size.map(DocumentActions.pixels),
-      color = run.color match
-        case Color.Rgb(rgb, _) => Some(rgb)
-        case _                 => None
-      ,
+      color = valueOf(run.color),
       bold = run.bold,
       italic = run.italic
     )
@@ -329,7 +346,7 @@ final class DocumentActions(
           "font-family",
           text("font-family"),
           ValueKind.FontFamily,
-          () => (DocumentActions.fonts ++ usedFonts).distinct.sorted,
+          () => (fonts ++ usedFonts).distinct.sorted,
           () => ValueState(enabled, common(runs.map(_.font.fold("")(_.name))).filter(_.nonEmpty)),
           name => command("font-family", FormatCommands.SetMark, FontFamily(FontName(name))),
           identity,
@@ -359,18 +376,15 @@ final class DocumentActions(
           "text-color",
           text("text-color"),
           ValueKind.Color,
-          () => DocumentActions.colors.map(Some(_)) :+ None,
+          () => colors.map(Some(_)) :+ None,
           () =>
             ValueState(
               enabled,
-              common(runs.map(_.color)).map {
-                case Color.Rgb(rgb, _) => Some(rgb)
-                case _                 => None
-              }
+              common(runs.map(_.color)).map(valueOf)
             ),
           {
             case Some(rgb) =>
-              command("text-color", FormatCommands.SetMark, TextColor(Color.rgb(rgb)))
+              command("text-color", FormatCommands.SetMark, TextColor(colorOf(rgb)))
             case None => command("text-color", FormatCommands.SetMark, TextColor(Color.Auto))
           },
           DocumentActions.showColor(text("automatic")),
@@ -382,10 +396,10 @@ final class DocumentActions(
           text("highlight"),
           ValueKind.Color,
           () => DocumentActions.highlights.map(Some(_)) :+ None,
-          () => ValueState(enabled, common(runs.map(_.highlight.map(_.value)))),
+          () => ValueState(enabled, common(runs.map(_.highlight.flatMap(valueOf)))),
           {
             case Some(rgb) =>
-              command("highlight", FormatCommands.SetMark, Highlight(Color.rgb(rgb)))
+              command("highlight", FormatCommands.SetMark, Highlight(colorOf(rgb)))
             case None => command("highlight", FormatCommands.ClearMark, Highlight.markId)
           },
           DocumentActions.showColor(text("none")),

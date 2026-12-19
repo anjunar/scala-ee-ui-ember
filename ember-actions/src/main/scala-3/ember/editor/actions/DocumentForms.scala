@@ -29,13 +29,16 @@ object DocumentForms:
     "underline-wave"   -> UnderlineKind.Wave
   )
 
-  private def colorOptions(text: ActionText, none: String): Vector[FormOption] =
+  private def colorOptions(
+      actions: DocumentActions,
+      text: ActionText,
+      none: String
+  ): Vector[FormOption] =
     FormOption("auto", text(none)) +:
-      DocumentActions.colors.map(rgb => FormOption(f"#$rgb%06x", f"#$rgb%06x", Some(rgb)))
+      actions.colors.map(rgb => FormOption(f"#$rgb%06x", f"#$rgb%06x", Some(rgb)))
 
-  private def colorValue(color: Color): String = color match
-    case Color.Rgb(rgb, _) => f"#$rgb%06x"
-    case _                 => "auto"
+  private def colorValue(actions: DocumentActions, color: Color): String =
+    actions.valueOf(color).fold("auto")(rgb => f"#$rgb%06x")
 
   private def check(value: Option[Boolean]): String = value.fold(Mixed)(_.toString)
 
@@ -48,13 +51,13 @@ object DocumentForms:
       case (Some(true), Some(false))  => "bold"
       case (Some(true), Some(true))   => "bold-italic"
       case _                          => Mixed
-    val colors = colorOptions(text, "automatic")
+    val colors = colorOptions(actions, text, "automatic")
     // A colour of the selection that is not in the list is offered as well, so that it shows.
     def withValue(options: Vector[FormOption], value: String): Vector[FormOption] =
       if value == Mixed || options.exists(_.value == value) then options
       else options :+ FormOption(value, value, Color.parseHex(value).map(_.value))
-    val color          = before.color.fold(Mixed)(colorValue)
-    val underlineColor = before.underlineColor.fold(Mixed)(colorValue)
+    val color          = before.color.fold(Mixed)(colorValue(actions, _))
+    val underlineColor = before.underlineColor.fold(Mixed)(colorValue(actions, _))
     DialogForm(
       text("font"),
       Vector(
@@ -65,7 +68,7 @@ object DocumentForms:
               "family",
               text("font-family"),
               before.family.getOrElse(""),
-              DocumentActions.fonts,
+              actions.fonts,
               columns = 18
             ),
             FormField.Choice(
@@ -140,7 +143,7 @@ object DocumentForms:
     def color(key: String): Option[Color] = value(key) match
       case Mixed  => None
       case "auto" => Some(Color.Auto)
-      case other  => Color.parseHex(other)
+      case other  => Color.parseHex(other).map(chosen => actions.colorOf(chosen.value))
     val family = value("family")
     val size   = value("size")
     for

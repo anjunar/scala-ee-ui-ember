@@ -1,21 +1,23 @@
 package ember.editor.web
 
 import ember.editor.core.*
-import ember.editor.document.ProfileAddition
+import ember.editor.document.{ProfileAddition, StyleJsonCodecs}
+import ember.editor.format.ThemeExtension
 import ember.editor.html.HtmlSupport
 import ember.editor.image.MediaUrlPolicy
 import ember.editor.json.JsonSupport
 import ember.editor.section.{SectionExtension, SectionHtml, SectionJsonCodecs}
 
 /** The web properties as an extension, with the commands of [[WebCommands]] and the [[WebIndex]].
-  * It stands on the sections, whose nodes carry the bands.
+  * It stands on the sections, whose nodes carry the bands, and on the theme, which says what all
+  * pages of a site have in common.
   */
 final class WebExtension private (generator: NodeIdGenerator) extends Extension:
 
   val id: ExtensionId = WebExtension.id
 
   override val dependsOn: Vector[ExtensionId] =
-    Vector(SectionExtension.id, ExtensionId("ember.format"))
+    Vector(SectionExtension.id, ThemeExtension.id)
 
   override def contribute: ExtensionContributions =
     ExtensionContributions(
@@ -53,13 +55,20 @@ object WebProfile:
       media: MediaUrlPolicy = MediaUrlPolicy.default,
       sections: Boolean = true
   ): ProfileAddition =
-    val json = JsonSupport.empty.withProperties(WebJsonCodecs.properties(media))
+    val json =
+      StyleJsonCodecs.themed ++ JsonSupport.empty.withProperties(WebJsonCodecs.properties(media))
     val html = HtmlSupport.empty.laidOutBy(WebLayout(options))
     if sections then
       ProfileAddition(
         "web",
-        generator => Vector(SectionExtension(generator), WebExtension(generator)),
+        generator => Vector(SectionExtension(generator), ThemeExtension(), WebExtension(generator)),
         SectionJsonCodecs.json ++ json,
         SectionHtml.html ++ html
       )
-    else ProfileAddition("web", generator => Vector(WebExtension(generator)), json, html)
+    else
+      ProfileAddition(
+        "web",
+        generator => Vector(ThemeExtension(), WebExtension(generator)),
+        json,
+        html
+      )

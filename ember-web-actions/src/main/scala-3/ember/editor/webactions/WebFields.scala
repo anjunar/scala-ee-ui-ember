@@ -1,14 +1,14 @@
 package ember.editor.webactions
 
-import ember.editor.actions.{ActionText, DocumentActions, Measures}
+import ember.editor.actions.{ActionText, DocumentActions, Measures, ThemeColours}
 import ember.editor.core.*
-import ember.editor.format.Color
+import ember.editor.format.{Color, ThemeNode}
 import ember.editor.toolbar.*
 
 /** The fields of the web dialogs: how they show a length, a colour and a choice, and how they read
   * them back. A web page's lengths are pixels; the other units of the dialogs are read too.
   */
-private[webactions] final class WebFields(text: ActionText):
+private[webactions] final class WebFields(text: ActionText, theme: () => ThemeNode):
 
   private val measures = new Measures(text)
 
@@ -58,21 +58,30 @@ private[webactions] final class WebFields(text: ActionText):
   def chosen[A](values: Map[String, String], key: String, options: Vector[(String, A)]): Option[A] =
     values.get(key).flatMap(value => options.find(_._1 == value)).map(_._2)
 
-  /** The editor's colours, the one there is even when it is none of them, and none. */
+  /** The colours of the design by their names, then the editor's, the one there is even when it is
+    * none of them, and none.
+    */
   def colour(key: String, value: Option[Color.Rgb], none: String = "web-none"): FormField =
-    val known   = DocumentActions.colors.map(rgb => FormOption(hex(rgb), hex(rgb), Some(rgb)))
-    val another = value
-      .map(_.value)
-      .filterNot(DocumentActions.colors.contains)
+    val now    = theme()
+    val design = now.colors.map(color =>
+      FormOption(hex(color.value), ThemeColours.name(color.slot, text), Some(color.value))
+    )
+    val usual = DocumentActions.colors.map(rgb => FormOption(hex(rgb), hex(rgb), Some(rgb)))
+    val there = value
+      .map(now.valueOf)
       .map(rgb => FormOption(hex(rgb), hex(rgb), Some(rgb)))
     FormField.Choice(
       key,
       text(key),
-      (FormOption("none", text(none)) +: known) ++ another,
-      value.fold("none")(colour => hex(colour.value))
+      FormOption("none", text(none)) +: (design ++ usual ++ there).distinctBy(_.value),
+      value.fold("none")(colour => hex(now.valueOf(colour)))
     )
 
   def colourOf(values: Map[String, String], key: String): Option[Color.Rgb] =
-    values.get(key).filter(_ != "none").flatMap(Color.parseHex)
+    values
+      .get(key)
+      .filter(_ != "none")
+      .flatMap(Color.parseHex)
+      .map(chosen => theme().colorOf(chosen.value))
 
   private def hex(rgb: Int): String = f"#$rgb%06x"

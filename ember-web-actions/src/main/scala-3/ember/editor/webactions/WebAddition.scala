@@ -2,7 +2,7 @@ package ember.editor.webactions
 
 import ember.editor.actions.*
 import ember.editor.core.*
-import ember.editor.format.TextBlocks
+import ember.editor.format.{TextBlocks, ThemeNode}
 import ember.editor.image.{ImageNode, MediaUrlPolicy}
 import ember.editor.ribbon.*
 import ember.editor.section.*
@@ -82,7 +82,7 @@ final class WebActions(
 ):
 
   private val text  = WebText.over(base)
-  private val forms = new WebForms(text, media)
+  private val forms = new WebForms(text, media, () => ThemeNode.in(session.document))
 
   private def here: Boolean = available() && !session.isDisposed
 

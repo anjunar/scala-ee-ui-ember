@@ -226,7 +226,14 @@ object RibbonText:
     ("tint-lighter-40", "lighter 40 %", "heller 40 %"),
     ("tint-lighter-60", "lighter 60 %", "heller 60 %"),
     ("tint-lighter-80", "lighter 80 %", "heller 80 %"),
-    ("tint-darker-30", "darker 30 %", "dunkler 30 %")
+    ("tint-darker-30", "darker 30 %", "dunkler 30 %"),
+    // The colours of a theme (3.6)
+    ("ribbon-theme", "Design Colours", "Designfarben"),
+    ("theme-text1", "Text", "Text"),
+    ("theme-background1", "Background", "Hintergrund"),
+    ("theme-text2", "Muted text", "Text, gedämpft"),
+    ("theme-background2", "Surface", "Fläche"),
+    ("theme-accent", "Accent %s", "Akzent %s")
   )
 
   // A line of help per item, for its screen tip.

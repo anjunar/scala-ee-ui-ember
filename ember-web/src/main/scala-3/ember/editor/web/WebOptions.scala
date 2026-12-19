@@ -3,7 +3,8 @@ package ember.editor.web
 import ember.editor.core.*
 import ember.editor.image.{ImageNode, MediaUrl}
 
-/** What a site says of its pages' layout, beside what each page says itself.
+/** What a site says of its pages' layout, beside what each page says itself and where no theme says
+  * it ([[PageWidth]]).
   *
   * @param content
   *   how wide the content of a band is that says nothing of it ([[BandWidth]])
