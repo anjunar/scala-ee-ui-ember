@@ -708,6 +708,9 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
   it should "do so with blocks of the layout" in
     anyAuthor(new PageBlocks(layout = _.isInstanceOf[TableNode]))
 
+  it should "do so with blocks that become one device's, and content again" in
+    anyAuthor(new PageBlocks(alone = _.isInstanceOf[ThematicBreakNode]))
+
   private def anyAuthor(blocks: PageBlocks): Unit =
     (1 to 300).foreach { seed =>
       val made   = new PageGenerator(seed)
@@ -763,7 +766,7 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     )
     point().foreach(page.caretAt)
     def part() = one(document.subtreeOf(document.rootId).drop(1).toVector)
-    author.nextInt(18) match
+    author.nextInt(20) match
       case 0 | 1 =>
         page.write("new")
         "write"
@@ -832,6 +835,14 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
       case 16 =>
         page.redo()
         "redo"
+      case 17 =>
+        val key = one(keys)
+        page.run(RegionCommands.ToDevice, key)
+        s"to device: ${key.value}"
+      case 18 if DeviceBlock.of(document).nonEmpty =>
+        val top = one(DeviceBlock.of(document)).id
+        page.run(RegionCommands.ToContent, top)
+        s"to content: ${top.value}"
       case _ =>
         val top = part()
         page.select(top)

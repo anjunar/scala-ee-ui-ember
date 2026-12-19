@@ -12,7 +12,7 @@ import ember.editor.core.*
   *   the blocks that arrange regions and so belong to one device, such as a grid: what an edit
   *   brings into a region of them stands between two regions, and what it brings into the rest
   *   stands in front of it, with the regions the author had before it. The break of a section
-  *   always is one
+  *   always is one, and so is a [[DeviceBlock]]
   */
 final class PageBlocks(
     val alone: EditorNode => Boolean = _ => false,
@@ -21,7 +21,9 @@ final class PageBlocks(
 
   private[sdt] def isLayout(node: EditorNode): Boolean = node match
     case opaque: OpaqueElementNode if opaque.isBlock => true
-    case other                                       => layout(other)
+    case other                                       => DeviceBlock.is(other) || layout(other)
+
+  private[sdt] def isAlone(node: EditorNode): Boolean = !isLayout(node) && alone(node)
 
 object PageBlocks:
 

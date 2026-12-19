@@ -284,6 +284,17 @@ private[sdt] object RegionEditing:
         case Some(run) => scope.select(RangeSelection.caret(Point.textBefore(run, 0))): Unit
         case None      => scope.clearSelection(): Unit
 
+  def toDevice(scope: TransformScope, key: RegionKey): CommandResult =
+    answer(isPage(scope) && DeviceBlocks.toDevice(new PageDraft.Edited(scope), key))
+
+  def toContent(scope: TransformScope, block: NodeId, generator: NodeIdGenerator): CommandResult =
+    val document = scope.document
+    answer(isPage(scope) && RegionNode.around(document, block).isEmpty && {
+      val region =
+        RegionBlockNode.empty(generator.nextFor(document), freshKey(document, generator))
+      DeviceBlocks.toContent(new PageDraft.Edited(scope), block, region)
+    })
+
   def delete(scope: TransformScope, key: RegionKey): CommandResult =
     val known = places(scope, key)
     answer(known.nonEmpty && {

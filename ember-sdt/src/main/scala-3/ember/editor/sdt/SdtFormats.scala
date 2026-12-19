@@ -151,9 +151,21 @@ object SdtJson:
           )
       }
 
+  /** The mark of a device's own block has nothing to say but itself. */
+  val deviceBlock: PropertyJsonCodec[DeviceBlock] = new PropertyJsonCodec[DeviceBlock]:
+    val propertyId: PropertyId                                     = DeviceBlock.propertyId
+    def project(property: FormatProperty): Option[DeviceBlock]     = DeviceBlock.project(property)
+    def encode(property: DeviceBlock): Vector[(String, JsonValue)] = Vector.empty
+    def decode(
+        payload: JsonValue.Obj,
+        at: DiagnosticPath
+    ): Either[DecodeError, DeviceBlock] = Right(DeviceBlock())
+
   /** The nodes of layouts, to add to a profile's JSON. */
   val json: JsonSupport =
-    JsonSupport.of(blockCodec, inlineCodec, restCodec, hiddenCodec, composedCodec)
+    JsonSupport
+      .of(blockCodec, inlineCodec, restCodec, hiddenCodec, composedCodec)
+      .withProperties(PropertySupport.of(deviceBlock))
 
   /** The content of a page in one language. */
   def encode(

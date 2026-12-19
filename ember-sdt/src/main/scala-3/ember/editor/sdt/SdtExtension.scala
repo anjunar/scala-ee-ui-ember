@@ -24,7 +24,8 @@ final class SdtExtension private (
         RegionRestNode,
         HiddenRegionsNode,
         ComposedNode
-      )
+      ),
+      properties = Vector(DeviceBlock)
     )
     generator.fold(nodes)(ids =>
       nodes.copy(
@@ -40,6 +41,8 @@ final class SdtExtension private (
           CommandRegistration(RegionCommands.Split)((scope, _) => RegionEditing.split(scope, ids)),
           CommandRegistration(RegionCommands.Join)((scope, _) => RegionEditing.join(scope)),
           CommandRegistration(RegionCommands.Delete)(RegionEditing.delete(_, _)),
+          CommandRegistration(RegionCommands.ToDevice)(RegionEditing.toDevice(_, _)),
+          CommandRegistration(RegionCommands.ToContent)(RegionEditing.toContent(_, _, ids)),
           CommandRegistration(
             RichText.DeleteBackward,
             CommandPriority.High,

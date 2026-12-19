@@ -62,6 +62,18 @@ object RegionCommands:
     */
   val Join: EditorCommand[Unit] = EditorCommand.unit("sdt.join-regions")
 
+  /** Makes the block a region consists of one of this layout ([[DeviceBlock]]): it stands where the
+    * region did and says the same in every language. The region is gone, with the other languages'
+    * content of it, and from the other devices: [[DeviceBlock.toDevice]] gives them a block of
+    * their own. Passes where the region has text or several blocks.
+    */
+  val ToDevice: EditorCommand[RegionKey] = EditorCommand.of[RegionKey]("sdt.region-to-device")
+
+  /** Makes a block of this layout content: it is in a region of its own from now on, for every
+    * device. [[DeviceBlock.toContent]] does the same where another device had it, too.
+    */
+  val ToContent: EditorCommand[NodeId] = EditorCommand.of[NodeId]("sdt.block-to-content")
+
   /** Deletes a region with its content, for every device and every language ([[RegionChanges]]). An
     * editor asks before: no other edit deletes a region, its place may go but the region stays.
     */

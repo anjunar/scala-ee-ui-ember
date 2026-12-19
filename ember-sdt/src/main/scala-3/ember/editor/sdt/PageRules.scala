@@ -289,7 +289,7 @@ private[sdt] final class Settling(
   private def standAlone(): Unit =
     val made = scope.changes.created
     bodyNodes
-      .filter(node => made(node.id) && blocks.alone(node) && regionsIn(node.id).isEmpty)
+      .filter(node => made(node.id) && blocks.isAlone(node) && regionsIn(node.id).isEmpty)
       .map(_.id)
       .filter(id => isFree(id) && document.parentOf(id).exists(RegionPlaces.isHolder(document, _)))
       .foreach { block =>
@@ -313,7 +313,7 @@ private[sdt] final class Settling(
       )
       .foreach(dividedAt)
 
-  private def isAlone(id: NodeId): Boolean = document.node(id).exists(blocks.alone)
+  private def isAlone(id: NodeId): Boolean = document.node(id).exists(blocks.isAlone)
 
   private def isLayout(id: NodeId): Boolean = document.node(id).exists(blocks.isLayout)
 

@@ -77,28 +77,6 @@ private enum PiecePlace:
   /** At the place of an empty line, or in front of it. */
   case At(node: NodeId)
 
-/** A page on its way to another state: in a transaction of an editor, or by itself. */
-private trait PageDraft:
-  def document: Document
-  def apply(operation: Operation): Unit
-
-private object PageDraft:
-
-  final class Copy(start: Document) extends PageDraft:
-    private var reached: Either[OperationError, Document] = Right(start)
-
-    def document: Document = reached.getOrElse(start)
-
-    def result: Either[OperationError, Document] = reached
-
-    def apply(operation: Operation): Unit =
-      reached = reached.flatMap(_.applyOperation(operation).map(_.document))
-
-  /** An operation that fails fails the transaction. */
-  final class Edited(scope: TransformScope) extends PageDraft:
-    def document: Document                = scope.document
-    def apply(operation: Operation): Unit = scope.apply(operation): Unit
-
 private object PieceEditing:
 
   def insert(scope: TransformScope, piece: WebPiece): CommandResult =
