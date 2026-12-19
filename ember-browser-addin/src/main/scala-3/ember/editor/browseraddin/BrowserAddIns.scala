@@ -114,7 +114,10 @@ final class BrowserAddIns private (
     ProfileAddition("addins", AddInExtension.all(registry, _), AddInJson.of(registry), html)
 
   /** What the editor gets: the catalogue, the settings, the add-ins' ribbon and panes. */
-  def editing: AddInEditing = new AddInEditing(this)
+  def editing: AddInEditing = editing(PartWindows.none)
+
+  /** The same in an application that opens the settings of parts in windows of its own. */
+  def editing(windows: PartWindows): AddInEditing = new AddInEditing(this, windows)
 
 object BrowserAddIns:
 

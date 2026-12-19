@@ -17,9 +17,9 @@ import scala.collection.mutable
   *
   * The editor's profile has the same add-ins ([[BrowserAddIns.profile]]). An editor mounted for a
   * component (`DocumentEditor.mountFor`) gives the parts, the forms and the panes that component's
-  * tree.
+  * tree; it may open the settings in windows of its own ([[PartWindows]]).
   */
-final class AddInEditing private[browseraddin] (addIns: BrowserAddIns)
+final class AddInEditing private[browseraddin] (addIns: BrowserAddIns, windows: PartWindows)
     extends EditorAddition
     with RibbonAddition
     with DocumentViewAddition:
@@ -219,6 +219,7 @@ final class AddInEditing private[browseraddin] (addIns: BrowserAddIns)
       addIns,
       this,
       AddInState.of(shown.editor.session),
+      windows,
       words(shown.editor.options.text)
     )
     Subscription(() => layer.dispose())

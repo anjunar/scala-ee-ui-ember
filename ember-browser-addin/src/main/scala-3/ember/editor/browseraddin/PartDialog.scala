@@ -5,8 +5,6 @@ import com.anjunar.scalaee.ui.browser.DomNodes
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.{Button, ElementComponent, TextComponent}
 import ember.editor.actions.ActionText
-import ember.editor.addin.PartType
-import ember.editor.core.EditorError
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -14,16 +12,10 @@ import scala.scalajs.js
 /** The settings of a part in a modal `dialog`: its form, what is wrong with it, OK and Cancel. It
   * looks like the editor's own dialogs (`ember-dialog`, `ember-form-dialog`).
   *
-  * OK stays open while the form cannot be read, or the part finds its settings incomplete
-  * (`PartType.check`).
+  * It stays open while the settings cannot be taken over ([[PartSettings.apply]]).
   */
-private[browseraddin] final class PartDialog[S](
-    part: PartType[S],
-    form: PartForm[S],
-    text: ActionText,
-    submit: S => Either[EditorError, Unit],
-    closed: () => Unit
-) extends ElementComponent:
+private[browseraddin] final class PartDialog(settings: PartSettings[?], text: ActionText)
+    extends ElementComponent:
 
   val tagName = "dialog"
 
@@ -48,11 +40,11 @@ private[browseraddin] final class PartDialog[S](
     addClass("ember-dialog")
     addClass("ember-form-dialog")
     addClass("ember-part-dialog")
-    setAttribute("aria-label", part.title)
-    child("h2")(heading => Runtime.mount(TextComponent(part.title), heading): Unit)
+    setAttribute("aria-label", settings.part.title)
+    child("h2")(heading => Runtime.mount(TextComponent(settings.part.title), heading): Unit)
     child("form") { body =>
       body.setAttribute("novalidate", "")
-      Runtime.mount(form.component, body)
+      Runtime.mount(settings.form.component, body)
       val problems = new ElementComponent:
         val tagName                  = "p"
         override def compose(): Unit =
@@ -77,15 +69,7 @@ private[browseraddin] final class PartDialog[S](
     onHandler("cancel") { event => event.preventDefault(); finish() }
     onHandler("close")(_ => finish())
 
-  private def apply(): Unit =
-    val result = for
-      settings <- form.settings.left.map(_.message)
-      _        <- part.check(settings).map(_.message) match
-        case Vector() => Right(())
-        case problems => Left(problems.mkString(" "))
-      _ <- submit(settings).left.map(_.message)
-    yield ()
-    result.fold(message.set, _ => finish())
+  private def apply(): Unit = settings.apply().fold(message.set, _ => finish())
 
   private def native: Option[js.Dynamic] =
     DomNodes.option(host).map(_.asInstanceOf[js.Dynamic])
@@ -93,7 +77,7 @@ private[browseraddin] final class PartDialog[S](
   def show(): Unit =
     native.foreach { dialog =>
       dialog.showModal()
-      form.shown()
+      settings.form.shown()
       // A form without a field to focus: the browser's choice would be its first control.
       val active = dialog.ownerDocument.activeElement.asInstanceOf[dom.Element]
       if active == null || !dialog.asInstanceOf[dom.Element].contains(active) then dialog.focus()
@@ -108,4 +92,4 @@ private[browseraddin] final class PartDialog[S](
   private def finish(): Unit =
     if !closing then
       closing = true
-      closed()
+      settings.closed()

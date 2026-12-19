@@ -31,12 +31,12 @@ async function openPage(page, query = '') {
   return errors
 }
 
-async function openEditor(page, { language = 'de', ribbon = true, pages = false, off = '' } = {}) {
+async function openEditor(page, { language = 'de', ribbon = true, pages = false, off = '', windows = false } = {}) {
   await page.goto('/addins/editor')
   await page.waitForFunction(() => window.ready === true)
   const error = await page.evaluate(
-    ([l, r, p, o]) => window.addins.mount(document.getElementById('root'), l, r, p, o),
-    [language, ribbon, pages, off]
+    ([l, r, p, o, w]) => window.addins.mount(document.getElementById('root'), l, r, p, o, w),
+    [language, ribbon, pages, off, windows]
   )
   expect(error).toBe('')
   await settle(page)
@@ -172,6 +172,35 @@ test.describe('the editor', () => {
     expect(await call(page, 'selection')).toBe('price')
     await call(page, 'undo')
     await expect(part(page, 'shop.price').locator('strong')).toHaveText('4,50 €')
+  })
+
+  test('opens the settings in a window of the application, where it has one', async ({ page }) => {
+    await openEditor(page, { windows: true })
+    const own = page.getByRole('dialog', { name: 'Angebote' })
+    await click(page, part(page, 'shop.offers'))
+    await bar(page).locator('[data-part-action="settings"]').click()
+    await expect(own.getByRole('heading')).toHaveText('Angebote von Anna')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(own.getByLabel('Titel')).toBeFocused()
+    await own.getByLabel('Titel').fill('')
+    await own.getByRole('button', { name: 'Sichern' }).click()
+    await expect(own.locator('.problem')).toHaveText('Der Titel fehlt.')
+    await own.getByLabel('Titel').fill('Tee')
+    await own.getByRole('button', { name: 'Sichern' }).click()
+    await expect(own).toHaveCount(0)
+    expect((await parts(page))[0].settings).toEqual({ title: 'Tee', count: 3, tone: 'quiet' })
+    expect(await call(page, 'selection')).toBe('offers')
+    // Back in the document: Enter opens it again, and the window goes with the editor.
+    await page.keyboard.press('Enter')
+    await expect(own).toHaveCount(1)
+    await own.getByRole('button', { name: 'Schließen' }).click()
+    await expect(own).toHaveCount(0)
+    // What the application has no window for stays in the editor's dialog.
+    await click(page, part(page, 'shop.price'))
+    await page.keyboard.press('Enter')
+    await expect(dialog(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
   })
 
   test('shows no tip of the ribbon over the dialog its button opened', async ({ page }) => {

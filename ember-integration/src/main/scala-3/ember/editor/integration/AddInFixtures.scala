@@ -252,6 +252,47 @@ object AddInFixtures:
   // The editor
   // ---------------------------------------------------------------------------------------------
 
+  /** The shop's own window for the settings of an offer; a price has the editor's dialog. */
+  private object ShopWindows extends PartWindows:
+    def open(settings: PartSettings[?])(using owner: AbstractComponent): Option[() => Unit] =
+      Option.when(settings.part.key == OfferPart.key) {
+        var window: Element = null
+        val problem         = Property("")
+        val close           = () =>
+          if !window.isDisposed then
+            Runtime.unmount(window)
+            settings.closed()
+        window = new Element("section", "shop-window")(self =>
+          self.setAttribute("role", "dialog")
+          // Over the frame of the selected part, as any window of a page is over what it belongs to.
+          self.setAttribute(
+            "style",
+            "position:fixed;right:1rem;bottom:1rem;z-index:100;background:Canvas;border:1px solid"
+          )
+          self.setAttribute("aria-label", settings.part.title)
+          val shop = Shop.inject(using self).getOrElse("?")
+          Runtime.mount(words("h2", s"${settings.part.title} von $shop"), self)
+          Runtime.mount(settings.form.component, self)
+          Runtime.mount(
+            new Element("p", "problem")(line =>
+              Runtime.mount(TextComponent.bind(problem), line): Unit
+            ),
+            self
+          )
+          def button(label: String)(press: () => Unit): Unit =
+            val made = new Button()
+            Runtime.mount(made, self)
+            made.label(label)
+            made.buttonType("button")
+            made.onClickHandler(_ => press()): Unit
+          button("Sichern")(() => settings.apply().fold(problem.set, _ => close()))
+          button("Schließen")(close)
+        )
+        Runtime.mount(window, owner)
+        settings.form.shown()
+        close
+      }
+
   private var editor: DocumentEditor  = null
   private var owner: ElementComponent = null
 
@@ -262,7 +303,8 @@ object AddInFixtures:
       language: String = "de",
       ribbon: Boolean = true,
       pages: Boolean = false,
-      off: String = ""
+      off: String = "",
+      windows: Boolean = false
   ): String =
     dispose()
     val set     = addIns(off)
@@ -292,7 +334,7 @@ object AddInFixtures:
         view = if pages then DocumentViewOption.Page else DocumentViewOption.Flow,
         pages = Some(PageViews.pages()),
         profile = profile,
-        additions = set.editing +: chrome,
+        additions = set.editing(if windows then ShopWindows else PartWindows.none) +: chrome,
         name = "Seite"
       )
     ) match

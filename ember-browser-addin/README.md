@@ -21,6 +21,7 @@ selected part and panes beside the document.
 | `PartView[S]` | How a part looks with its settings, as a component, and the form that sets them |
 | `PartContext` | Where a part is shown: editor or page, its node, the document. The language, the device and services come from the component tree |
 | `PartForm[S]` | The form of the settings: any component, or plain fields with `PartForm.fields`, `PartForm.loading` where a field offers something to be loaded first |
+| `PartWindows`, `PartSettings` | The application's own windows for the settings, `addIns.editing(windows)`: a form that opens a window itself, to crop a picture in, cannot stand in the editor's modal dialog |
 | `PaneType`, `PaneContext` | A pane beside the document, and what it can do there: insert, change, see the selected part |
 | `BrowserAddIns` | The add-ins of an application: `profile` for its documents, `editing` for its editor |
 | `PartContexts` | The contexts of an add-in's own contextual ribbon tabs |

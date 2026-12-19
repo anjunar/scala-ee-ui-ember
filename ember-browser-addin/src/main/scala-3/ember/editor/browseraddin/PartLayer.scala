@@ -27,6 +27,7 @@ private[browseraddin] final class PartLayer(
     addIns: BrowserAddIns,
     editing: AddInEditing,
     state: AddInState,
+    windows: PartWindows,
     text: ActionText
 ) extends ViewLayer(shown, "addins", "ember-part-layer"):
 
@@ -95,7 +96,7 @@ private[browseraddin] final class PartLayer(
 
   private def activate(event: dom.Event, part: PartNode): Unit =
     event.preventDefault()
-    if dialog.isEmpty && formOf(part).isDefined then told(open(part.id))
+    if opened.isEmpty && formOf(part).isDefined then told(open(part.id))
 
   listen[dom.KeyboardEvent](surface, "keydown", capture = true) { event =>
     val plain = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
@@ -111,7 +112,8 @@ private[browseraddin] final class PartLayer(
   // The settings
   // ---------------------------------------------------------------------------------------------
 
-  private var dialog = Option.empty[(PartDialog[?], ViewPlace, dom.Element)]
+  // How the settings that are open are closed.
+  private var opened = Option.empty[() => Unit]
 
   private def formOf(part: PartNode): Option[OpenForm[?]] =
     addIns.ready(part.payload).flatMap(formWith(_, part))
@@ -121,7 +123,7 @@ private[browseraddin] final class PartLayer(
       .form(new PartContext(RenderProfile.Editor, part.id, session.document))
       .map(new OpenForm(ready.view.part, _))
 
-  /** Opens the settings of a part in a dialog. */
+  /** Opens the settings of a part, in a window of the application or in a dialog. */
   private def open(id: NodeId): Either[EditorError, Unit] =
     session.document.node(id).collect { case part: PartNode => part } match
       case None       => Left(ToolbarFailure(text("no-part")))
@@ -133,26 +135,46 @@ private[browseraddin] final class PartLayer(
             Right(())
 
   private def show[S](form: OpenForm[S], part: PartNode): Unit =
-    closeDialog(refocus = false)
-    val host  = owner.createElement("div")
-    val place = ViewPlace.of(host, editor.owner)
-    shown.container.appendChild(host)
-    val made = new PartDialog[S](
+    closeSettings()
+    val settings = new PartSettings[S](
       form.part,
       form.form,
-      text,
-      settings => change(form, part.id, settings),
-      () => closeDialog(refocus = true)
+      change(form, part.id, _),
+      () =>
+        closeSettings()
+        if !session.isDisposed then
+          editor.refreshCommands()
+          focusDocument()
     )
-    dialog = Some((made, place, host))
+    try
+      opened = editor.owner
+        .flatMap(owner => windows.open(settings)(using owner))
+        .orElse(Some(dialogOf(settings)))
+    catch
+      case NonFatal(error) =>
+        settings.closed()
+        editor.announce(text("not-available"))
+        dom.console.error(s"The form of `${part.payload.key}` failed: $error")
+
+  /** The settings in the editor's own dialog. */
+  private def dialogOf(settings: PartSettings[?]): () => Unit =
+    val host  = owner.createElement("div")
+    val place = ViewPlace.of(host, editor.owner)
+    val made  = new PartDialog(settings, text)
+    val close = () =>
+      made.hide()
+      if made.isBound && !made.isDisposed then Runtime.unmount(made)
+      place.dispose()
+      Option(host.parentNode).foreach(_.removeChild(host)): Unit
+    shown.container.appendChild(host)
     try
       place.mount(made): Unit
       made.show()
+      close
     catch
       case NonFatal(error) =>
-        closeDialog(refocus = true)
-        editor.announce(text("not-available"))
-        dom.console.error(s"The form of `${part.payload.key}` failed: $error")
+        close()
+        throw error
 
   private def change[S](form: OpenForm[S], id: NodeId, settings: S): Either[EditorError, Unit] =
     new PaneContext(
@@ -161,16 +183,10 @@ private[browseraddin] final class PartLayer(
       () => Option.unless(available)(text("not-available"))
     ).change(id, form.part, settings)
 
-  private def closeDialog(refocus: Boolean): Unit =
-    dialog.foreach { (made, place, host) =>
-      dialog = None
-      made.hide()
-      if made.isBound && !made.isDisposed then Runtime.unmount(made)
-      place.dispose()
-      Option(host.parentNode).foreach(_.removeChild(host))
-      if !session.isDisposed && refocus then
-        editor.refreshCommands()
-        focusDocument()
+  private def closeSettings(): Unit =
+    opened.foreach { close =>
+      opened = None
+      close()
     }
 
   keep(state.settingsOpenWith(open))
@@ -300,7 +316,7 @@ private[browseraddin] final class PartLayer(
 
   override def dispose(): Unit =
     if !isDisposed then
-      closeDialog(refocus = false)
+      closeSettings()
       closePane()
       super.dispose()
 
