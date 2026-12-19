@@ -201,6 +201,32 @@ test('Word\'s keys, undo, and the value as Ember JSON', async ({ page }) => {
   expect((await format(page, 0)).style).toBe('Heading2')
 })
 
+test('a triple click selects the paragraph and nothing of the next one', async ({ page }) => {
+  await open(page)
+  await caretInto(page, 0, 0)
+  await page.keyboard.type('The first line')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('The second line')
+  const line = page.locator(`${surface} p`).first()
+  await page.evaluate(surface => {
+    window.mostClicks = 0
+    document.querySelector(surface).addEventListener('mousedown', event => (window.mostClicks = Math.max(window.mostClicks, event.detail)), true)
+  }, surface)
+  await line.click({ clickCount: 3, position: { x: 20, y: 8 } })
+  if ((await page.evaluate(() => window.mostClicks)) < 3) {
+    // Playwright's Firefox over WebDriver BiDi counts no third press: the one the engine sends is
+    // sent here, as in page-input.spec.mjs.
+    await line.evaluate(line => {
+      const { left, top } = line.getBoundingClientRect()
+      const init = { bubbles: true, cancelable: true, composed: true, clientX: left + 20, clientY: top + 8, button: 0, detail: 3, view: window }
+      line.dispatchEvent(new MouseEvent('mousedown', init))
+    })
+  }
+  expect(await page.evaluate(() => [...window.documentEditor.selection()])).toEqual([0, 0, 0, 14])
+  await page.keyboard.type('Another')
+  expect(await texts(page)).toEqual(['Another', 'The second line'])
+})
+
 test('read-only, the toolbar is disabled and nothing changes', async ({ page }) => {
   await open(page, { sample: true })
   await caretInto(page, 0, 0)

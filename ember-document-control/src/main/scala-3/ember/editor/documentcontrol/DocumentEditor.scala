@@ -10,6 +10,7 @@ import ember.editor.clipboard.*
 import ember.editor.core.*
 import ember.editor.decoration.{DecorationLayer, SpellChecker, SpellingDecorations}
 import ember.editor.document.*
+import ember.editor.format.TextBlocks
 import ember.editor.history.*
 import ember.editor.html.RenderProfile
 import ember.editor.search.FindReplace
@@ -549,6 +550,39 @@ final class DocumentEditor private (
       else None
     native.flatMap(selection.positions.toPoint(_, session.document).toOption)
 
+  // The text of a text block, without that of a text box or a note that hangs on it.
+  private def textOf(block: NodeId): Option[RangeSelection] =
+    val document = session.document
+    val runs     = document
+      .subtreeOf(block)
+      .flatMap(document.node)
+      .collect {
+        case run: TextNode if TextBlocks.blockOf(document, run.id).contains(block) => run
+      }
+      .toVector
+    for
+      first <- runs.headOption
+      last  <- runs.lastOption
+    yield RangeSelection(Point.textBefore(first.id, 0), Point.textBefore(last.id, last.text.length))
+
+  // A triple click selects the paragraph. The browsers select on to the start of the next block,
+  // where typing joins the two and a format takes the next one too. On pages the view does it.
+  private val mouseDown: js.Function1[dom.MouseEvent, Unit] = event =>
+    if event.detail == 3 && event.button == 0 && !event.shiftKey && !showsPages &&
+      input.state == ControllerState.Ready
+    then
+      for
+        point <- pointAt(event.clientX, event.clientY)
+        block <- TextBlocks.blockOf(session.document, point.owner)
+        text  <- textOf(block)
+      do
+        event.preventDefault()
+        focus()
+        if session.update(_.select(text): Unit).isRight then
+          selection.write(session.selection, WriteIntent.Explicit): Unit
+
+  surface.addEventListener("mousedown", mouseDown)
+
   // The spelling menu, over a misspelt word, in place of the browser's.
   private val contextMenu: js.Function1[dom.MouseEvent, Unit] = event =>
     for
@@ -647,6 +681,7 @@ final class DocumentEditor private (
     flushChanges()
     disposed = true
     commits.dispose()
+    surface.removeEventListener("mousedown", mouseDown)
     surface.removeEventListener("contextmenu", contextMenu)
     spellingMenu.close(refocus = false)
     proofing.foreach(_.dispose())
