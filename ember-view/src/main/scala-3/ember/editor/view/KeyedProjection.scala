@@ -26,12 +26,15 @@ import scala.collection.mutable
   * ==The order of a commit==
   *
   *   1. Mount the containers created in this commit, so that a transfer has a destination.
-  *   1. Transfer moved nodes between groups. '''Before''' the reorder, or the destination would see
-  *      the node as new and build it a second time.
+  *   1. Transfer moved nodes between groups, from the root down. '''Before''' the reorder, or the
+  *      destination would see the node as new and build it a second time. A node whose new parent
+  *      has no group yet, as a container that was a run before, stays until that parent is replaced
+  *      and builds it.
   *   1. Apply text splices. Before the reorder, so that the group's comparison afterwards finds no
   *      difference left and does not write the whole text again.
   *   1. Reorder the changed child lists.
-  *   1. Update the changed nodes; replace a view that cannot show its node any more.
+  *   1. Update the changed nodes, from the root down; replace a view that cannot show its node any
+  *      more.
   *   1. Forget removed nodes -- '''last''', because a removed container is the source of the nodes
   *      that are just leaving it.
   *   1. Refresh the owners of changed subtrees ([[ProjectionBackend.ownsSubtree]]).
@@ -48,7 +51,12 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
   private val groups = mutable.HashMap.empty[NodeId, G]
 
   /** Nodes arriving from another parent in the commit being applied. Empty outside one. */
-  private var incoming          = Set.empty[NodeId]
+  private var incoming = Set.empty[NodeId]
+
+  /** Nodes of the commit being applied whose view could not go where they are now: it is still
+    * where they were, and goes with it. A view that is built for one takes it off.
+    */
+  private val unplaced          = mutable.HashSet.empty[NodeId]
   private var current: Document = null
 
   /** The view of a node, if it is projected. A descendant of an owning view has none. */
@@ -143,11 +151,17 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
     incoming = changes.moved.filter(views.contains)
 
     try
-      mountNewContainers(changes)
-      changes.moved.foreach(transfer)
+      mountNewContainers(changes, commit.previous.document)
+      downwards(changes.moved).foreach(transfer)
+      // Whoever arrives has arrived: what is built from now on is built with all its children.
+      incoming = Set.empty
       changes.textSplices.foreach(applySplices)
-      (changes.childListChanged ++ changes.moved.flatMap(current.parentOf)).foreach(reorder)
-      changes.updated.foreach(updateView)
+      (changes.childListChanged ++ changes.moved.flatMap(current.parentOf))
+        .filter(isPlaced)
+        .foreach(reorder)
+      downwards(changes.updated).filter(isPlaced).foreach(updateView)
+      // What has no view of its own any more, below a view that shows its subtree itself.
+      unplaced.toVector.foreach(id => forget(subtreeOf(id)))
       // Last, not first. A removed container is exactly where departing children come from --
       // unlinking moves the runs out of the link and removes it in the same commit. Dropping its
       // group from the index beforehand would leave `transfer` without a source, and the
@@ -201,7 +215,30 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
             parent = current.parentOf(parent.get)
         }
       backend.applied(touched)
-    finally incoming = Set.empty
+    finally
+      incoming = Set.empty
+      unplaced.clear()
+
+  /** These nodes with the parents before their children, as the document has them now. */
+  private def downwards(nodes: Set[NodeId]): Vector[NodeId] =
+    if nodes.sizeIs < 2 then nodes.toVector
+    else nodes.toVector.map(id => depthOf(id) -> id).sortBy(_._1).map(_._2)
+
+  private def depthOf(id: NodeId): Int =
+    var depth  = 0
+    var parent = current.parentOf(id)
+    while parent.nonEmpty do
+      depth += 1
+      parent = current.parentOf(parent.get)
+    depth
+
+  /** Whether the view of a node, if it has one, is where the document has the node. */
+  private def isPlaced(id: NodeId): Boolean =
+    unplaced.isEmpty || {
+      var at = Option(id)
+      while at.exists(!unplaced(_)) do at = current.parentOf(at.get)
+      at.isEmpty
+    }
 
   /** Replaces one node's view, with its subtree, from the current document (§15.4).
     *
@@ -234,8 +271,8 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
     * The new containers are built first, with two adjustments that make it safe:
     *
     *   - The item list handed to the parent group still contains the nodes that are on their way
-    *     out. Without them the parent group would drop their views before anything could be
-    *     transferred.
+    *     out, and those that are removed. Without them the parent group would drop their views, and
+    *     with a removed container those of the nodes it held, before anything could be transferred.
     *   - The new containers' own groups are built '''without''' the arriving nodes ([[build]]
     *     consults `incoming`). Otherwise the item's group would build a second paragraph a moment
     *     before the real one arrives.
@@ -243,7 +280,8 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
     * Afterwards the transfer finds a destination, and the closing reorder puts everything in
     * document order. The intermediate arrangement exists for the length of one synchronous commit.
     */
-  private def mountNewContainers(changes: ChangeSet): Unit =
+  private def mountNewContainers(changes: ChangeSet, before: Document): Unit =
+    lazy val removed = changes.removed.toVector.flatMap(before.node)
     changes.created
       .flatMap(current.parentOf)
       .foreach { parentId =>
@@ -254,7 +292,8 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
 
           backend.setItems(
             group,
-            (settled.filterNot(incoming.contains) ++ leaving).flatMap(current.node)
+            (settled.filterNot(incoming.contains) ++ leaving).flatMap(current.node) ++
+              removed.filter(node => backend.viewIn(group, node.id).isDefined)
           )
         }
       }
@@ -267,9 +306,12 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
   private def build(node: EditorNode): V =
     val view = backend.create(node)
     views.update(node.id, view)
+    unplaced -= node.id
     node match
       case element: ElementNode =>
         if backend.ownsSubtrees && backend.ownsSubtree(view) then
+          // What was below the view this one takes the place of has none of its own now.
+          if groups.remove(element.id).isDefined then forget(subtreeOf(element.id) - element.id)
           backend.refreshSubtree(view, element, current)
         else
           // Without `incoming`, a group built during a commit would create its own copy of a node
@@ -283,7 +325,7 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
             (child, value) => backend.update(child, value): Unit
           )
           groups.update(element.id, group)
-      case _ => ()
+      case _ => groups.remove(node.id)
     view
 
   private def forget(removed: Set[NodeId]): Unit =
@@ -292,12 +334,18 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
       groups.remove(nodeId)
     }
 
-  /** §15.1: a move keeps the view. */
+  /** §15.1: a move keeps the view. The parents are in their places when their children come, so
+    * that no view is put into one that is inside of it, as two containers that change places are.
+    */
   private def transfer(nodeId: NodeId): Unit =
+    current.parentOf(nodeId).filter(isPlaced).flatMap(groups.get) match
+      case Some(destination) => transferTo(nodeId, destination)
+      case None              => if views.contains(nodeId) then unplaced += nodeId
+
+  private def transferTo(nodeId: NodeId, destination: G): Unit =
     for
-      parentId    <- current.parentOf(nodeId)
-      destination <- groups.get(parentId)
-      source      <- groups.values.find(backend.viewIn(_, nodeId).isDefined)
+      parentId <- current.parentOf(nodeId)
+      source   <- groups.values.find(backend.viewIn(_, nodeId).isDefined)
       wanted = current.childrenOf(parentId).indexOf(nodeId)
       if wanted >= 0 && !(source.asInstanceOf[AnyRef] eq destination.asInstanceOf[AnyRef])
     do

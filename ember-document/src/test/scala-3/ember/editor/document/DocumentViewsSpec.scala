@@ -65,6 +65,54 @@ final class DocumentViewsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  /** The document with the names of its nodes dealt out anew: every name is now another node's, of
+    * another kind as often as not. The head keeps its names.
+    */
+  private def dealt(document: Document, seed: Int): Document =
+    val schema                            = document.schema
+    def below(id: NodeId): Vector[NodeId] = id +: document.childrenOf(id).flatMap(below)
+    val (heads, blocks)                   = document
+      .childrenOf(document.rootId)
+      .partition(document.node(_).exists(_.isInstanceOf[HeadNode]))
+    val names                     = blocks.flatMap(below)
+    val renaming                  = names.zip(new scala.util.Random(seed).shuffle(names)).toMap
+    def named(id: NodeId): NodeId = renaming.getOrElse(id, id)
+    def rekeyed[N <: EditorNode](kind: NodeType[N], node: EditorNode): Option[EditorNode] =
+      kind.project(node).map(kind.rekey(_, named(node.id)))
+    def filled[N <: ElementNode](kind: ElementNodeType[N], node: EditorNode): Option[EditorNode] =
+      kind.project(node).map(found => kind.withChildren(found, found.children.map(named)))
+    val nodes =
+      (document.rootId +: (heads.flatMap(below) ++ names)).flatMap(document.node).map { node =>
+        val pointing = node match
+          case reference: NodeReference => reference.withNamedNodes(named)
+          case other                    => other
+        val placed = schema
+          .descriptorFor(pointing)
+          .flatMap {
+            case kind: ElementNodeType[?] => filled(kind, pointing)
+            case _                        => Some(pointing)
+          }
+          .get
+        schema.descriptorFor(placed).flatMap(rekeyed(_, placed)).get
+      }
+    Document.unsafe(schema, document.rootId, nodes)
+
+  it should "show another document in the place of this one, whatever its nodes are called" in {
+    val editor = open()
+    val cursor = new SsrRoot()
+    DocumentView.mount(editor, cursor, DocumentViews.of(profile), RenderProfile.Editor): Unit
+    val sample = editor.document
+    (1 to 40).foreach { seed =>
+      editor.update(_.restore(dealt(sample, seed), None): Unit) shouldBe a[Right[?, ?]]
+      withClue(s"seed $seed\n") {
+        sorted(cursor.collectHtml()) shouldBe sorted(
+          DocumentView
+            .renderToHtml(editor.document, DocumentViews.of(profile), RenderProfile.Editor)
+        )
+      }
+    }
+  }
+
   private def sorted(html: String): String =
     """style="([^"]*)"""".r.replaceAllIn(
       html,

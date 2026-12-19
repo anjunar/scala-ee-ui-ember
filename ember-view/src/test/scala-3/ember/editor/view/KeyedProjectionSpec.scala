@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.util.Random
 
 /** The keyed projection's steps on a backend of plain objects, on both platforms.
   *
@@ -70,7 +71,10 @@ final class KeyedProjectionSpec extends AnyFlatSpec with Matchers {
     def setItems(group: Group, items: Vector[EditorNode]): Unit =
       val (build, update) = builders(group)
       val wanted          = items.map(_.id).toSet
-      group.order.filterNot(view => wanted(view.id)).foreach(view => dropped += view.id)
+      group.order.filterNot(view => wanted(view.id)).foreach { view =>
+        dropped += view.id
+        drop(view)
+      }
       val kept = group.order.filter(view => wanted(view.id)).map(view => view.id -> view).toMap
       val next = items.map { item =>
         kept.get(item.id) match
@@ -82,10 +86,22 @@ final class KeyedProjectionSpec extends AnyFlatSpec with Matchers {
       group.order.clear()
       group.order ++= next
 
+    private def holds(view: View, group: Group): Boolean =
+      view.group != null && ((view.group eq group) || view.group.order.exists(holds(_, group)))
+
+    private val dead = mutable.HashSet.empty[View]
+
+    private def drop(view: View): Unit =
+      dead += view
+      if view.group != null then view.group.order.foreach(drop)
+
     def viewIn(group: Group, id: NodeId): Option[View] = group.order.find(_.id == id)
 
     def transfer(source: Group, id: NodeId, destination: Group, index: Int): Unit =
       val view = viewIn(source, id).get
+      // Neither the DOM nor JavaFX puts a node into itself, and what went with its parent is gone.
+      if holds(view, destination) then fail(s"${id.value} goes into itself")
+      if dead(view) then fail(s"${id.value} is gone")
       source.order -= view
       destination.order.insert(index, view)
       moves += 1
@@ -229,6 +245,82 @@ final class KeyedProjectionSpec extends AnyFlatSpec with Matchers {
     fixture.projection.rebuild(NodeId("p0")) shouldBe true
     (fixture.view("p0") eq old) shouldBe false
     fixture.projection.rebuild(NodeId("missing")) shouldBe false
+  }
+
+  /** A document of quotes, headings and paragraphs, whose nodes have names of a small set: two of
+    * them have most names in common and little else.
+    */
+  private def anyDocument(schema: Schema, author: Random): Document =
+    val names = mutable.ArrayBuffer.from(author.shuffle((0 until 14).toVector).map(i => s"x$i"))
+    val nodes = Vector.newBuilder[EditorNode]
+
+    def name(): Option[NodeId] = Option.when(names.nonEmpty)(NodeId(names.remove(0)))
+
+    def block(depth: Int): Option[NodeId] = name().map { id =>
+      if depth < 3 && author.nextInt(3) == 0 then
+        nodes += QuoteNode(id, Vector.fill(1 + author.nextInt(3))(block(depth + 1)).flatten)
+      else
+        val runs = Vector.fill(author.nextInt(3))(name()).flatten
+        runs.foreach(run => nodes += TextNode(run, s"${author.nextInt(5)}"))
+        nodes +=
+          (if author.nextBoolean() then ParagraphNode(id, runs)
+           else HeadingNode(id, runs, HeadingLevel.H2))
+      id
+    }
+
+    val root = NodeId("root")
+    nodes += RootNode(root, Vector.fill(1 + author.nextInt(4))(block(0)).flatten)
+    Document
+      .build(schema, root, nodes.result())
+      .fold(violations => fail(violations.toString), identity)
+
+  /** What the views show, as text. A view without a group is a run's or shows its runs itself. */
+  private def shown(view: View): String =
+    val inner = if view.group == null then Vector(view.text) else view.group.order.map(shown)
+    inner.mkString(s"${view.id.value}=${view.kind}(", ",", ")")
+
+  /** What they have to show. */
+  private def said(document: Document, id: NodeId, owning: Boolean): String =
+    val node  = document.node(id).get
+    val inner = node match
+      case run: TextNode                      => Vector(run.text)
+      case paragraph: ParagraphNode if owning =>
+        Vector(
+          paragraph.children
+            .flatMap(document.node)
+            .collect { case run: TextNode =>
+              run.text
+            }
+            .mkString
+        )
+      case _ => document.childrenOf(id).map(said(document, _, owning))
+    inner.mkString(s"${id.value}=${node.getClass.getSimpleName}(", ",", ")")
+
+  private def viewed(document: Document, owning: Boolean): Set[NodeId] =
+    document.ids.filterNot { id =>
+      owning && document.parentOf(id).flatMap(document.node).exists(_.isInstanceOf[ParagraphNode])
+    }.toSet
+
+  it should "show any other document that takes the place of this one" in {
+    for
+      owning <- Vector(false, true)
+      seed   <- 1 to 300
+    do
+      val author  = new Random(seed)
+      val fixture = new Fixture(owning)
+      val schema  = fixture.session.document.schema
+      (1 to 6).foreach { step =>
+        val before = said(fixture.session.document, NodeId("root"), owning)
+        fixture.update(_.restore(anyDocument(schema, author), None): Unit)
+        // As the session has it: with a run in every block.
+        val next = fixture.session.document
+        withClue(s"seed $seed, step $step\n$before\n") {
+          shown(fixture.root) shouldBe said(next, NodeId("root"), owning)
+          val views = viewed(next, owning)
+          views.foreach(id => fixture.projection.viewFor(id).map(_.id) shouldBe Some(id))
+          fixture.projection.size shouldBe views.size
+        }
+      }
   }
 
   it should "forget everything on clear" in {
