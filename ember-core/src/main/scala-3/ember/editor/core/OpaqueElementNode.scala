@@ -10,4 +10,9 @@ package ember.editor.core
   * It differs from an [[AtomNode]] in having children, and from an [[InlineElementNode]] in that
   * editing does not cross its boundary.
   */
-trait OpaqueElementNode extends ElementNode
+trait OpaqueElementNode extends ElementNode:
+
+  /** Whether it stands between blocks, as the break of a section does. Others stand in a line, as a
+    * note does.
+    */
+  def isBlock: Boolean = false

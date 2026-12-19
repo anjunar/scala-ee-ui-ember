@@ -28,6 +28,8 @@ final case class SectionNode(
 ) extends SectionSetupNode
     with OpaqueElementNode:
 
+  override def isBlock: Boolean = true
+
   /** How the section begins: [[SectionBreak]] of its setup, else on a new page. */
   def start: SectionStart = setup.get(SectionBreak).fold(SectionStart.NextPage)(_.start)
 

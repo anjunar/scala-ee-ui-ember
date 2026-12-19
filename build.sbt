@@ -2656,7 +2656,8 @@ lazy val emberWeb = projectMatrix
     emberDocumentFormats,
     emberHistory % "test->compile",
     emberDocx    % "test->compile",
-    emberOdt     % "test->compile"
+    emberOdt     % "test->compile",
+    emberSdt     % "test->test"
   )
   .settings(
     name        := "scala-ee-ui-ember-web",
@@ -2681,7 +2682,8 @@ lazy val emberWeb = projectMatrix
         "ember-document-formats",
         "ember-history",
         "ember-docx",
-        "ember-odt"
+        "ember-odt",
+        "ember-sdt"
       ),
       forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports :+ "ember.editor.markdown"
     )

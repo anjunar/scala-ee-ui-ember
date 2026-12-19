@@ -60,8 +60,9 @@ object RegionNode:
 
   /** Whether a node belongs in a line: a field is one by its marks. */
   private[sdt] def isInline(node: EditorNode): Boolean = node match
-    case _: (MarkedNode | InlineElementNode | OpaqueElementNode) => true
-    case _                                                       => false
+    case opaque: OpaqueElementNode           => !opaque.isBlock
+    case _: (MarkedNode | InlineElementNode) => true
+    case _                                   => false
 
   private[sdt] def isHidden(node: RegionNode, document: DocumentRead): Boolean =
     document.parentOf(node.id).contains(HiddenRegionsNode.fixedId)

@@ -8,7 +8,7 @@ import ember.editor.core.*
   */
 final class SdtExtension private (
     generator: Option[NodeIdGenerator],
-    standsAlone: EditorNode => Boolean
+    blocks: PageBlocks
 ) extends Extension:
 
   val id: ExtensionId = SdtExtension.id
@@ -28,7 +28,7 @@ final class SdtExtension private (
     generator.fold(nodes)(ids =>
       nodes.copy(
         fields = Vector(ReturnedRegions),
-        transforms = Vector(new PageRules(ids, standsAlone)),
+        transforms = Vector(new PageRules(ids, blocks)),
         commands = Vector(
           CommandRegistration(RegionCommands.Insert)((scope, _) =>
             RegionEditing.insert(scope, ids)
@@ -40,7 +40,7 @@ final class SdtExtension private (
           CommandRegistration(RegionCommands.Join)((scope, _) => RegionEditing.join(scope)),
           CommandRegistration(RegionCommands.Delete)(RegionEditing.delete(_, _)),
           CommandRegistration(RegionCommands.Settle) { (scope, _) =>
-            new Settling(scope, ids, standsAlone = standsAlone).run()
+            new Settling(scope, ids, blocks = blocks).run()
             CommandResult.Handled
           }
         )
@@ -52,14 +52,11 @@ object SdtExtension:
   val id: ExtensionId = ExtensionId("ember.sdt")
 
   /** For a reader, or for a program that composes and splits. */
-  def apply(): SdtExtension = new SdtExtension(None, _ => false)
+  def apply(): SdtExtension = new SdtExtension(None, PageBlocks.none)
 
   /** For an editor. */
-  def apply(generator: NodeIdGenerator): SdtExtension = apply(generator, _ => false)
+  def apply(generator: NodeIdGenerator): SdtExtension = apply(generator, PageBlocks.none)
 
-  /** For an editor in which some blocks never share a region with text: what an edit brings on the
-    * page of them is a region of its own. A block that says the same in every language is one, or
-    * one that authors move about as a whole, such as a part of an add-in.
-    */
-  def apply(generator: NodeIdGenerator, standsAlone: EditorNode => Boolean): SdtExtension =
-    new SdtExtension(Some(generator), standsAlone)
+  /** For an editor of pages with more than text on them. */
+  def apply(generator: NodeIdGenerator, blocks: PageBlocks): SdtExtension =
+    new SdtExtension(Some(generator), blocks)

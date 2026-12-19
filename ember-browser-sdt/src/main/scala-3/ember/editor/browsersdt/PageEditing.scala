@@ -26,15 +26,19 @@ import ember.editor.toolbar.*
 object PageEditing extends EditorAddition with RibbonAddition with DocumentViewAddition:
 
   /** The regions in a document profile: the nodes, the rules and the commands, JSON and HTML. */
-  val profile: ProfileAddition = profileOf(_ => false)
+  val profile: ProfileAddition = profileOf(PageBlocks.none)
 
-  /** The regions where some blocks are always regions of their own, such as the parts of add-ins
-    * (`_.isInstanceOf[PartBlockNode]`): see `SdtExtension`.
+  /** The regions on pages with more than text: the parts of add-ins, which are regions of their
+    * own, and grids, which belong to the layout.
+    *
+    * {{{
+    * new PageBlocks(alone = _.isInstanceOf[PartBlockNode], layout = WebCommands.isGrid)
+    * }}}
     */
-  def profileOf(standsAlone: EditorNode => Boolean): ProfileAddition =
+  def profileOf(blocks: PageBlocks): ProfileAddition =
     ProfileAddition(
       "regions",
-      generator => Vector(SdtExtension(generator, standsAlone)),
+      generator => Vector(SdtExtension(generator, blocks)),
       SdtJson.json,
       SdtHtml.html
     )

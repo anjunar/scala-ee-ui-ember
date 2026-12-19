@@ -490,10 +490,10 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     new PageEditor(
       layout(blocks.toVector),
       content,
-      standsAlone = {
+      blocks = new PageBlocks(alone = {
         case table: TableNode => table.header
         case _                => false
-      }
+      })
     )
 
   private val piece: Vector[EditorNode] =
@@ -633,14 +633,18 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
   // ---------------------------------------------------------------------------------------------
 
   "A page" should "come apart after every edit, into a layout without text and all the content" in
-    anyAuthor(_ => false)
+    anyAuthor(PageBlocks.none)
 
-  it should "do so with blocks that stand alone" in anyAuthor(_.isInstanceOf[TableNode])
+  it should "do so with blocks that stand alone" in
+    anyAuthor(new PageBlocks(alone = _.isInstanceOf[TableNode]))
 
-  private def anyAuthor(standsAlone: EditorNode => Boolean): Unit =
+  it should "do so with blocks of the layout" in
+    anyAuthor(new PageBlocks(layout = _.isInstanceOf[TableNode]))
+
+  private def anyAuthor(blocks: PageBlocks): Unit =
     (1 to 300).foreach { seed =>
       val made   = new PageGenerator(seed)
-      val page   = new PageEditor(made.layout, made.content, standsAlone = standsAlone)
+      val page   = new PageEditor(made.layout, made.content, blocks = blocks)
       val author = new scala.util.Random(seed)
       val done   = Vector.newBuilder[String]
       (1 to 12).foreach { _ =>

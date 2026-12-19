@@ -15,13 +15,14 @@ import ember.editor.richtext.*
   *   - Two places of one region show the same. What an edit made of a copy or a part of a region is
   *     a region of its own.
   *   - Regions are flat. What comes into a region loses the region it was in.
-  *   - A block that stands alone ([[SdtExtension.apply(generator,standsAlone)*]]) is a region of
-  *     its own, and the text it comes between is two.
+  *   - A block that stands alone ([[PageBlocks.alone]]) is a region of its own, and the text it
+  *     comes between is two.
+  *   - A block of the layout ([[PageBlocks.layout]]) stands in no region, nor in the rest.
   *   - Every region has a place for the caret.
   */
 private[sdt] final class PageRules(
     generator: NodeIdGenerator,
-    standsAlone: EditorNode => Boolean = _ => false
+    blocks: PageBlocks = PageBlocks.none
 ) extends Transform[EditorNode]:
 
   val name: String                   = "sdt.page"
@@ -42,7 +43,7 @@ private[sdt] final class PageRules(
     def seen = settled.exists((from, to) => (from eq scope.previous) && (to eq scope.document))
     if !seen then
       val leaders  = leading.collect { case (from, map) if from eq scope.previous => map }
-      val settling = new Settling(scope, generator, leaders.getOrElse(Map.empty), standsAlone)
+      val settling = new Settling(scope, generator, leaders.getOrElse(Map.empty), blocks)
       // A state from the history, or one set from outside, is as it was when it was published: what
       // it does not have is not lost. Only the rules of other modules may have changed a part of it.
       if scope.changes.documentReplaced then settling.mirror() else settling.run()
@@ -64,7 +65,7 @@ private[sdt] final class Settling(
     scope: TransformScope,
     generator: NodeIdGenerator,
     known: Map[RegionKey, NodeId] = Map.empty,
-    standsAlone: EditorNode => Boolean = _ => false
+    blocks: PageBlocks = PageBlocks.none
 ):
 
   /** The place of a region that the others were made to follow. */
@@ -83,9 +84,12 @@ private[sdt] final class Settling(
       if !composing then
         giveLines()
         standAlone()
-        Regions.freeText(document).foreach(id => if isFree(id) then enclose(id))
-        restStands()
+        encloseText()
         divide()
+        // What a block of the layout says left the region with it.
+        encloseText()
+        layoutLeavesRest()
+        restStands()
       nameCopies()
       keepRegions()
       dropSpares()
@@ -170,6 +174,9 @@ private[sdt] final class Settling(
   private def isFree(node: NodeId): Boolean =
     document.contains(node) && RegionNode.around(document, node).isEmpty
 
+  private def encloseText(): Unit =
+    Regions.freeText(document).foreach(id => if isFree(id) then enclose(id))
+
   private def enclose(text: NodeId): Unit =
     RegionPlaces.holderOf(document, text).foreach { holder =>
       val block = (text +: document.ancestorsOf(text)).takeWhile(_ != holder).last
@@ -184,8 +191,8 @@ private[sdt] final class Settling(
     val at       = siblings.indexOf(block)
     val inRest   = holder == RegionRestNode.fixedId
 
-    def joins(id: NodeId) = id != RegionRestNode.fixedId && regionsIn(id).isEmpty &&
-      !document.subtreeOf(id).exists(_ == RegionRestNode.fixedId)
+    def joins(id: NodeId) = id != RegionRestNode.fixedId && !isLayout(id) &&
+      regionsIn(id).isEmpty && !document.subtreeOf(id).exists(_ == RegionRestNode.fixedId)
     def wanted(id: NodeId)  = inRest || hasText(id)
     def between(id: NodeId) = scope.changes.created(id) || holdsNothing(id)
     // Up to the last one with text that is reached over new or empty blocks.
@@ -273,7 +280,7 @@ private[sdt] final class Settling(
       scope.remove(id): Unit
 
   // ---------------------------------------------------------------------------------------------
-  // Blocks that stand alone
+  // Blocks that are no text
   // ---------------------------------------------------------------------------------------------
 
   /** A block that stands alone gets a region of its own where an edit put it among the blocks of
@@ -282,7 +289,7 @@ private[sdt] final class Settling(
   private def standAlone(): Unit =
     val made = scope.changes.created
     bodyNodes
-      .filter(node => made(node.id) && standsAlone(node) && regionsIn(node.id).isEmpty)
+      .filter(node => made(node.id) && blocks.alone(node) && regionsIn(node.id).isEmpty)
       .map(_.id)
       .filter(id => isFree(id) && document.parentOf(id).exists(RegionPlaces.isHolder(document, _)))
       .foreach { block =>
@@ -293,50 +300,73 @@ private[sdt] final class Settling(
       }
 
   /** Where one was brought into a region, the region is divided. Its first text keeps its name, and
-    * with it what the other languages say there.
+    * with it what the other languages say there. A block of the layout stands between the two.
     */
   private def divide(): Unit =
     val changed = scope.changes.changedNodes
     RegionNode
       .all(document)
       .filter(region => changed(region.id) && !RegionNode.isHidden(region, document))
-      .filter(region => region.children.length > 1 && region.children.exists(isAlone))
+      .filter(region =>
+        region.children.exists(isLayout) ||
+          (region.children.length > 1 && region.children.exists(isAlone))
+      )
       .foreach(dividedAt)
 
-  private def isAlone(id: NodeId): Boolean = document.node(id).exists(standsAlone)
+  private def isAlone(id: NodeId): Boolean = document.node(id).exists(blocks.alone)
+
+  private def isLayout(id: NodeId): Boolean = document.node(id).exists(blocks.isLayout)
 
   private def dividedAt(region: RegionNode): Unit =
+    def isText(id: NodeId) = !isAlone(id) && !isLayout(id)
     val pieces = region.children.foldLeft(Vector.empty[Vector[NodeId]]) { (pieces, child) =>
       pieces.lastOption match
-        case Some(piece) if !isAlone(child) && !isAlone(piece.last) =>
+        case Some(piece) if isText(child) && isText(piece.last) =>
           pieces.init :+ (piece :+ child)
         case _ => pieces :+ Vector(child)
     }
-    def alone(piece: Vector[NodeId]) = isAlone(piece.head)
-    val caret                        = scope.selection.collect { case range: RangeSelection =>
+    def text(piece: Vector[NodeId])   = isText(piece.head)
+    def layout(piece: Vector[NodeId]) = isLayout(piece.head)
+    val caret                         = scope.selection.collect { case range: RangeSelection =>
       range.focus.owner
     }
     // An empty line beside such a block was there to write in it: it stays for who does, and where
     // there is none behind the block.
     val stays = pieces.zipWithIndex
       .filter { (piece, index) =>
-        alone(piece) || !piece.forall(holdsNothing) ||
+        !text(piece) || !piece.forall(holdsNothing) ||
         caret.exists(owner => piece.exists(document.subtreeOf(_).contains(owner))) ||
         (index == pieces.length - 1 && !linesFollow(region.id))
       }
       .map(_._1)
     pieces.diff(stays).flatten.foreach(id => scope.remove(id): Unit)
-    val own = stays
-      .indexWhere(piece => !alone(piece) && !piece.forall(holdsNothing))
-      .max(0)
+    // The region keeps a piece, or goes behind them all, empty: a block of the layout is none.
+    val own = stays.indexWhere(piece => text(piece) && !piece.forall(holdsNothing)) match
+      case -1 =>
+        stays.indexWhere(piece => !layout(piece)) match
+          case -1    => stays.length
+          case index => index
+      case index => index
     val holder = document.parentOf(region.id).get
     stays.zipWithIndex.foreach { (piece, index) =>
       if index != own then
         val at    = document.indexOfChild(region.id).get
-        val made  = RegionBlockNode.empty(generator.nextFor(document), freshKey())
         val place = if index < own then at else at + index - own
-        scope.insert(holder, place, made): Unit
-        piece.zipWithIndex.foreach((id, i) => scope.move(id, made.id, i): Unit)
+        if layout(piece) then scope.move(piece.head, holder, place): Unit
+        else
+          val made = RegionBlockNode.empty(generator.nextFor(document), freshKey())
+          scope.insert(holder, place, made): Unit
+          piece.zipWithIndex.foreach((id, i) => scope.move(id, made.id, i): Unit)
+    }
+
+  /** The rest holds what nobody arranged. Who puts a block of the layout into it arranges what
+    * stands before it, too: all of that goes in front of the rest, on this device.
+    */
+  private def layoutLeavesRest(): Unit =
+    val rest     = RegionRestNode.fixedId
+    val children = document.childrenOf(rest)
+    children.take(children.lastIndexWhere(isLayout) + 1).foreach { child =>
+      scope.move(child, document.parentOf(rest).get, document.indexOfChild(rest).get): Unit
     }
 
   /** Whether the next place behind a region has a line for the caret. */
@@ -345,7 +375,7 @@ private[sdt] final class Settling(
       .parentOf(region)
       .flatMap(holder => document.childrenOf(holder).lift(document.indexOfChild(region).get + 1))
       .exists(next =>
-        next != RegionRestNode.fixedId && !isAlone(next) &&
+        next != RegionRestNode.fixedId && !isAlone(next) && !isLayout(next) &&
           regionsIn(next).headOption.forall(other => other.children.headOption.exists(!isAlone(_)))
       )
 

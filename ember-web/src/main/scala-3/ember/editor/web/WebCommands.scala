@@ -3,7 +3,7 @@ package ember.editor.web
 import ember.editor.core.*
 import ember.editor.richtext.ParagraphNode
 import ember.editor.section.*
-import ember.editor.table.{TableInsert, TableSize}
+import ember.editor.table.{TableInsert, TableNode, TableSize}
 
 /** The commands of a page's bands and grids (W2.2 of the add-ins' plan, 10.1). What a band says is
   * changed as any section's setup is, with `SectionCommands.ChangePageSetup`; a band is split where
@@ -28,6 +28,11 @@ object WebCommands:
     */
   def grid(columns: Int, rows: Int = 1, layout: GridLayout = GridLayout()): TableInsert =
     TableInsert(TableSize(rows, columns, header = false), FormatSet.of(layout))
+
+  /** Whether a block is a grid: a table that arranges what it holds, and says nothing itself. */
+  def isGrid(node: EditorNode): Boolean = node match
+    case table: TableNode => table.format.get(GridLayout).isDefined
+    case _                => false
 
 /** Which way a band moves. */
 enum BandMove:

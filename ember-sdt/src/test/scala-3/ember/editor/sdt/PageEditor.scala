@@ -17,7 +17,7 @@ final class PageEditor(
     layout: Document,
     content: Vector[Region],
     more: Vector[ProfileAddition] = Vector.empty,
-    standsAlone: EditorNode => Boolean = _ => false
+    blocks: PageBlocks = PageBlocks.none
 ):
 
   import Pages.{keyed, right}
@@ -28,7 +28,7 @@ final class PageEditor(
       ProfileAddition("notes", ids => Vector(NoteExtension(ids)), NoteJsonCodecs.json),
       ProfileAddition(
         "regions",
-        ids => Vector(SdtExtension(ids, standsAlone)),
+        ids => Vector(SdtExtension(ids, blocks)),
         SdtJson.json,
         SdtHtml.html
       )
