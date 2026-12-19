@@ -1,7 +1,7 @@
 package ember.editor.web
 
 import ember.editor.core.*
-import ember.editor.image.{ImageNode, MediaUrl}
+import ember.editor.image.{MediaReference, MediaUrl}
 
 /** What a site says of its pages' layout, beside what each page says itself and where no theme says
   * it ([[PageWidth]]).
@@ -30,7 +30,7 @@ final case class PictureSize(src: MediaUrl, width: Int):
 trait PictureSizes:
 
   /** The sizes of a picture, or none for a picture that comes as it is. */
-  def of(image: ImageNode): Vector[PictureSize]
+  def of(picture: MediaReference): Vector[PictureSize]
 
 object PictureSizes:
 

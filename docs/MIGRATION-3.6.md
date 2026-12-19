@@ -27,11 +27,14 @@ can be protected so that only its regions are filled in.
 
 **Web pages.** With `ember-web` a section is a band with a width, spaces and a background, a table a grid that stacks on
 narrow screens, a block has its spaces, its frame and the devices it is shown on, and links lead to a band by its name. Everything is a value of one vocabulary
-and no free CSS. `ember-web-actions` is the Layout tab for it. `WebPieces` and `WebCommands.InsertPiece` put prepared
+and no free CSS: a picture behind a band takes a side of it and fades into its colour, a picture is cut to a shape, a
+paragraph has a short line or a dot, its links are buttons of two looks. `ember-web-actions` is the Layout tab for it. `WebPieces` and `WebCommands.InsertPiece` put prepared
 bands into a page.
 
 **A design for many documents.** A theme has a colour for each slot and the fonts of a site (`ThemeNode`,
-`ThemeExtension`), and a colour that came from a slot follows it (`CssColor`). `StyleAdoption` gives a document the styles
+`ThemeExtension`), and a colour that came from a slot follows it (`CssColor`). On the web it also has the styles of its
+bands (`BandStyles`): a dark band gives the slots other values, and what stands in it keeps its styles and can be read. A
+page names the styles of its bands, paragraphs and tables in `data-ember-style`, for a site's own style sheet. `StyleAdoption` gives a document the styles
 and the theme of another one. `StyleSamples` turns the styles of a document into samples of them to edit them on, with
 `AddStyle` and `RemoveStyle`.
 

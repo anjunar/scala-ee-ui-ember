@@ -80,6 +80,28 @@ object CssProperty:
   val Top                = new CssProperty("top")
   val Bottom             = new CssProperty("bottom")
   val ZIndex             = new CssProperty("z-index")
+  val Left               = new CssProperty("left")
+  val Right              = new CssProperty("right")
+  val Isolation          = new CssProperty("isolation")
+  val PointerEvents      = new CssProperty("pointer-events")
+  val Overflow           = new CssProperty("overflow")
+  val AspectRatio        = new CssProperty("aspect-ratio")
+  val ObjectFit          = new CssProperty("object-fit")
+  val ObjectPosition     = new CssProperty("object-position")
+  val Filter             = new CssProperty("filter")
+  val MaskImage          = new CssProperty("mask-image")
+  val MaskComposite      = new CssProperty("mask-composite")
+
+  private val slots = scala.collection.mutable.Map.empty[String, CssProperty]
+
+  /** `--ember-<slot>`: the colour a slot of the theme has in an element and in what it holds, for
+    * the style sheets of what stands there and knows no document. Always the same value for one
+    * slot.
+    */
+  def slot(name: String): CssProperty =
+    if !name.matches("[A-Za-z][A-Za-z0-9]{0,31}") then
+      throw EditorContractViolation(s"Not the name of a theme's slot: `$name`")
+    slots.synchronized(slots.getOrElseUpdate(name, new CssProperty(s"--ember-$name")))
 
   /** Every property a presentation is read with, in the order a declaration list is written. */
   val all: Vector[CssProperty] = Vector(

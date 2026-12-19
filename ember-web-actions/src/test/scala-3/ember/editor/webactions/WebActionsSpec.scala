@@ -120,6 +120,72 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     page.setup(2) shouldBe footer
   }
 
+  it should "set a picture at a side, fade it, and keep what it does not ask for" in {
+    val page = new Page
+    val glow = BandGlow(light, 12, 85, 0)
+    caret(page.session, "foot-t")
+    page.submit(
+      "band-setup",
+      "band-picture"     -> "/media/foot.png",
+      "band-area"        -> "end",
+      "band-area-size"   -> "58 %",
+      "band-fade"        -> "start",
+      "band-fade-reach"  -> "38",
+      "band-description" -> " Ein Garten "
+    ) shouldBe Right(())
+    val picture = BandPicture(
+      MediaReference(media("/media/foot.png"), None),
+      area = PictureArea.Beside(PictureSide.End, 58),
+      fades = Vector(PictureFade(PictureEdge.Start, 38)),
+      description = "Ein Garten"
+    )
+    page.setup(2).get(BandBackground) shouldBe Some(BandBackground(picture = Some(picture)))
+    val own = picture.copy(
+      focus = PictureFocus(50, 30),
+      fades = Vector(
+        PictureFade(PictureEdge.Start, 38, 5),
+        PictureFade(PictureEdge.Bottom, 20)
+      )
+    )
+    val whole = BandBackground(picture = Some(own), glows = Vector(glow))
+    page.session
+      .update(
+        _.replace(
+          NodeId("m2"),
+          SectionNode(NodeId("m2"), footer + whole + StyledBand("gone"))
+        ): Unit
+      )
+      .isRight shouldBe true
+    page.form("band-setup").initial should contain allOf (
+      "band-focus" -> "50 % / 30 %",
+      "band-style" -> "gone"
+    )
+    page.submit("band-setup") shouldBe Right(())
+    page.setup(2) shouldBe footer + whole + StyledBand("gone")
+    page.submit("band-setup", "band-style" -> "none", "band-fade-reach" -> "50 %") shouldBe
+      Right(())
+    page.setup(2).get(BandBackground).flatMap(_.picture).map(_.fades.map(_.reach)) shouldBe
+      Some(Vector(50, 20))
+    page.setup(2).contains(StyledBand.propertyId) shouldBe false
+    page.refused("band-setup", "band-area-size" -> "5 %") should include("10 bis 90")
+    page.submit("band-setup", "band-area" -> "above", "band-area-size" -> "280 px") shouldBe
+      Right(())
+    page.setup(2).get(BandBackground).flatMap(_.picture).map(_.area) shouldBe
+      Some(PictureArea.Above(px(280)))
+  }
+
+  it should "offer the styles of the design's bands" in {
+    val page = new Page
+    page.form("band-setup").initial.keySet should not contain "band-style"
+    page.session.dispatch(ThemeExtension.SetTheme, ThemeSpec.theme)
+    caret(page.session, "foot-t")
+    page.form("band-setup").sections.flatMap(_.fields).collectFirst {
+      case field: FormField.Choice if field.key == "band-style" => field.options.map(_.label)
+    } shouldBe Some(Vector("Keiner", "Dunkel", "Schlicht"))
+    page.submit("band-setup", "band-style" -> "dark") shouldBe Right(())
+    page.setup(2) shouldBe footer + StyledBand("dark")
+  }
+
   it should "say what cannot be read" in {
     val page = new Page
     caret(page.session, "foot-t")
@@ -237,6 +303,59 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     page.format("foot").properties.map(_.propertyId) shouldBe Vector(MaxWidth.propertyId)
   }
 
+  it should "keep what the dialog does not ask of buttons, and of a sheet and a line" in {
+    val page    = new Page
+    val buttons = button.copy(above = px(14), gap = px(12), others = Some(ButtonLook(None, dark)))
+    val sheets  =
+      Backdrop(Vector(BackSheet(dark, px(24), px(20), Some(light)), BackSheet(dark, px(1), px(1))))
+    val line = Ornament(OrnamentShape.Dot, dark, OrnamentPlace.Below, px(6), px(6), px(10))
+    val own  = FormatSet.of(buttons, sheets, line, TextWeight(900))
+    page.session
+      .update(_.replace(NodeId("foot"), ParagraphNode(NodeId("foot"), ids("foot-t"), own)): Unit)
+      .isRight shouldBe true
+    caret(page.session, "foot-t")
+    page.submit("looks-setup") shouldBe Right(())
+    page.format("foot") shouldBe own
+    page.submit(
+      "looks-setup",
+      "looks-button-whole" -> "true",
+      "looks-sheet"        -> "start-above",
+      "looks-ornament"     -> "before",
+      "looks-weight"       -> "600",
+      "looks-plain"        -> "true"
+    ) shouldBe Right(())
+    page.format("foot") shouldBe FormatSet.of(
+      buttons.copy(whole = true),
+      Backdrop(
+        Vector(BackSheet(dark, px(-24), px(-20), Some(light)), BackSheet(dark, px(1), px(1)))
+      ),
+      line.copy(place = OrnamentPlace.Before),
+      TextWeight(600),
+      PlainLinks()
+    )
+    page.submit(
+      "looks-setup",
+      "looks-sheet"    -> "none",
+      "looks-ornament" -> "none",
+      "looks-weight"   -> "none",
+      "looks-plain"    -> "false",
+      "looks-button"   -> "false"
+    ) shouldBe Right(())
+    page.format("foot") shouldBe FormatSet.empty
+  }
+
+  it should "cut a picture to a shape" in {
+    val page = new Page
+    page.session.update(_.select(NodeSelection(Set(NodeId("pic")))): Unit)
+    page.submit("looks-setup", "looks-cut" -> "16:9", "looks-cut-focus" -> "top") shouldBe Right(())
+    page.format("pic") shouldBe
+      FormatSet.of(Corners(px(12)), PictureCut(16, 9, PictureFocus.Top))
+    page.refused("looks-setup", "looks-cut" -> "breit") should include("16 : 9")
+    page.refused("looks-setup", "looks-cut" -> "0 : 9") should include("16 : 9")
+    page.submit("looks-setup", "looks-cut" -> "") shouldBe Right(())
+    page.format("pic") shouldBe FormatSet.of(Corners(px(12)))
+  }
+
   it should "be a picture's, without links" in {
     val page = new Page
     page.session.update(_.select(NodeSelection(Set(NodeId("pic")))): Unit)
@@ -249,7 +368,12 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     WebText.forLanguage("de-DE").keySet shouldBe WebText.forLanguage("en").keySet
     val page = new Page
     caret(page.session, "h-t")
-    val bandsAndLooks = Vector("band-setup", "looks-setup").map(page.form)
+    val ofPicture =
+      page.session.update(_.select(NodeSelection(Set(NodeId("pic")))): Unit)
+      page.form("looks-setup")
+    page.session.dispatch(ThemeExtension.SetTheme, ThemeSpec.theme)
+    caret(page.session, "h-t")
+    val bandsAndLooks = Vector("band-setup", "looks-setup").map(page.form) :+ ofPicture
     caret(page.session, "c1-p-t")
     val labels =
       page.items.map(_.label) ++ (bandsAndLooks :+ page.form("grid-setup")).flatMap(form =>

@@ -69,8 +69,18 @@ object WebFixtures:
   // A picture of one colour, so that the page needs none from a server.
   private val picture = MediaReference(MediaUrlPolicy.default.unsafe("/picture.svg"), None)
 
+  // At the right, and fading out towards the words.
+  private val behind = BandPicture(
+    picture,
+    area = PictureArea.Beside(PictureSide.End, 40),
+    fades = Vector(PictureFade(PictureEdge.Start, 50), PictureFade(PictureEdge.Bottom, 20))
+  )
+
   private val hero = FormatSet.of(
-    BandBackground(gradient = Some(BandGradient(Color.rgb(0x203040), Color.rgb(0x4060a0)))),
+    BandBackground(
+      gradient = Some(BandGradient(Color.rgb(0x203040), Color.rgb(0x4060a0))),
+      picture = Some(behind)
+    ),
     BandHeight(BandMeasure.Fixed(px(300))),
     BandAlignment(BandAlign.Center),
     BandRole(BandPart.Header)

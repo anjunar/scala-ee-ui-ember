@@ -31,8 +31,8 @@ object WebTestKit:
   val options: WebOptions = WebOptions(
     content = Length.pixels(960),
     side = Length.pixels(16),
-    pictures = image =>
-      if image.id != NodeId("pic") then Vector.empty
+    pictures = picture =>
+      if picture.src.value != "/media/pic.jpg" then Vector.empty
       else Vector(1200, 400).map(width => PictureSize(media(s"/media/pic-$width.webp"), width))
   )
 

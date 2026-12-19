@@ -47,11 +47,20 @@ private[webactions] final class WebFields(text: ActionText, theme: () => ThemeNo
     FormField.Text(key, text(key), value, suggestions.toVector)
 
   /** One of fixed values, named by their keys. */
-  def choice[A](key: String, options: Vector[(String, A)], chosen: A): FormField =
+  def choice[A](
+      key: String,
+      options: Vector[(String, A)],
+      chosen: A,
+      named: Boolean = true
+  ): FormField =
     FormField.Choice(
       key,
       text(key),
-      options.map((value, _) => FormOption(value, text(s"$key-$value"))),
+      options.map((value, _) =>
+        // The last one is a value of the document's own, without a word for it.
+        val own = !named && options.lastOption.exists(_._1 == value)
+        FormOption(value, if own then value else text(s"$key-$value"))
+      ),
       options.find(_._2 == chosen).fold("")(_._1)
     )
 

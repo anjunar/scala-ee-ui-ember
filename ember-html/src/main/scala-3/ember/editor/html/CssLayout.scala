@@ -11,17 +11,51 @@ enum CssLayer:
   /** A gradient from one colour to another, in a direction clockwise in degrees from upwards. */
   case Gradient(from: CssColor, to: CssColor, degrees: Int)
 
+  /** A colour that shines from a place of the element and fades into nothing around it: `strength`
+    * percent of it at `x` and `y`, none at `width` and `height` from there, all in percent of the
+    * element.
+    */
+  case Glow(color: CssColor, strength: Int, x: Int, y: Int, width: Int, height: Int)
+
   /** A picture as large as it takes to fill the element, `position` the part that stays in sight.
     */
   case Picture(url: String, position: CssPosition)
 
-/** The part of a picture that stays in sight where it is cut. */
-enum CssPosition(val keyword: String):
-  case Center extends CssPosition("center")
-  case Top    extends CssPosition("top")
-  case Bottom extends CssPosition("bottom")
-  case Start  extends CssPosition("left")
-  case End    extends CssPosition("right")
+/** The part of a picture that stays in sight where it is cut, in percent of what is cut off: 0 and
+  * 0 the corner above at the left, 100 and 100 the one below at the right.
+  */
+final case class CssPosition(x: Int, y: Int):
+  if x < 0 || x > 100 || y < 0 || y > 100 then
+    throw EditorContractViolation(s"A part of a picture is at 0 to 100 %: $x, $y")
+
+  def text: String = s"$x% $y%"
+
+object CssPosition:
+  val Center: CssPosition = CssPosition(50, 50)
+
+/** An edge of an element. */
+enum CssEdge:
+  case Start, End, Top, Bottom
+
+/** How an element passes over into what is behind it: at `edge` `rest` percent of it are left, and
+  * all of it from `reach` percent of the way to the other edge.
+  */
+final case class CssFade(edge: CssEdge, reach: Int, rest: Int)
+
+/** A sheet of a colour that shows from behind an element, as far to the right and down; only its
+  * outline, where `ground` says what is inside of it.
+  */
+final case class CssSheet(color: CssColor, right: Length, down: Length, ground: Option[CssColor])
+
+/** A small shape of one colour beside, above or below the text of an element. */
+enum CssMark:
+  case Line, Dot
+
+/** Where the text of a line begins, for what stands above or below it. */
+enum CssPlace(val percent: Int):
+  case Start  extends CssPlace(0)
+  case Center extends CssPlace(50)
+  case End    extends CssPlace(100)
 
 /** The shadow of an element, by how far it seems to stand above the page. */
 enum CssShadow(val text: String):
@@ -131,10 +165,39 @@ object CssLayout:
 
   def padding(side: CssProperty, value: Length): CssDeclaration = declare(side, pixels(value))
 
-  /** At one side the space that centres content no wider than `content`, and at least `side`. */
-  def paddingAround(property: CssProperty, content: Length, side: Length): CssDeclaration =
-    val half = Length.emu(content.toEmu / 2)
-    declare(property, s"max(${pixels(side)}, calc(50% - ${pixels(half)}))")
+  /** At one side the space that centres content no wider than `content`, and at least `side`: in a
+    * window narrower than `window` a share of it, where one is given.
+    */
+  def paddingAround(
+      property: CssProperty,
+      content: Length,
+      side: Length,
+      window: Option[Length] = None
+  ): CssDeclaration =
+    val half  = Length.emu(content.toEmu / 2)
+    val least = window
+      .filter(_ => side != Length.zero)
+      .fold(pixels(side))(width => s"min(${pixels(side)}, ${share(side, width)})")
+    declare(property, s"max($least, calc(50% - ${pixels(half)}))")
+
+  // What a length is of a window, in hundredths of the width of the container the page stands in: in an editor a page is
+  // not as wide as the window.
+  private def share(value: Length, window: Length): String =
+    s"${decimal(value.toEmu * 100.0 / window.toEmu)}cqi"
+
+  /** A font size made for a page in a window of this width: as it is there and in a wider one, and
+    * smaller with the window where it is larger than `least`.
+    */
+  def fluid(window: Length, least: Length)(declaration: CssDeclaration): CssDeclaration =
+    declaration.typed match
+      case CssValue.Size(size)
+          if (declaration.property eq CssProperty.FontSize) && size.toEmu > least.toEmu =>
+        new CssDeclaration(
+          declaration.property,
+          s"clamp(${pixels(least)}, ${share(size, window)}, ${pixels(size)})",
+          declaration.typed
+        )
+      case _ => declaration
 
   def margin(side: CssProperty, value: Length): CssDeclaration = declare(side, pixels(value))
 
@@ -155,17 +218,92 @@ object CssLayout:
           s"linear-gradient($shade, $shade)"
         case CssLayer.Gradient(from, to, degrees) =>
           s"linear-gradient(${degrees}deg, ${from.hex}, ${to.hex})"
+        case CssLayer.Glow(color, strength, x, y, width, height) =>
+          s"radial-gradient($width% $height% at $x% $y%, ${through(color, strength)}, ${through(color, 0)})"
         case CssLayer.Picture(url, _) => quoted(url)
       }
       val image = declare(CssProperty.BackgroundImage, images.mkString(", "))
       val place = layers.collectFirst { case CssLayer.Picture(_, position) => position }
       image +: place.toVector.flatMap(position =>
         Vector(
-          declare(CssProperty.BackgroundPosition, position.keyword),
+          declare(CssProperty.BackgroundPosition, position.text),
           declare(CssProperty.BackgroundSize, "cover"),
           declare(CssProperty.BackgroundRepeat, "no-repeat")
         )
       )
+
+  /** The colour with `percent` of its strength. */
+  private def through(color: CssColor, percent: Int): String =
+    s"rgba(${color.red}, ${color.green}, ${color.blue}, ${decimal(percent / 100.0)})"
+
+  /** The colour a slot of the theme has in the element and in what it holds ([[CssProperty.slot]]).
+    */
+  def slot(name: String, color: CssColor): CssDeclaration =
+    declare(CssProperty.slot(name), color.hex)
+
+  /** A picture that fills its element, cut where the two have other proportions. */
+  def filling(position: CssPosition): Vector[CssDeclaration] = Vector(
+    declare(CssProperty.ObjectFit, "cover"),
+    declare(CssProperty.ObjectPosition, position.text)
+  )
+
+  /** A height that follows the width in these proportions. */
+  def ratio(width: Int, height: Int): CssDeclaration =
+    declare(CssProperty.AspectRatio, s"$width / $height")
+
+  /** `percent` of the light of the element: under a veil of black it has as much less. */
+  def light(percent: Int): CssDeclaration =
+    declare(CssProperty.Filter, s"brightness(${decimal(percent / 100.0)})")
+
+  /** What is left of the element where it passes over into what is behind it. */
+  def fading(fades: Vector[CssFade]): Vector[CssDeclaration] =
+    if fades.isEmpty then Vector.empty
+    else
+      val masks = fades.map { fade =>
+        val degrees = fade.edge match
+          case CssEdge.Start  => 90
+          case CssEdge.End    => 270
+          case CssEdge.Top    => 180
+          case CssEdge.Bottom => 0
+        s"linear-gradient(${degrees}deg, rgba(0, 0, 0, ${decimal(fade.rest / 100.0)}), #000000 ${fade.reach}%)"
+      }
+      declare(CssProperty.MaskImage, masks.mkString(", ")) +:
+        Option.when(masks.size > 1)(declare(CssProperty.MaskComposite, "intersect")).toVector
+
+  /** The shadows of an element: the sheets behind it, the first on top, and under them its own. */
+  def behind(sheets: Vector[CssSheet], shadow: Option[CssShadow]): Option[CssDeclaration] =
+    val drawn = sheets.flatMap { sheet =>
+      val at = s"${pixels(sheet.right)} ${pixels(sheet.down)} 0"
+      sheet.ground.map(ground => s"$at -1px ${ground.hex}").toVector :+ s"$at 0 ${sheet.color.hex}"
+    } ++ shadow.map(_.text)
+    Option.when(drawn.nonEmpty)(declare(CssProperty.BoxShadow, drawn.mkString(", ")))
+
+  /** A mark of this size at an edge of the element, which keeps `room` for it there. */
+  def mark(
+      shape: CssMark,
+      color: CssColor,
+      width: Length,
+      height: Length,
+      edge: CssEdge,
+      place: CssPlace,
+      room: Length
+  ): Vector[CssDeclaration] =
+    val image = shape match
+      case CssMark.Line => s"linear-gradient(${color.hex}, ${color.hex})"
+      case CssMark.Dot  =>
+        s"radial-gradient(closest-side, ${color.hex} 92%, ${through(color, 0)})"
+    val (at, side) = edge match
+      case CssEdge.Top    => s"${place.percent}% 0"    -> CssProperty.PaddingTop
+      case CssEdge.Bottom => s"${place.percent}% 100%" -> CssProperty.PaddingBottom
+      case CssEdge.Start  => "0 50%"                   -> CssProperty.PaddingLeft
+      case CssEdge.End    => "100% 50%"                -> CssProperty.PaddingRight
+    Vector(
+      declare(CssProperty.BackgroundImage, image),
+      declare(CssProperty.BackgroundPosition, at),
+      declare(CssProperty.BackgroundSize, s"${pixels(width)} ${pixels(height)}"),
+      declare(CssProperty.BackgroundRepeat, "no-repeat"),
+      declare(side, pixels(room))
+    )
 
   private def quoted(url: String): String =
     if url.isEmpty || url.exists(char => char < ' ' || char == '\u007f') then
@@ -185,6 +323,44 @@ object CssLayout:
   def inlineBlock: CssDeclaration = declare(CssProperty.Display, "inline-block")
 
   def inline: CssDeclaration = declare(CssProperty.Display, "inline")
+
+  /** The colour of the words around the element. */
+  def colorAround: CssDeclaration = declare(CssProperty.Color, "inherit")
+
+  /** How bold words are: 400 as text is, 700 bold. */
+  def weight(value: Int): CssDeclaration = declare(CssProperty.FontWeight, value.toString)
+
+  /** As wide as its words, up to what holds the element. */
+  def asWideAsWords: CssDeclaration = declare(CssProperty.Width, "fit-content")
+
+  /** Cuts off what is outside of the element, its round corners included. */
+  def cut: CssDeclaration = declare(CssProperty.Overflow, "clip")
+
+  /** An element something stands behind of ([[behindAll]]), and nothing else of the page. */
+  def holdsBehind: Vector[CssDeclaration] =
+    Vector(declare(CssProperty.Position, "relative"), apart)
+
+  /** What stands behind something within the element does so within it alone. */
+  def apart: CssDeclaration = declare(CssProperty.Isolation, "isolate")
+
+  /** An element behind everything else in the one that holds it ([[holdsBehind]]), at these edges
+    * and as wide and high as it says; it takes no clicks.
+    */
+  def behindAll(
+      start: Option[Int],
+      end: Option[Int],
+      width: Int,
+      height: Option[Length]
+  ): Vector[CssDeclaration] =
+    Vector(declare(CssProperty.Position, "absolute"), declare(CssProperty.Top, "0")) ++
+      start.map(share => declare(CssProperty.Left, s"$share%")) ++
+      end.map(share => declare(CssProperty.Right, s"$share%")) ++
+      Vector(
+        declare(CssProperty.Width, s"$width%"),
+        declare(CssProperty.Height, height.fold("100%")(pixels)),
+        declare(CssProperty.ZIndex, "-1"),
+        declare(CssProperty.PointerEvents, "none")
+      )
 
   /** A column of blocks, as [[Css.column]], that stands in a line of text. */
   def inlineColumn: Vector[CssDeclaration] =

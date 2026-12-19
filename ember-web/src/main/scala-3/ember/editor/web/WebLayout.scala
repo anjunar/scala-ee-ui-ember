@@ -4,7 +4,7 @@ import ember.editor.core.*
 import ember.editor.document.FormatCss
 import ember.editor.format.*
 import ember.editor.html.*
-import ember.editor.image.ImageNode
+import ember.editor.image.{ImageNode, MediaReference}
 import ember.editor.link.LinkNode
 import ember.editor.list.ListNumberings
 import ember.editor.richtext.{FrameNode, HeadingNode, ParagraphNode}
@@ -27,6 +27,29 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
 
   private def formatOf(block: NodeId, document: DocumentRead): ResolvedBlockFormat =
     contexts.contextOf(document).block(document, block)
+
+  // The document the bands' colours were last looked up for: every node of a page asks for them.
+  @volatile private var lastColoured: (DocumentRead, Map[NodeId, BandStyle]) | Null = null
+
+  /** The theme as it is where a node stands: with the colours of its band's style. */
+  private def themeAt(node: NodeId, document: DocumentRead): ThemeNode =
+    val theme    = ThemeNode.in(document)
+    val known    = lastColoured
+    val coloured =
+      if known != null && (known._1 eq document) then known._2
+      else
+        val found = BandDress.coloured(document, theme)
+        lastColoured = (document, found)
+        found
+    if coloured.isEmpty then theme
+    else
+      Iterator
+        .iterate(Option(node))(_.flatMap(document.parentOf))
+        .takeWhile(_.isDefined)
+        .flatten
+        .flatMap(coloured.get)
+        .nextOption()
+        .fold(theme)(_.within(theme))
 
   // ---------------------------------------------------------------------------------------
   // Bands
@@ -65,10 +88,12 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
         .map(_.name)
         .filter(name => profile != RenderProfile.Editor && named.add(name))
       val shown = if profile == RenderProfile.Editor then markers else Vector.empty
+      val dress = BandDress.of(setup, theme)
       HtmlChild.Group(
         key,
-        WebLayout.band(key, setup, anchor, profile, options, theme),
-        shown ++ folded(blocks, document, profile)
+        WebLayout.band(key, dress, anchor, profile, options),
+        WebLayout.picture(key, dress, options).toVector ++ shown ++
+          folded(blocks, document, profile)
       )
     val (before, rest) = children.span(markerOf(_).isEmpty)
     val first          = FirstSectionNode.of(document).fold(FormatSet.empty)(_.setup)
@@ -121,10 +146,20 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
               CssLayout.margin(CssProperty.MarginBottom, spaces.spaceAfter)
             )
           )
-          val fold = HtmlChild.Group(
+          // Its lines are around the question with its answer.
+          val lines = Vector(
+            spaces.borderTop.map(side => Css.borderTop(FormatCss.border(side))),
+            spaces.borderBottom.map(side => Css.borderBottom(FormatCss.border(side)))
+          ).flatten.map(shownIn(themeAt(heading.id, document)))
+          val named = heading.format.get(ParagraphStyle).map(_.style.value)
+          val fold  = HtmlChild.Group(
             s"fold ${heading.id.value}",
-            HtmlShape
-              .Element("details", Option.when(closes.open)(HtmlAttribute("open", "")).toVector),
+            HtmlShape.Element(
+              "details",
+              Option.when(closes.open)(HtmlAttribute("open", "")).toVector ++
+                named.map(HtmlAttribute(WebLayout.StyleAttribute, _)),
+              presentation = lines
+            ),
             HtmlChild.Group(s"summary ${heading.id.value}", summary, Vector(children(at))) +:
               Option
                 .when(inside.nonEmpty)(
@@ -156,25 +191,34 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       case (table: TableNode, element: HtmlShape.Element)    => tableOf(table, element, document)
       case (row: TableRowNode, element: HtmlShape.Element)   => rowOf(row, element, document)
       case (cell: TableCellNode, element: HtmlShape.Element) => cellOf(cell, element, document)
-      case (image: ImageNode, element: HtmlShape.Element)    => pictureOf(image, element, profile)
-      case (box: TextBoxNode, described)                     => boxOf(box, described)
-      case (_: SectionNode, element: HtmlShape.Element)      =>
+      case (image: ImageNode, element: HtmlShape.Element)    =>
+        pictureOf(image, element, document, profile)
+      case (box: TextBoxNode, described)                => boxOf(box, described, document)
+      case (_: SectionNode, element: HtmlShape.Element) =>
         HtmlShape.Element("div", element.attributes :+ HtmlAttribute("hidden", ""))
       case (frame: FrameNode, element: HtmlShape.Element)
           if !frame.isInstanceOf[InlineElementNode] =>
         element.copy(presentation = over(element.presentation, Css.column))
       case _ => shape
-    // As a web page writes them: the colours of the theme as it is now, and lengths in pixels.
-    val theme                                              = ThemeNode.in(document)
-    def shown(declaration: CssDeclaration): CssDeclaration =
-      CssLayout.inPixels(
-        if theme.colors.isEmpty then declaration
-        else CssLayout.recoloured(theme.slot(_).map(CssColor.rgb))(declaration)
-      )
+    def shown(presentation: Vector[CssDeclaration]) =
+      if presentation.isEmpty then presentation
+      else presentation.map(shownIn(themeAt(node.id, document)))
     laidOut match
       case element: HtmlShape.Element =>
-        element.copy(presentation = element.presentation.map(shown))
-      case run: HtmlShape.TextRun => run.copy(presentation = run.presentation.map(shown))
+        element.copy(presentation = shown(element.presentation))
+      case run: HtmlShape.TextRun => run.copy(presentation = shown(run.presentation))
+
+  // As a web page writes them: the colours of the theme as it is now, lengths in pixels, and large letters smaller in a
+  // window narrower than the design is made for.
+  private def shownIn(theme: ThemeNode): CssDeclaration => CssDeclaration =
+    val window = WebLayout.pageOf(theme, options).window
+    declaration =>
+      val coloured =
+        if theme.colors.isEmpty then declaration
+        else CssLayout.recoloured(theme.slot(_).map(CssColor.rgb))(declaration)
+      CssLayout.inPixels(
+        window.fold(coloured)(CssLayout.fluid(_, WebLayout.LargeLetters)(coloured))
+      )
 
   private def over(
       declarations: Vector[CssDeclaration],
@@ -188,7 +232,13 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
   ): Vector[CssDeclaration] =
     declarations.filterNot(declaration => properties(declaration.property))
 
-  private def looks(format: FormatSet): Vector[CssDeclaration] = WebLayout.looks(format)
+  private def looks(
+      node: NodeId,
+      format: FormatSet,
+      document: DocumentRead
+  ): Vector[CssDeclaration] =
+    if WebLayout.Looks.exists(format.contains) then WebLayout.looks(format, themeAt(node, document))
+    else Vector.empty
 
   private def textBlock(
       block: ParagraphNode | HeadingNode,
@@ -197,11 +247,24 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       profile: RenderProfile
   ): HtmlShape =
     val resolved = formatOf(block.id, document)
-    // Beside the mark that opens and closes it, not below.
-    val line = Option.when(
-      profile != RenderProfile.Editor && block.isInstanceOf[HeadingNode] &&
-        resolved.format.contains(Collapsible.propertyId)
-    )(CssLayout.inline)
+    val format   = resolved.format
+    // Beside the mark that opens and closes it, not below; its lines are those of the whole fold.
+    val closes = profile != RenderProfile.Editor && block.isInstanceOf[HeadingNode] &&
+      format.contains(Collapsible.propertyId)
+    val line = Option.when(closes)(CssLayout.inline)
+    // A page has one line height, in the editor as for a reader: the font's own is a matter of Word's.
+    val lines = resolved.lineSpacing.collect { case LineRule.Multiple(per240) =>
+      Css.lineHeight(CssLineHeight.Multiple(math.round(per240 * 1000.0 / 240).toInt))
+    }
+    val weight = format.get(TextWeight).map(value => CssLayout.weight(value.weight))
+    val marked = format.get(Ornament).toVector.flatMap(ornamentOf(_, resolved, block.id, document))
+    val flush  =
+      if format.contains(Flush.propertyId) then flushIn(block.id, document) else Vector.empty
+    // Buttons have the gap to a line above them over themselves, also in the first line: there it is none.
+    val buttons = format
+      .get(ButtonLinks)
+      .filter(_.gap != Length.zero)
+      .map(links => Css.marginTop(resolved.spaceBefore - links.gap))
     val narrow = resolved.format.get(MaxWidth).toVector.flatMap { most =>
       resolved.alignment match
         // Margins that take the rest of the width place it, instead of its indents.
@@ -219,62 +282,169 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
     // A text box holds paragraphs, and a paragraph of HTML holds none.
     val tag =
       if element.tag == "p" && WebLayout.holdsBox(block.id, document) then "div" else element.tag
+    val named  = block.format.get(ParagraphStyle).map(_.style.value)
+    val silent = profile != RenderProfile.Editor && format.contains(Decorative.propertyId)
+    val drawn  =
+      if closes then
+        without(element.presentation, Set(CssProperty.BorderTop, CssProperty.BorderBottom))
+      else element.presentation
     element.copy(
       tag = tag,
-      presentation = over(element.presentation, narrow ++ looks(resolved.format) ++ line)
+      attributes = element.attributes ++ named.map(HtmlAttribute(WebLayout.StyleAttribute, _)) ++
+        Option.when(silent)(HtmlAttribute("aria-hidden", "true")),
+      presentation = over(
+        drawn,
+        lines.toVector ++ weight ++ narrow ++ marked ++ buttons ++ flush ++
+          looks(block.id, format, document) ++ line
+      )
     )
+
+  private def ornamentOf(
+      ornament: Ornament,
+      block: ResolvedBlockFormat,
+      node: NodeId,
+      document: DocumentRead
+  ): Vector[CssDeclaration] =
+    val color = CssColor.rgb(themeAt(node, document).valueOf(ornament.color))
+    val shape = ornament.shape match
+      case OrnamentShape.Line => CssMark.Line
+      case OrnamentShape.Dot  => CssMark.Dot
+    val before = ornament.place == OrnamentPlace.Before
+    val edge   = ornament.place match
+      case OrnamentPlace.Above  => CssEdge.Top
+      case OrnamentPlace.Below  => CssEdge.Bottom
+      case OrnamentPlace.Before => CssEdge.Start
+    val place = block.alignment match
+      case Align.Center => CssPlace.Center
+      case Align.End    => CssPlace.End
+      case _            => CssPlace.Start
+    // Before words that do not begin at the edge: there the block is as wide as they are.
+    val around = place match
+      case CssPlace.Center if before => CssLayout.asWideAsWords +: WebLayout.centred
+      case CssPlace.End if before    => Vector(CssLayout.asWideAsWords, Css.marginAuto(true))
+      case _                         => Vector.empty
+    val size = if before then ornament.width else ornament.height
+    around ++ CssLayout.mark(
+      shape,
+      color,
+      ornament.width,
+      ornament.height,
+      edge,
+      place,
+      size + ornament.gap
+    )
+
+  // Over the space its cell keeps at the sides, and above the first and below the last of its blocks.
+  private def flushIn(block: NodeId, document: DocumentRead): Vector[CssDeclaration] =
+    document
+      .parentOf(block)
+      .flatMap(document.node)
+      .collect { case cell: TableCellNode => cell }
+      .toVector
+      .flatMap { cell =>
+        val space                = spaceOf(cell, document)
+        def past(length: Length) = Length.emu(-length.toEmu)
+        val blocks               = document.childrenOf(cell.id)
+        Vector(Css.marginStart(past(space.start)), Css.marginEnd(past(space.end))) ++
+          Option.when(blocks.headOption.contains(block))(Css.marginTop(past(space.top))) ++
+          Option.when(blocks.lastOption.contains(block))(Css.marginBottom(past(space.bottom)))
+      }
 
   // ---------------------------------------------------------------------------------------
   // Links as buttons
   // ---------------------------------------------------------------------------------------
 
-  private def buttonAt(node: NodeId, document: DocumentRead): Option[ButtonLinks] =
-    TextBlocks.blockOf(document, node).flatMap(formatOf(_, document).format.get(ButtonLinks))
+  private def quietAt(node: NodeId, document: DocumentRead): Boolean =
+    TextBlocks.blockOf(document, node).map(formatOf(_, document).format).exists { format =>
+      format.contains(ButtonLinks.propertyId) || format.contains(PlainLinks.propertyId)
+    }
 
   private def linkOf(
       link: LinkNode,
       element: HtmlShape.Element,
       document: DocumentRead
   ): HtmlShape =
-    buttonAt(link.id, document).fold(element) { button =>
-      val text  = FormatCss.color(button.text)
-      val frame = button.fill.fold(text)(FormatCss.color)
-      val edge  = CssBorder.Line(CssBorderStyle.Solid, WebLayout.ButtonFrame, frame)
-      element.copy(presentation =
-        over(
-          element.presentation,
-          Vector(
-            CssLayout.inlineBlock,
-            CssLayout.within,
-            CssLayout.wholeBox,
-            CssLayout.padding(CssProperty.PaddingTop, WebLayout.ButtonAbove),
-            CssLayout.padding(CssProperty.PaddingBottom, WebLayout.ButtonAbove),
-            CssLayout.padding(CssProperty.PaddingLeft, WebLayout.ButtonBeside),
-            CssLayout.padding(CssProperty.PaddingRight, WebLayout.ButtonBeside),
-            Css.color(text),
-            Css.borderTop(edge),
-            Css.borderBottom(edge),
-            Css.borderStart(edge),
-            Css.borderEnd(edge),
-            CssLayout.radius(button.corners),
-            Css.textLines(Set.empty)
-          ) ++ button.fill.map(fill => Css.backgroundColor(FormatCss.color(fill)))
-        )
-      )
+    TextBlocks.blockOf(document, link.id).fold(element) { block =>
+      val format = formatOf(block, document).format
+      format.get(ButtonLinks) match
+        case Some(links) => button(link, element, WebIndex.linksIn(document, block), links)
+        case None if format.contains(PlainLinks.propertyId) =>
+          element.copy(presentation =
+            over(
+              element.presentation,
+              Vector(CssLayout.colorAround, Css.textLines(Set.empty))
+            )
+          )
+        case None => element
     }
 
-  // A link's words have the colour and the line of a link; a button's words have the button's.
+  private def button(
+      link: LinkNode,
+      element: HtmlShape.Element,
+      beside: Vector[NodeId],
+      buttons: ButtonLinks
+  ): HtmlShape =
+    val first = beside.headOption.forall(_ == link.id)
+    val look  = buttons.others.filterNot(_ => first).getOrElse(buttons.first)
+    val bare  = look.fill.isEmpty && !look.framed
+    val text  = FormatCss.color(look.text)
+    val frame = look.frame.orElse(look.fill).fold(text)(FormatCss.color)
+    val edge  = CssBorder.Line(CssBorderStyle.Solid, WebLayout.ButtonFrame, frame)
+    val box   = Vector(
+      CssLayout.inlineBlock,
+      CssLayout.within,
+      CssLayout.wholeBox,
+      CssLayout.padding(CssProperty.PaddingTop, buttons.above),
+      CssLayout.padding(CssProperty.PaddingBottom, buttons.above)
+    )
+    val sides =
+      if bare then Vector.empty
+      else
+        Vector(
+          CssLayout.padding(CssProperty.PaddingLeft, buttons.beside),
+          CssLayout.padding(CssProperty.PaddingRight, buttons.beside),
+          Css.borderTop(edge),
+          Css.borderBottom(edge),
+          Css.borderStart(edge),
+          Css.borderEnd(edge),
+          CssLayout.radius(buttons.corners)
+        )
+    val whole =
+      if buttons.whole then Vector(Css.widthPercent(100), Css.textAlign(CssTextAlign.Center))
+      else Vector.empty
+    val followed = !buttons.whole && !beside.lastOption.forall(_ == link.id)
+    val gap      =
+      if buttons.gap == Length.zero then Vector.empty
+      else
+        CssLayout.margin(CssProperty.MarginTop, buttons.gap) +:
+          Option.when(followed)(CssLayout.margin(CssProperty.MarginRight, buttons.gap)).toVector
+    element.copy(
+      attributes = element.attributes :+
+        HtmlAttribute(WebLayout.ButtonAttribute, if bare then "words" else "box"),
+      presentation = over(
+        element.presentation,
+        box ++ sides ++ whole ++ gap ++ Vector(Css.color(text), Css.textLines(Set.empty)) ++
+          look.fill.map(fill => Css.backgroundColor(FormatCss.color(fill)))
+      )
+    )
+
+  // A link's words have the colour and the line of a link; a button's words have the button's, and those of a link that
+  // is to look as the words around it have theirs.
   private def wordsOf(text: TextNode, run: HtmlShape.TextRun, document: DocumentRead): HtmlShape =
-    val coloured = run.presentation.exists(declaration => WebLayout.linkLooks(declaration.property))
-    def linked   = Iterator
+    val coloured = run.marks.contains(WebLayout.Underlined) ||
+      run.presentation.exists(declaration => WebLayout.linkLooks(declaration.property))
+    def linked = Iterator
       .iterate(document.parentOf(text.id))(_.flatMap(document.parentOf))
       .takeWhile(_.isDefined)
       .flatten
       .flatMap(document.node)
       .takeWhile(_.isInstanceOf[InlineElementNode])
       .exists(_.isInstanceOf[LinkNode])
-    if coloured && linked && buttonAt(text.id, document).isDefined then
-      run.copy(presentation = without(run.presentation, WebLayout.linkLooks))
+    if coloured && linked && quietAt(text.id, document) then
+      run.copy(
+        marks = run.marks.filterNot(_ == WebLayout.Underlined),
+        presentation = without(run.presentation, WebLayout.linkLooks)
+      )
     else run
 
   // ---------------------------------------------------------------------------------------
@@ -304,7 +474,11 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       case Some(TableAlign.Center) => WebLayout.centred
       case Some(TableAlign.End)    => Vector(Css.marginAuto(true))
       case _                       => Vector.empty
-    val most = format.get(MaxWidth).map(_.width)
+    val most  = format.get(MaxWidth).map(_.width)
+    val named = table.format
+      .get(TableStyle)
+      .map(style => HtmlAttribute(WebLayout.StyleAttribute, style.style.value))
+    val look = looks(table.id, format, document)
     format.get(GridLayout) match
       case Some(grid) =>
         val width = (format.get(TableWidth).map(_.width), most) match
@@ -314,10 +488,10 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
           case _                                      => Vector(Css.widthPercent(100))
         HtmlShape.Element(
           "div",
-          identity(element),
+          identity(element) ++ named,
           presentation =
             CssLayout.grid(shares(table, format, document), grid.columnGap, grid.rowGap) ++
-              (CssLayout.wholeBox +: width) ++ place ++ looks(format)
+              (CssLayout.wholeBox +: width) ++ place ++ look
         )
       case None =>
         // As wide as it states, as long as there is so much room.
@@ -327,7 +501,10 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
           case Some(CssValue.Size(length)) =>
             Vector(CssLayout.upTo(most.fold(length)(shorter(length, _))))
           case _ => most.map(CssLayout.upTo).toVector
-        element.copy(presentation = over(element.presentation, width ++ looks(format)))
+        element.copy(
+          attributes = element.attributes ++ named,
+          presentation = over(element.presentation, width ++ look)
+        )
 
   private def shorter(one: Length, other: Length): Length =
     if one.toEmu < other.toEmu then one else other
@@ -351,25 +528,28 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       val format          = context.cell(document, cell.id).fold(cell.format)(_.format)
       val whole           = context.table(document, table.id).format
       val (rows, columns) = at.grid.extentOf(at.row, at.column)
+      // What reaches a round edge ends there.
+      val cut = Option.when(
+        format.contains(Corners.propertyId) && document
+          .childrenOf(cell.id)
+          .exists(formatOf(_, document).format.contains(Flush.propertyId))
+      )(CssLayout.cut)
+      val look = looks(cell.id, format, document) ++ cut
       if whole.get(GridLayout).isEmpty then
         if cell.covered || whole.get(ColumnWidths).isEmpty then
-          element.copy(presentation = element.presentation ++ looks(format))
+          element.copy(presentation = element.presentation ++ look)
         else
           val all  = shares(table, whole, document)
           val mine = columns.map(all.lift(_).getOrElse(0).toDouble).sum
           val wide = Css.widthPercent(mine / all.map(_.toDouble).sum * 100)
-          element.copy(presentation = over(element.presentation, wide +: looks(format)))
+          element.copy(presentation = over(element.presentation, wide +: look))
       else if cell.covered then
         HtmlShape.Element("div", identity(element) :+ HtmlAttribute("hidden", ""))
       else
-        // What every table has from the document's default style is a table's margin, not a grid's: its columns have gaps.
-        val spaced = cell.format
-          .contains(CellMargins.propertyId) || table.format.contains(TableCellMargins.propertyId) ||
-          table.format.contains(TableStyle.propertyId)
         val kept = without(
           element.presentation,
-          Set(CssProperty.Width, CssProperty.VerticalAlign) ++ (if spaced then Set.empty
-                                                                else WebLayout.paddings)
+          Set(CssProperty.Width, CssProperty.VerticalAlign) ++
+            (if hasMargins(cell, table) then Set.empty else WebLayout.paddings)
         )
         val stands = format.get(CellVerticalAlignment).map(_.align).collect {
           case VerticalAlign.Center => CssLayout.justify(CssJustify.Center)
@@ -380,8 +560,24 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
           identity(element),
           presentation =
             Css.column ++ CssLayout.cell(rows.start, rows.length, columns.start, columns.length) ++
-              Vector(CssLayout.shrinking, CssLayout.wholeBox) ++ kept ++ stands ++ looks(format)
+              Vector(CssLayout.shrinking, CssLayout.wholeBox) ++ kept ++ stands ++ look
         )
+    }
+
+  // What every table has from the document's default style is a table's margin, not a grid's: its columns have gaps.
+  private def hasMargins(cell: TableCellNode, table: TableNode): Boolean =
+    cell.format.contains(CellMargins.propertyId) ||
+      table.format.contains(TableCellMargins.propertyId) ||
+      table.format.contains(TableStyle.propertyId)
+
+  /** The space a cell keeps within its edges, as it is shown. */
+  private def spaceOf(cell: TableCellNode, document: DocumentRead): CellSpace =
+    val none = CellSpace(Length.zero, Length.zero, Length.zero, Length.zero)
+    Tables.contextOfCell(document, cell.id).fold(none) { at =>
+      val context = contexts.contextOf(document)
+      val table   = context.table(document, at.grid.table.id).format
+      if table.contains(GridLayout.propertyId) && !hasMargins(cell, at.grid.table) then none
+      else TableLooks.margins(table, context.cell(document, cell.id).fold(cell.format)(_.format))
     }
 
   // ---------------------------------------------------------------------------------------
@@ -425,27 +621,37 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
   private def pictureOf(
       image: ImageNode,
       element: HtmlShape.Element,
+      document: DocumentRead,
       profile: RenderProfile
   ): HtmlShape =
     val floating = image.format.get(Floating)
     val most     = image.format.get(MaxWidth).map(_.width)
-    val size     = Vector(most.fold(CssLayout.within)(CssLayout.atMost), CssLayout.heightFollows)
-    val place    = floating.toVector.flatMap(value => CssLayout.block +: floated(value))
-    val loaded   =
+    val size     = image.format.get(PictureCut) match
+      // As wide as it may be: where it is cut, its own size says nothing.
+      case Some(cut) =>
+        Vector(
+          most.fold(Css.widthPercent(100))(CssLayout.upTo),
+          CssLayout.heightFollows,
+          CssLayout.ratio(cut.width, cut.height),
+          Css.verticalAlign(CssVerticalAlign.Top)
+        ) ++ CssLayout.filling(WebLayout.positionOf(cut.focus))
+      case None =>
+        Vector(most.fold(CssLayout.within)(CssLayout.atMost), CssLayout.heightFollows)
+    val place  = floating.toVector.flatMap(value => CssLayout.block +: floated(value))
+    val loaded =
       if profile == RenderProfile.Editor then Vector.empty
       else Vector(HtmlAttribute("loading", "lazy"), HtmlAttribute("decoding", "async"))
     element.copy(
       attributes = element.attributes ++ loaded ++ sizesOf(image, most),
-      presentation = over(element.presentation, size ++ place ++ looks(image.format))
+      presentation =
+        over(element.presentation, size ++ place ++ looks(image.id, image.format, document))
     )
 
   private def sizesOf(image: ImageNode, most: Option[Length]): Vector[HtmlAttribute] =
     // A source set is a list: a URL with a space or a comma at its end would be read as two.
-    val sizes = options.pictures
-      .of(image)
+    val sizes = WebLayout
+      .sizesOf(image.source, options)
       .filterNot(size => size.src.value.exists(_.isWhitespace) || size.src.value.endsWith(","))
-      .distinctBy(_.width)
-      .sortBy(_.width)
     if sizes.isEmpty then Vector.empty
     else
       val shown =
@@ -461,7 +667,7 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
         )
       )
 
-  private def boxOf(box: TextBoxNode, described: HtmlShape): HtmlShape =
+  private def boxOf(box: TextBoxNode, described: HtmlShape, document: DocumentRead): HtmlShape =
     val attributes = described match
       case element: HtmlShape.Element => element.attributes
       case run: HtmlShape.TextRun     => run.attributes
@@ -474,7 +680,7 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       attributes,
       presentation =
         Vector(CssLayout.wholeBox, CssLayout.upTo(box.width), CssLayout.minHeight(box.height)) ++
-          place ++ looks(box.format)
+          place ++ looks(box.id, box.format, document)
     )
 
 object WebLayout:
@@ -486,10 +692,38 @@ object WebLayout:
     */
   val BandAttribute: String = "data-ember-band"
 
-  private val ButtonAbove  = Length.pixels(10)
-  private val ButtonBeside = Length.pixels(20)
-  private val ButtonFrame  = Length.pixels(1)
-  private val BesideFloat  = Length.pixels(16)
+  /** The attribute that names the style of a band, a paragraph, a heading or a table by its id, in
+    * an editor and on a page: where a site's style sheet adds what a design has no word for.
+    */
+  val StyleAttribute: String = "data-ember-style"
+
+  /** The attribute of a link that is a button: `box`, or `words` for one without a colour and a
+    * frame.
+    */
+  val ButtonAttribute: String = "data-ember-button"
+
+  /** The attribute of the element that is the picture behind a band. */
+  val PictureAttribute: String = "data-ember-picture"
+
+  private val ButtonFrame = Length.pixels(1)
+  private val BesideFloat = Length.pixels(16)
+
+  // Letters of text stay as they are in a narrow window; those of a title have to fit in.
+  private val LargeLetters = Length.pixels(28)
+
+  // The window of a design that does not say its own, and the points of a fine screen a pixel of a page has.
+  private val DesignWindow = Length.pixels(1440)
+  private val FineScreen   = 2
+
+  private val Looks = Vector(Corners.propertyId, Shadow.propertyId, Backdrop.propertyId)
+
+  private def positionOf(focus: PictureFocus): CssPosition = CssPosition(focus.x, focus.y)
+
+  private def pageOf(theme: ThemeNode, options: WebOptions): PageWidth =
+    theme.setup.get(PageWidth).getOrElse(PageWidth(options.content, options.side))
+
+  private def sizesOf(picture: MediaReference, options: WebOptions): Vector[PictureSize] =
+    options.pictures.of(picture).distinctBy(_.width).sortBy(_.width)
 
   private val paddings =
     Set(
@@ -498,6 +732,8 @@ object WebLayout:
       CssProperty.PaddingLeft,
       CssProperty.PaddingRight
     )
+
+  private val Underlined = "u"
 
   private val linkLooks =
     Set(
@@ -520,28 +756,32 @@ object WebLayout:
         }
       )
 
-  private def looks(format: FormatSet): Vector[CssDeclaration] =
+  private def looks(format: FormatSet, theme: ThemeNode): Vector[CssDeclaration] =
+    def color(value: Color.Rgb) = CssColor.rgb(theme.valueOf(value))
+    val shadow                  = format
+      .get(Shadow)
+      .map(_.depth match
+        case ShadowDepth.Low    => CssShadow.Low
+        case ShadowDepth.Medium => CssShadow.Medium
+        case ShadowDepth.High   => CssShadow.High)
+    val sheets = format
+      .get(Backdrop)
+      .fold(Vector.empty)(_.sheets)
+      .map(sheet => CssSheet(color(sheet.color), sheet.right, sheet.down, sheet.ground.map(color)))
     format.get(Corners).map(corners => CssLayout.radius(corners.radius)).toVector ++
-      format
-        .get(Shadow)
-        .map(shadow =>
-          CssLayout.shadow(shadow.depth match
-            case ShadowDepth.Low    => CssShadow.Low
-            case ShadowDepth.Medium => CssShadow.Medium
-            case ShadowDepth.High   => CssShadow.High)
-        )
+      CssLayout.behind(sheets, shadow)
 
   /** The element around a band's blocks. */
   private def band(
       key: String,
-      setup: FormatSet,
+      dress: BandDress,
       anchor: Option[String],
       profile: RenderProfile,
-      options: WebOptions,
-      theme: ThemeNode
+      options: WebOptions
   ): HtmlShape.Element =
-    val page = theme.setup.get(PageWidth).getOrElse(PageWidth(options.content, options.side))
-    val tag  = setup.get(BandRole).map(_.part) match
+    val setup = dress.setup
+    val page  = pageOf(dress.theme, options)
+    val tag   = setup.get(BandRole).map(_.part) match
       case None                      => "section"
       case Some(BandPart.Header)     => "header"
       case Some(BandPart.Navigation) => "nav"
@@ -563,35 +803,89 @@ object WebLayout:
         CssLayout.paddingAround(
           property,
           content,
-          padding.map(stated).filter(_ != Length.zero).getOrElse(page.side)
+          padding.map(stated).filter(_ != Length.zero).getOrElse(page.side),
+          page.window
         )
       case None => CssLayout.padding(property, padding.fold(Length.zero)(stated))
-    val sticky =
-      setup.get(BandSticky).toVector.flatMap(at => CssLayout.sticky(at.edge == BandEdge.Top))
+    val background = setup.get(BandBackground)
+    val picture    = background.flatMap(_.picture)
+    // The content begins below a picture across the top.
+    val above = picture.map(_.area).collect { case PictureArea.Above(height) => height }
+    // A band that stays in view is an element something can stand behind of as well.
+    val stays  = setup.get(BandSticky).map(at => CssLayout.sticky(at.edge == BandEdge.Top))
+    val placed =
+      if picture.isEmpty then stays.getOrElse(Vector.empty)
+      else stays.fold(CssLayout.holdsBehind)(_ :+ CssLayout.apart)
+    // The colours of the band's style, for what stands in it: that of its text, and each by its name for the style sheets
+    // of what knows no document.
+    val colours = dress.style.toVector.flatMap(_.colors).flatMap { slot =>
+      val color = CssColor.rgb(slot.value)
+      Option.when(slot.slot == ThemeNode.slots.head)(Css.color(color)).toVector :+
+        CssLayout.slot(slot.slot, color)
+    }
     HtmlShape.Element(
       tag,
       anchor.map(HtmlAttribute("id", _)).toVector ++
-        Option.when(profile == RenderProfile.Editor)(HtmlAttribute(BandAttribute, key)),
+        Option.when(profile == RenderProfile.Editor)(HtmlAttribute(BandAttribute, key)) ++
+        dress.style.map(style => HtmlAttribute(StyleAttribute, style.id)),
       presentation = (CssLayout.wholeBox +: Css.column) ++ stands ++ height ++ Vector(
-        CssLayout.padding(CssProperty.PaddingTop, padding.fold(Length.zero)(_.top)),
+        CssLayout.padding(
+          CssProperty.PaddingTop,
+          padding.fold(Length.zero)(_.top) + above.getOrElse(Length.zero)
+        ),
         side(CssProperty.PaddingRight, _.end),
         CssLayout.padding(CssProperty.PaddingBottom, padding.fold(Length.zero)(_.bottom)),
         side(CssProperty.PaddingLeft, _.start)
-      ) ++ setup.get(BandBackground).toVector.flatMap(behind(_, theme)) ++ sticky
+      ) ++ background.toVector.flatMap(behind(_, dress.theme)) ++ placed ++ colours
     )
+
+  /** The picture behind a band, as an element of its own: it may take a part of the band, and pass
+    * over into what else is behind it.
+    */
+  private def picture(key: String, dress: BandDress, options: WebOptions): Option[HtmlChild] =
+    dress.setup.get(BandBackground).flatMap(_.picture).map { picture =>
+      val (start, end, width, height) = picture.area match
+        case PictureArea.Whole                           => (Some(0), None, 100, None)
+        case PictureArea.Beside(PictureSide.Start, part) => (Some(0), None, part, None)
+        case PictureArea.Beside(PictureSide.End, part)   => (None, Some(0), part, None)
+        case PictureArea.Above(high)                     => (Some(0), None, 100, Some(high))
+      // The smallest of the sizes a site has that fills its place on a fine screen.
+      val window = pageOf(dress.theme, options).window.getOrElse(DesignWindow)
+      val needed = window.toEmu / Length.PerPixel * width / 100 * FineScreen
+      val sizes  = sizesOf(picture.source, options)
+      val source =
+        sizes.find(_.width >= needed).orElse(sizes.lastOption).fold(picture.source.src)(_.src)
+      val fades = picture.fades.map { fade =>
+        val edge = fade.edge match
+          case PictureEdge.Start  => CssEdge.Start
+          case PictureEdge.End    => CssEdge.End
+          case PictureEdge.Top    => CssEdge.Top
+          case PictureEdge.Bottom => CssEdge.Bottom
+        CssFade(edge, fade.reach, fade.rest)
+      }
+      val said =
+        if picture.description.trim.isEmpty then Vector(HtmlAttribute("aria-hidden", "true"))
+        else Vector(HtmlAttribute("role", "img"), HtmlAttribute("aria-label", picture.description))
+      HtmlChild.Group(
+        s"picture $key",
+        HtmlShape.Element(
+          "div",
+          said :+ HtmlAttribute(PictureAttribute, ""),
+          presentation = CssLayout.behindAll(start, end, width, height) ++
+            CssLayout
+              .background(Vector(CssLayer.Picture(source.value, positionOf(picture.focus)))) ++
+            Option.when(picture.dimmed > 0)(CssLayout.light(100 - picture.dimmed)) ++
+            CssLayout.fading(fades)
+        ),
+        Vector.empty
+      )
+    }
 
   private def behind(background: BandBackground, theme: ThemeNode): Vector[CssDeclaration] =
     def color(value: Color.Rgb) = CssColor.rgb(theme.valueOf(value))
-    val layers                  = background.picture.toVector.flatMap { picture =>
-      val position = picture.focus match
-        case PictureFocus.Center => CssPosition.Center
-        case PictureFocus.Top    => CssPosition.Top
-        case PictureFocus.Bottom => CssPosition.Bottom
-        case PictureFocus.Start  => CssPosition.Start
-        case PictureFocus.End    => CssPosition.End
-      Option.when(picture.dimmed > 0)(CssLayer.Veil(picture.dimmed)).toVector :+
-        CssLayer.Picture(picture.source.src.value, position)
-    } ++ background.gradient.map(gradient =>
+    val layers                  = background.glows.map(glow =>
+      CssLayer.Glow(color(glow.color), glow.strength, glow.x, glow.y, glow.width, glow.height)
+    ) ++ background.gradient.map(gradient =>
       CssLayer.Gradient(color(gradient.from), color(gradient.to), gradient.angle)
     )
     background.fill.map(fill => Css.backgroundColor(color(fill))).toVector ++ CssLayout.background(

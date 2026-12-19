@@ -57,6 +57,25 @@ const places = (page) =>
     }
   })
 
+// The picture behind the first band: its place, whether it fades at two edges, whether a click there is the picture's, and
+// what stands in it.
+const behindHeader = (page) =>
+  page.evaluate(() => {
+    const band = document.querySelector('#root header')
+    const picture = band.firstElementChild
+    const { x, width, height } = picture.getBoundingClientRect()
+    const left = band.getBoundingClientRect().x
+    const style = getComputedStyle(picture)
+    const mask = style.maskImage
+    const at = document.elementFromPoint(x + width / 2, picture.getBoundingClientRect().y + 12)
+    return {
+      place: [x - left, width, height].map(Math.round),
+      fades: mask.split('linear-gradient').length === 3 && style.maskComposite.startsWith('intersect'),
+      hit: at === picture,
+      kind: picture.firstElementChild ? 'some' : 'none',
+    }
+  })
+
 const WIDE = {
   header: [0, 1280, 300],
   main: [0, 1280],
@@ -99,6 +118,16 @@ test.describe('a page of bands and a grid', () => {
       return Math.abs(band.y + band.height / 2 - (words.y + words.height / 2))
     })
     expect(middle).toBeLessThan(24)
+  })
+
+  test('has a picture behind a band, at its side and fading out', async ({ page }) => {
+    await openReader(page)
+    expect(await behindHeader(page)).toEqual({
+      place: [768, 512, 300],
+      fades: true,
+      hit: false,
+      kind: 'none',
+    })
   })
 
   test('shares a narrow window out by the same shares', async ({ page }) => {

@@ -254,7 +254,18 @@ object FontMetrics:
     "book antiqua",
     "palatino linotype",
     "constantia",
-    "century schoolbook"
+    "century schoolbook",
+    // Of those a website brings along itself.
+    "cormorant",
+    "cormorant garamond",
+    "eb garamond",
+    "libre baskerville",
+    "playfair display",
+    "merriweather",
+    "lora",
+    "crimson pro",
+    "fraunces",
+    "spectral"
   )
 
   private val monospace = Set("courier new", "consolas", "lucida console", "courier")
@@ -269,9 +280,10 @@ object FontMetrics:
 
   /** The generic family a font falls back to. */
   def genericOf(name: String): CssGenericFamily =
-    val key = name.toLowerCase
-    if serif(key) then CssGenericFamily.Serif
-    else if monospace(key) then CssGenericFamily.Monospace
+    val key   = name.toLowerCase
+    val words = key.split(' ').toSet
+    if serif(key) || words("serif") && !words("sans") then CssGenericFamily.Serif
+    else if monospace(key) || words("mono") then CssGenericFamily.Monospace
     else CssGenericFamily.SansSerif
 
   /** The height of the font's line in thousandths of its size. */

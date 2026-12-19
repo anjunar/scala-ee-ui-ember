@@ -48,7 +48,11 @@ object HtmlAttribute:
     "sizes",
     "loading",
     "decoding",
-    "open"
+    "open",
+    // What is only there to be seen, and what a picture behind a band shows: for a screen reader.
+    "aria-hidden",
+    "aria-label",
+    "role"
   )
 
   private val editorPrefix = "data-ember-"
