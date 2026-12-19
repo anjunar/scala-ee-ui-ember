@@ -12,8 +12,9 @@ enum HtmlChild:
   /** An element around children.
     *
     * @param key
-    *   what tells it from the other groups of the same parent, from one document to the next: a
-    *   view keeps the element of a key while its tag stays the same
+    *   what tells it from the other groups among the children of one node, also from those inside
+    *   of another group, from one document to the next: a view keeps the element of a key while its
+    *   tag stays the same
     */
   case Group(key: String, shape: HtmlShape.Element, children: Vector[HtmlChild])
 

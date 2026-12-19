@@ -117,11 +117,11 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
             s"fold ${heading.id.value}",
             HtmlShape
               .Element("details", Option.when(closes.open)(HtmlAttribute("open", "")).toVector),
-            HtmlChild.Group("summary", summary, Vector(children(at))) +:
+            HtmlChild.Group(s"summary ${heading.id.value}", summary, Vector(children(at))) +:
               Option
                 .when(inside.nonEmpty)(
                   HtmlChild.Group(
-                    "content",
+                    s"content ${heading.id.value}",
                     HtmlShape.Element("div", Vector.empty, presentation = Css.column),
                     inside
                   )

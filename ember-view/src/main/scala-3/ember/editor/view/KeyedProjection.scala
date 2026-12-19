@@ -141,8 +141,17 @@ final class KeyedProjection[V, G](backend: ProjectionBackend[V, G]):
     groups.clear()
     current = null
 
-  /** Brings the views up to a commit. */
+  /** Brings the views up to a commit.
+    *
+    * A document with another root is none of it, though a session may be restored to one: the
+    * root's view belongs to the caller, who mounts the new document in its place.
+    */
   def apply(commit: Commit): Unit =
+    val (before, now) = (commit.previous.document.rootId, commit.current.document.rootId)
+    if before != now && views.contains(before) then
+      throw EditorContractViolation(
+        s"The document has another root, `${now.value}` and not `${before.value}`: it is mounted anew."
+      )
     current = commit.current.document
     val changes = commit.changes
 

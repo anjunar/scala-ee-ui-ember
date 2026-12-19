@@ -46,7 +46,9 @@ private enum ArrangedItem:
   case Shown(node: EditorNode)
   case Around(group: HtmlChild.Group)
 
-  /** What tells the items of one parent apart. An element of another tag is another element. */
+  /** What tells the items of one node apart, also those in other elements: a list of
+    * [[ArrangedChildren]] is found by it. An element of another tag is another element.
+    */
   def key: String = this match
     case Shown(node)   => ArrangedItem.keyOf(node.id)
     case Around(group) =>
@@ -64,7 +66,7 @@ private object ArrangedItem:
   */
 private[ui] final class ArrangedChildren(
     initial: Vector[EditorNode],
-    arrange: Vector[EditorNode] => Vector[HtmlChild],
+    layout: Vector[EditorNode] => Vector[HtmlChild],
     create: EditorNode => AbstractComponent,
     update: (AbstractComponent, EditorNode) => Unit
 ) extends ChildGroup:
@@ -104,6 +106,26 @@ private[ui] final class ArrangedChildren(
         other.held.update(ArrangedChildren.Top, other.held(ArrangedChildren.Top) ++ moved)
       }
     case _ => throw EditorContractViolation("A view moves between groups of one kind.")
+
+  private def arrange(nodes: Vector[EditorNode]): Vector[HtmlChild] =
+    val children                                      = layout(nodes)
+    def keys(held: Vector[HtmlChild]): Vector[String] = held.flatMap {
+      case group: HtmlChild.Group => ArrangedItem.Around(group).key +: keys(group.children)
+      case _: HtmlChild.Node      => Vector.empty
+    }
+    val named = keys(children)
+    if named.distinct.length != named.length then
+      throw EditorContractViolation(
+        named
+          .diff(named.distinct)
+          .distinct
+          .mkString(
+            "The layout has several elements of one key among the children of a node: ",
+            ", ",
+            "."
+          )
+      )
+    children
 
   private def byId(nodes: Vector[EditorNode]) = nodes.map(node => node.id -> node).toMap
 

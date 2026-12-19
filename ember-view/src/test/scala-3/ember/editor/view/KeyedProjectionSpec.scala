@@ -323,6 +323,28 @@ final class KeyedProjectionSpec extends AnyFlatSpec with Matchers {
       }
   }
 
+  it should "say that a document with another root is not for its views" in {
+    val fixture = new Fixture()
+    val before  = shown(fixture.root)
+    var told    = Vector.empty[EditorError]
+    fixture.session.onError(told :+= _): Unit
+    val schema = fixture.session.document.schema
+    val other  = Document
+      .build(
+        schema,
+        NodeId("top"),
+        Vector(
+          RootNode(NodeId("top"), Vector(NodeId("p1"))),
+          ParagraphNode(NodeId("p1"), Vector(NodeId("t1"))),
+          TextNode(NodeId("t1"), "Anders")
+        )
+      )
+      .fold(violations => fail(violations.toString), identity)
+    fixture.update(_.restore(other, None): Unit)
+    told.map(_.message).mkString should include("another root, `top`")
+    shown(fixture.root) shouldBe before
+  }
+
   it should "forget everything on clear" in {
     val fixture = new Fixture()
     fixture.projection.clear()

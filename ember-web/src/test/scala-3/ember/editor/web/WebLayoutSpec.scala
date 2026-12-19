@@ -209,6 +209,22 @@ final class WebLayoutSpec extends AnyFlatSpec with Matchers:
     all.map(textIn) shouldBe Vector("Eins?Ja.MehrDazu.", "MehrDazu.")
     all.map(_.attributes.map(_.name)) shouldBe Vector(Vector("open"), Vector.empty)
     elements(read).filter(_.tag == "summary").map(textIn) shouldBe Vector("Eins?", "Mehr")
+    // Every element around blocks has a name of its own, by which a view finds it again.
+    def named(children: Vector[HtmlChild]): Vector[String] = children.flatMap {
+      case HtmlChild.Group(key, _, held) => key +: named(held)
+      case _                             => Vector.empty
+    }
+    val keys = named(
+      profile.html
+        .arrange(
+          read.root.asInstanceOf[ElementNode],
+          read.childrenOf(root),
+          read,
+          RenderProfile.Content
+        )
+    )
+    keys should have length 7
+    keys.distinct shouldBe keys
     // An author sees all of it, always.
     profile.html
       .arrange(
