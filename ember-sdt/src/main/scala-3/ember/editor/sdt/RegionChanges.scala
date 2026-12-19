@@ -2,7 +2,7 @@ package ember.editor.sdt
 
 import ember.editor.core.*
 import ember.editor.image.ImageNode
-import ember.editor.richtext.{Flow, IsolatingElementNode}
+import ember.editor.richtext.{Flow, HeadingNode, IsolatingElementNode}
 
 /** One region that became part of another: everything of `from` stands at the end of `into`. */
 final case class RegionJoin(from: RegionKey, into: RegionKey)
@@ -84,12 +84,24 @@ final case class RegionPlaces(
     places: Vector[NodeId]
 ):
 
-  /** What the region says, as its name for an author: its first words, at most `length` characters.
-    * Empty for an empty region.
+  /** What the region says, as its name for an author: its heading if it begins with one, else its
+    * first words, at most `length` characters. Empty for an empty region.
     */
   def words(page: DocumentRead, length: Int = 40): String =
-    val all = places.headOption.iterator
-      .flatMap(page.subtreeOf)
+    places.headOption.fold("") { place =>
+      val heading = page
+        .childrenOf(place)
+        .iterator
+        .map(block => page.node(block) -> wordsIn(page, block, length))
+        .collectFirst { case (node, said) if said.nonEmpty => (node, said) }
+        .collect { case (Some(_: HeadingNode), said) => said }
+      heading.getOrElse(wordsIn(page, place, length))
+    }
+
+  private def wordsIn(page: DocumentRead, within: NodeId, length: Int): String =
+    val all = page
+      .subtreeOf(within)
+      .iterator
       .flatMap(page.node)
       .flatMap {
         case text: TextNode      => text.text.split("\\s+").iterator

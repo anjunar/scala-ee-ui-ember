@@ -615,6 +615,22 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     second.words(page.page) shouldBe ""
   }
 
+  it should "be its heading, if it begins with one" in {
+    val heading = Vector(
+      HeadingNode(NodeId("h"), Vector(NodeId("h-t")), HeadingLevel.H2),
+      text("h-t", "The studio")
+    )
+    val page = editor(
+      Vector(
+        block("first", paragraph("a", ""), heading, paragraph("b", "What we do")),
+        block("later", paragraph("c", "Before"), heading)
+      ),
+      rest
+    )
+    RegionPlaces.of(page.page).map(_.words(page.page)) shouldBe
+      Vector("The studio", "Before The studio")
+  }
+
   it should "be what its picture shows where it has no text" in {
     val cat = ImageNode(
       NodeId("cat"),
