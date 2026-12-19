@@ -130,6 +130,24 @@ final case class BandRole(part: BandPart) extends BandProperty:
 
 object BandRole extends FormatPropertyType[BandRole]("ember.web.band-role/1")
 
+/** The name of a band within its page, which links lead to: `#prices`. Of two bands with one name
+  * the links lead to the first.
+  *
+  * @param name
+  *   up to 64 letters of the Latin alphabet, digits, hyphens and underscores, beginning with a
+  *   letter: what stands in an address as it is
+  */
+final case class BandAnchor(name: String) extends BandProperty:
+  if !BandAnchor.accepts(name) then
+    throw EditorContractViolation(s"Not a name a link leads to: `$name`")
+
+  def propertyId: PropertyId = BandAnchor.propertyId
+
+object BandAnchor extends FormatPropertyType[BandAnchor]("ember.web.band-anchor/1"):
+  private val Name = "[A-Za-z][A-Za-z0-9_-]{0,63}"
+
+  def accepts(name: String): Boolean = name.matches(Name)
+
 /** The edge of the window a band stays at while the page scrolls past it. */
 enum BandEdge:
   case Top, Bottom

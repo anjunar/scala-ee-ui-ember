@@ -11,6 +11,8 @@ import ember.editor.richtext.{FrameNode, HeadingNode, ParagraphNode}
 import ember.editor.section.{FirstSectionNode, FloatAlign, Floating, FloatWrap, SectionNode, SectionSetupNode, TextBoxNode}
 import ember.editor.table.{TableCellNode, TableNode, TablePlaces, TableRowNode, Tables}
 
+import scala.collection.mutable
+
 /** A document as a web page (W2.2 of the add-ins' plan, 10.1): each section a band across the page,
   * a table with a [[GridLayout]] a grid, text boxes and floating pictures in the text where they
   * are anchored, lengths in CSS pixels and widths as shares of what there is.
@@ -54,12 +56,18 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
       case HtmlChild.Node(id) => document.node(id).collect { case marker: SectionNode => marker }
       case _                  => None
     val theme                                                        = ThemeNode.in(document)
+    val named                                                        = mutable.Set.empty[String]
     def band(key: String, setup: FormatSet, held: Vector[HtmlChild]) =
       val (markers, blocks) = held.partition(markerOf(_).isDefined)
-      val shown             = if profile == RenderProfile.Editor then markers else Vector.empty
+      // For readers: in an editor the name would be the application's own page's.
+      val anchor = setup
+        .get(BandAnchor)
+        .map(_.name)
+        .filter(name => profile != RenderProfile.Editor && named.add(name))
+      val shown = if profile == RenderProfile.Editor then markers else Vector.empty
       HtmlChild.Group(
         key,
-        WebLayout.band(key, setup, profile, options, theme),
+        WebLayout.band(key, setup, anchor, profile, options, theme),
         shown ++ folded(blocks, document, profile)
       )
     val (before, rest) = children.span(markerOf(_).isEmpty)
@@ -527,6 +535,7 @@ object WebLayout:
   private def band(
       key: String,
       setup: FormatSet,
+      anchor: Option[String],
       profile: RenderProfile,
       options: WebOptions,
       theme: ThemeNode
@@ -561,8 +570,8 @@ object WebLayout:
       setup.get(BandSticky).toVector.flatMap(at => CssLayout.sticky(at.edge == BandEdge.Top))
     HtmlShape.Element(
       tag,
-      if profile == RenderProfile.Editor then Vector(HtmlAttribute(BandAttribute, key))
-      else Vector.empty,
+      anchor.map(HtmlAttribute("id", _)).toVector ++
+        Option.when(profile == RenderProfile.Editor)(HtmlAttribute(BandAttribute, key)),
       presentation = (CssLayout.wholeBox +: Css.column) ++ stands ++ height ++ Vector(
         CssLayout.padding(CssProperty.PaddingTop, padding.fold(Length.zero)(_.top)),
         side(CssProperty.PaddingRight, _.end),

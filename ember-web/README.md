@@ -33,6 +33,7 @@ out where another addition has them. Show the document with `DocumentViewOption.
 | | |
 | --- | --- |
 | Band | The blocks between two section breaks, in an element of their own: `header`, `nav`, `main` or `footer` by its `BandRole`, else `section`. What a band says stands in its section's setup, and the next band takes nothing from it |
+| `BandAnchor` | The name links within the page lead to: `#prices`. It is the `id` of the band's element, for readers only |
 | `BandBackground`, `BandWidth`, `BandHeight`, `BandPadding`, `BandAlignment`, `BandSticky` | A colour, a gradient and a picture behind it; its content as wide as the site says, as the window or as it says itself; a least height in pixels or of the window; spaces inside; where its content stands; whether it stays in view |
 | `GridLayout` on a table | Its rows and cells as a CSS grid: the columns share the width by their widths, with gaps between them. Merged cells span. A table without it stays a table, no wider than the page |
 | Text boxes | Where they are anchored, beside the text if they float at a side, as tall as their text |

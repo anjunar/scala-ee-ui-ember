@@ -168,7 +168,16 @@ object WebProperties:
 
   /** The properties of a band. */
   val bands: Vector[PropertyType[?]] =
-    Vector(BandBackground, BandWidth, BandHeight, BandPadding, BandAlignment, BandRole, BandSticky)
+    Vector(
+      BandBackground,
+      BandWidth,
+      BandHeight,
+      BandPadding,
+      BandAlignment,
+      BandRole,
+      BandAnchor,
+      BandSticky
+    )
 
   /** The properties of blocks, cells, tables and pictures. */
   val blocks: Vector[PropertyType[?]] =

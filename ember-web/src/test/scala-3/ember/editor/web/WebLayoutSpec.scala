@@ -113,6 +113,31 @@ final class WebLayoutSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "have the name links lead to, once in a page and in no editor" in {
+    val prices = BandAnchor("prices")
+    val page   = document(
+      (RootNode(root, ids("a", "m", "b")) +: paragraph("a", "Erst")) ++
+        (SectionNode(
+          NodeId("m"),
+          FormatSet.of(SectionBreak(SectionStart.Continuous), prices)
+        ) +: paragraph("b", "Dann")),
+      FormatSet.of(prices)
+    )
+    val bands = elements(page).filter(_.tag == "section")
+    bands.map(_.attributes.filter(_.name == "id")) shouldBe
+      Vector(Vector(HtmlAttribute("id", "prices")), Vector.empty)
+    profile.html
+      .arrange(
+        page.root.asInstanceOf[ElementNode],
+        page.childrenOf(root),
+        page,
+        RenderProfile.Editor
+      )
+      .collect { case HtmlChild.Group(_, shape, _) => shape.attributes.map(_.name) } shouldBe
+      Vector(Vector(WebLayout.BandAttribute), Vector(WebLayout.BandAttribute))
+    Vector("", "1a", "a b", "ü", "a" * 65).filter(BandAnchor.accepts) shouldBe empty
+  }
+
   "A grid" should "share the width by the columns' widths, without a table" in {
     elements().map(_.tag) should contain noneOf ("table", "tbody", "tr", "td")
     val grid =

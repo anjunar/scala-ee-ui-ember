@@ -93,6 +93,7 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     page.submit(
       "band-setup",
       "band-role"      -> "none",
+      "band-anchor"    -> " #fuss ",
       "band-content"   -> "own",
       "band-own-width" -> "640",
       "band-height"    -> "",
@@ -103,6 +104,7 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Right(())
     page.setup(2) shouldBe FormatSet.of(
       SectionBreak(SectionStart.Continuous),
+      BandAnchor("fuss"),
       BandWidth.limited(px(640)),
       BandPadding(top = Length.ofUnits(1.5, Length.PerPixel).get),
       BandBackground(
@@ -122,6 +124,7 @@ final class WebActionsSpec extends AnyFlatSpec with Matchers:
     val page = new Page
     caret(page.session, "foot-t")
     page.refused("band-setup", "band-height" -> "hoch") should include("Mindesthöhe")
+    page.refused("band-setup", "band-anchor" -> "unser Fuß") should include("unser Fuß")
     page.refused("band-setup", "band-dimmed" -> "200") should include("Abgedunkelt")
     page.refused("band-setup", "band-picture" -> "javascript:alert(1)") should include(
       "javascript:alert(1)"

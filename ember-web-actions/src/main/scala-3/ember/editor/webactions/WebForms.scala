@@ -78,6 +78,8 @@ private[webactions] final class WebForms(
           text("band-title"),
           Vector(
             choice("band-role", roles, setup.get(BandRole).map(_.part)),
+            FormField
+              .Text("band-anchor", text("band-anchor"), setup.get(BandAnchor).fold("")(_.name)),
             choice(
               "band-content",
               contents,
@@ -163,6 +165,7 @@ private[webactions] final class WebForms(
       end    <- length(values, "band-space-end")
       dimmed <- percent(values, "band-dimmed")
       behind <- pictureOf(values, picture, dimmed.getOrElse(0))
+      anchor <- anchorOf(values)
       _ <- Either.cond(into.isEmpty || fill.nonEmpty, (), ToolbarFailure(text("band-needs-fill")))
     yield
       val angle  = chosen(values, "band-angle", anglesWith(gradient)).getOrElse(180)
@@ -171,6 +174,7 @@ private[webactions] final class WebForms(
       FormatSet.from(
         Vector(
           chosen(values, "band-role", roles).flatten.map(BandRole(_)),
+          anchor,
           values.get("band-content").collect {
             case "full" => BandWidth.full
             case "own"  => own.fold(BandWidth.full)(BandWidth.limited)
@@ -184,6 +188,13 @@ private[webactions] final class WebForms(
           Option.when(fill.nonEmpty || behind.nonEmpty)(BandBackground(fill, runs, behind))
         ).flatten
       )
+
+  // As it stands in a link, too: `#prices`.
+  private def anchorOf(values: Map[String, String]): Either[EditorError, Option[BandAnchor]] =
+    values.getOrElse("band-anchor", "").trim.stripPrefix("#") match
+      case ""                               => Right(None)
+      case name if BandAnchor.accepts(name) => Right(Some(BandAnchor(name)))
+      case typed => Left(ToolbarFailure(text("band-not-an-anchor", typed)))
 
   private def leastOf(values: Map[String, String]): Either[EditorError, Option[BandMeasure]] =
     if values.getOrElse("band-height", "").trim.endsWith("%") then

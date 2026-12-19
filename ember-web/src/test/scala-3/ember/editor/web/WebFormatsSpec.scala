@@ -40,6 +40,7 @@ final class WebFormatsSpec extends AsyncFlatSpec with Matchers:
     BandPadding(px(1), px(2), px(3), px(4)),
     BandAlignment(BandAlign.Bottom),
     BandRole(BandPart.Navigation),
+    BandAnchor("alles_Neue-1"),
     BandSticky(BandEdge.Top)
   )
 

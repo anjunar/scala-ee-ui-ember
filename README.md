@@ -13,6 +13,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.3 (first published in 3.5.0) | as 3.2, with line numbers, hyphenation, floating pictures, text boxes and rows across pages ([moving from 3.2](docs/MIGRATION-3.3.md)) | 3.9 | MIT |
 | 3.4 (first published in 3.5.0) | as 3.3, with mail merge, compare documents, AutoCorrect, Restrict Editing, ODT and a template gallery ([moving from 3.3](docs/MIGRATION-3.4.md)) | 3.9 | MIT |
 | 3.5.0 | as 3.4, with a ribbon in both editors, handles to resize, turn and crop pictures and to move tables, Ember's words in fifteen languages beside English and a theme of the application's own on JavaFX ([moving from 3.4](docs/MIGRATION-3.5.md)) | 3.9 | MIT |
+| 3.6.0 (in development) | as 3.5, with add-ins that bring parts of an application into a document, regions that keep the text of a page apart from its layout per device, and documents as web pages ([moving from 3.5](docs/MIGRATION-3.6.md)) | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly

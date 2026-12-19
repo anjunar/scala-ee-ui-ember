@@ -22,6 +22,12 @@ object WebText:
     ("band-role-navigation", "Navigation", "Navigation"),
     ("band-role-main", "Main content", "Hauptinhalt"),
     ("band-role-footer", "Foot", "Fuß"),
+    ("band-anchor", "Name for links (#name)", "Name für Links (#name)"),
+    (
+      "band-not-an-anchor",
+      "“%s” is no name for links: letters from a to z, digits, hyphens and underscores, beginning with a letter.",
+      "„%s“ ist kein Name für Links: Buchstaben von a bis z, Ziffern, Binde- und Unterstriche, am Anfang ein Buchstabe."
+    ),
     ("band-content", "Width of the content", "Breite des Inhalts"),
     ("band-content-site", "As the website says", "Wie die Website"),
     ("band-content-full", "The whole window", "Ganzes Fenster"),

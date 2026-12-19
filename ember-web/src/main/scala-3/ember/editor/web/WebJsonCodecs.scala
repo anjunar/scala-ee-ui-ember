@@ -244,6 +244,14 @@ object WebJsonCodecs:
         enumAt(payload, "part", BandPart.values, "a part of a page")(at).map(BandRole(_))
     }
 
+  val anchor: PropertyJsonCodec[BandAnchor] =
+    property(BandAnchor)(value => Vector("name" -> JsonValue.Str(value.name))) { (payload, at) =>
+      for
+        name   <- payload.string("name", at)
+        anchor <- guarded(at)(BandAnchor(name))
+      yield anchor
+    }
+
   val sticky: PropertyJsonCodec[BandSticky] =
     property(BandSticky)(value => Vector("edge" -> JsonValue.Str(wire(value.edge)))) {
       (payload, at) =>
@@ -332,6 +340,7 @@ object WebJsonCodecs:
       padding,
       alignment,
       role,
+      anchor,
       sticky,
       corners,
       shadow,
