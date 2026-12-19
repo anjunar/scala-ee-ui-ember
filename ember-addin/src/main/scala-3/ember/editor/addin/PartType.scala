@@ -108,5 +108,21 @@ object SettingsCodec:
         at: DiagnosticPath
     ): Either[DecodeError, S] = read(version, settings, at)
 
+  /** A setting that is one of these words, as the variant of a look is. */
+  def choice(
+      settings: JsonValue.Obj,
+      name: String,
+      known: Iterable[String],
+      at: DiagnosticPath
+  ): Either[DecodeError, String] = settings
+    .string(name, at)
+    .flatMap(value =>
+      Either.cond(
+        known.exists(_ == value),
+        value,
+        DecodeError.InvalidValue(value, at.field(name))
+      )
+    )
+
   /** For a part without settings. */
   val none: SettingsCodec[Unit] = of[Unit](_ => JsonValue.obj())((_, _) => Right(()))

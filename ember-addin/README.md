@@ -18,7 +18,7 @@ rule that keeps settings readable, and their JSON and HTML. It shows nothing and
 | --- | --- |
 | `AddIn`, `AddInManifest`, `AddInId` | A module of an application: what it is called, its parts, and for the rare case nodes of its own |
 | `PartType[S]`, `PartKey`, `Placement` | A part it offers, with settings of type `S`: where it stands, its defaults, what is wrong with settings, what they point at, the part in words |
-| `SettingsCodec[S]` | The JSON of the settings; reads the versions before today's |
+| `SettingsCodec[S]` | The JSON of the settings; reads the versions before today's, and with `choice` a word of a known few |
 | `PartPayload` | What a document stores of a part: key, version, settings as bounded JSON, words |
 | `PartBlockNode`, `PartInlineNode`, `PartNode.all` | The two nodes all parts are (`ember.addin.block/1`, `ember.addin.inline/1`), and every part of a document |
 | `AddInRegistry`, `PartReading` | The add-ins an application knows, and what a payload means to it: known, unknown, newer or invalid |

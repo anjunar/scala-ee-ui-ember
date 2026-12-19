@@ -239,7 +239,16 @@ final class AddInSpec extends AnyFlatSpec with Matchers:
       case other => fail(other.toString)
   }
 
-  it should "refuse two of a kind and a part of another add-in" in {
+  "A setting with a few known words" should "be one of them" in {
+    val at                  = DiagnosticPath.field("settings")
+    def read(value: String) = SettingsCodec
+      .choice(JsonValue.obj("look" -> JsonValue.Str(value)), "look", Vector("grid", "row"), at)
+    read("row") shouldBe Right("row")
+    read("pile") shouldBe Left(DecodeError.InvalidValue("pile", at.field("look")))
+    SettingsCodec.choice(JsonValue.obj(), "look", Vector("grid"), at).isLeft shouldBe true
+  }
+
+  "A registry" should "refuse two of a kind and a part of another add-in" in {
     an[EditorContractViolation] should be thrownBy AddInRegistry(ShopAddIn, ShopAddIn)
     val other = new AddIn:
       val manifest: AddInManifest             = AddInManifest(AddInId("other"), "1", "Other")
