@@ -2595,6 +2595,7 @@ lazy val emberSdt = projectMatrix
   .dependsOn(
     emberCore,
     emberRichText,
+    emberImage,
     emberFormat,
     emberJson,
     emberHtml,
@@ -2620,6 +2621,7 @@ lazy val emberSdt = projectMatrix
       allowedProjects = Seq(
         "ember-core",
         "ember-rich-text",
+        "ember-image",
         "ember-format",
         "ember-json",
         "ember-html",

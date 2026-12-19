@@ -1,6 +1,7 @@
 package ember.editor.sdt
 
 import ember.editor.core.*
+import ember.editor.image.ImageNode
 import ember.editor.richtext.{Flow, IsolatingElementNode}
 
 /** One region that became part of another: everything of `from` stands at the end of `into`. */
@@ -93,6 +94,7 @@ final case class RegionPlaces(
       .flatMap {
         case text: TextNode      => text.text.split("\\s+").iterator
         case node: DescribedNode => node.alternativeText.split("\\s+").iterator
+        case image: ImageNode    => image.alt.split("\\s+").iterator
         case _                   => Iterator.empty
       }
       .filter(_.nonEmpty)

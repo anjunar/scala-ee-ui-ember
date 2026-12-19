@@ -2,6 +2,7 @@ package ember.editor.sdt
 
 import ember.editor.clipboard.{ClipboardCommands, FragmentMove}
 import ember.editor.core.*
+import ember.editor.image.{ImageNode, MediaReference, MediaUrlPolicy}
 import ember.editor.review.*
 import ember.editor.richtext.*
 import ember.editor.table.*
@@ -612,6 +613,17 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     first.words(page.page, 12) shouldBe "One and two…"
     first.words(page.page, 2) shouldBe "On…"
     second.words(page.page) shouldBe ""
+  }
+
+  it should "be what its picture shows where it has no text" in {
+    val cat = ImageNode(
+      NodeId("cat"),
+      MediaReference(MediaUrlPolicy.default.unsafe("/media/cat.png")),
+      "A cat on a wall"
+    )
+    val picture = block("look", Vector(ParagraphNode(NodeId("p"), Vector(cat.id)), cat))
+    val page    = editor(Vector(picture), rest)
+    RegionPlaces.of(page.page).map(_.words(page.page)) shouldBe Vector("A cat on a wall")
   }
 
   "A place for a region" should "be behind what the caret is in, and never in the rest" in {
