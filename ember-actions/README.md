@@ -129,7 +129,7 @@ val groups  = actions.groups
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-actions" % "3.5.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-actions" % "3.6.0"
 ```
 
 ## Tests

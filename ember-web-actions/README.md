@@ -31,3 +31,9 @@ DocumentEditorOptions(
 
 Lengths are shown in pixels; centimetres, inches and points are read too. `WebAddition(media)` says which addresses of
 pictures a band takes. The words are in English and German (`WebText`); an application's own `ActionText` entries win.
+
+Available from 3.6.0:
+
+```scala
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web-actions" % "3.6.0"
+```

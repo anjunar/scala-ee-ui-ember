@@ -130,3 +130,9 @@ region as well. A region the layout hides stands nowhere in the document and is 
 
 - [`ember-browser-sdt`](../ember-browser-sdt/README.md) — regions in the browser's document editor.
 - [`ember-docx`](../ember-docx/README.md) — regions as content controls.
+
+Available from 3.6.0:
+
+```scala
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-sdt" % "3.6.0"
+```

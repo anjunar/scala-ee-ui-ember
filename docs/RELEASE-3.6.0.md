@@ -1,9 +1,8 @@
-# scala-ee-ui-ember 3.6.0: release checklist
+# scala-ee-ui-ember 3.6.0: the release
 
-Prepared 2026-12-19 with the add-ins' plan of the Anjunar stack (`ARCHITEKTUR-EMBER-ADDINS-CMS.md`, W5.5), whose CMS is
-the first application of it. The release is the owner's: nothing of it is tagged, signed or published. `master` is
-`3.6.0-SNAPSHOT`; the release base is the commit on `master` that holds this checklist, or a later one that passed the
-checks below again.
+Released 2026-12-20, on the owner's word of that day. It was made with the add-ins' plan of the Anjunar stack
+(`ARCHITEKTUR-EMBER-ADDINS-CMS.md`, W5.5), whose CMS is the first application of it. The base is `c0f5f40` on `master`;
+the release commit and the tag `v3.6.0` follow it there, without a release branch.
 
 ## What 3.6.0 is
 
@@ -32,20 +31,15 @@ On 2026-12-20, on the sources of `aa713c2`, on Windows 11:
   (`BodyWriter`, `BodyReader`, `ReadContext`, `DocxSections.attach`), `LockedView.of` of `review` and the constructor of
   `RibbonHints` of `ribbon`.
 
-**Not run:** the CI, as nothing is pushed, and the staging with its signatures, which belongs to the release.
+* The CI at `c0f5f40`: the Scala job, whose tests run in portions from that commit on, the browser suite in Chromium,
+  Firefox and WebKit, and the Pages build.
+* The staging: 122 modules, each with the jar, the sources jar, the javadoc jar and the POM, each signed; no POM names a
+  snapshot.
 
 **Not checked:** Microsoft Word, which is not on this machine: that the content controls Ember writes for regions and
 parts open in Word and come back with their tags. The words of the new dialogs are in English and German; in the other
 languages of `ember-languages` they are English.
 
-## Decide before the release
+## After it
 
-1. **When.** The Anjunar stack needs 3.6 before its CMS ships: it builds on local snapshots until then.
-2. **Word.** Recommended, as for 3.5: do not wait for it. A difference Word shows is a 3.6.x.
-
-## The owner's steps
-
-As for 3.5.0, on `master` without a release branch: the version in `build.sbt` and "(in development)" out of the README's
-row, the README's coordinates to 3.6.0, the release commit and the tag `v3.6.0`, `sbt --server publishSigned` from
-PowerShell, the upload, and then `master` to `3.7.0-SNAPSHOT` with TASTy-MiMa's baseline at 3.6.0. Once published, Central
-cannot be undone: a fix is 3.6.1.
+`master` goes on as `3.7.0-SNAPSHOT`, and TASTy-MiMa takes 3.6.0 as the version to compare with.

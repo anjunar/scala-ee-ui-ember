@@ -52,3 +52,9 @@ The words are in English and German (`PageText`); an application's own `ActionTe
 
 - [`ember-sdt`](../ember-sdt/README.md) — regions, the rules of a page, the commands.
 - [`ember-browser-addin`](../ember-browser-addin/README.md) — the parts of add-ins, which may stand in a region.
+
+Available from 3.6.0:
+
+```scala
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-sdt" % "3.6.0"
+```

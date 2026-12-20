@@ -72,4 +72,4 @@ before.
 
 ## 5. API
 
-TASTy-MiMa compared the artifacts of 3.5.0 with 3.6.0-SNAPSHOT: see [RELEASE-3.6.0.md](RELEASE-3.6.0.md).
+TASTy-MiMa compared the artifacts of 3.5.0 with 3.6.0: see [RELEASE-3.6.0.md](RELEASE-3.6.0.md).

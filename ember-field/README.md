@@ -87,7 +87,7 @@ DatePattern.format(DateParts(2026, 12, 17), "d. MMMM yyyy", "de")               
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-field" % "3.5.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-field" % "3.6.0"
 ```
 
 ## Tests

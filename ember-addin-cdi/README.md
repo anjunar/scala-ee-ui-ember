@@ -41,3 +41,9 @@ class Page(addIns: BrowserAddIns):
 
 The modules that declare beans and the application use Scala EE CDI's sbt plug-in, as its README shows. `def` instead
 of `val` in a bean of a normal scope lets the container make a proxy of the class.
+
+Available from 3.6.0:
+
+```scala
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin-cdi" % "3.6.0"
+```

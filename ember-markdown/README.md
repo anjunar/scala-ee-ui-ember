@@ -38,7 +38,7 @@ worth is a number in the test suite.
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-markdown" % "3.5.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-markdown" % "3.6.0"
 ```
 
 ## Quick start

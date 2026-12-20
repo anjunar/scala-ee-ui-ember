@@ -60,3 +60,9 @@ and a grid in three engines, from the server's HTML, as a component the browser 
 - [`ember-web-actions`](../ember-web-actions/README.md) — the Layout tab: bands, grids and looks with their dialogs.
 - [`ember-html`](../ember-html/README.md) — `HtmlLayout`, the contract a layout fulfils, and `CssLayout`.
 - [`ember-sdt`](../ember-sdt/README.md) — one content in a layout per device.
+
+Available from 3.6.0:
+
+```scala
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web" % "3.6.0"
+```
