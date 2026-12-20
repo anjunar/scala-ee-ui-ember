@@ -975,6 +975,7 @@ test('Table Properties shows what the table has and changes what was changed, in
   expect(before).toEqual({
     'table-width': '', 'table-place': 'start', 'table-indent': '0 cm', 'table-header': 'false',
     'row-height': '', 'row-rule': 'at-least', 'row-break': 'true', 'column-width': '', 'cell-vertical': 'top',
+    'cell-shading': 'none',
   })
   // Nothing changed, nothing done: no step for undo.
   const json = await call(page, 'json')
@@ -994,6 +995,7 @@ test('Table Properties shows what the table has and changes what was changed, in
   await field(page, 'row-break').uncheck()
   await field(page, 'column-width').fill('3 cm')
   await field(page, 'cell-vertical').selectOption('center')
+  await field(page, 'cell-shading').selectOption('#ffc000')
   await ok(page).click()
   await expect(dialog(page)).toHaveCount(0)
   expect(await inDocument(page)).toBe(true)
@@ -1004,6 +1006,7 @@ test('Table Properties shows what the table has and changes what was changed, in
     ...before,
     'table-width': '50 %', 'table-place': 'center', 'table-header': 'true',
     'row-height': '1 cm', 'row-rule': 'exactly', 'row-break': 'false', 'column-width': '3 cm', 'cell-vertical': 'center',
+    'cell-shading': '#ffc000',
   })
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)

@@ -30,6 +30,16 @@ object RegionTarget:
       )
       .getOrElse(RegionTarget(key, page.rootId, page.childrenOf(page.rootId).length))
 
+/** Which way a region moves. */
+enum RegionMove:
+  case Up, Down
+
+object RegionMove:
+
+  /** Whether the region with the caret has a place to go to in this direction. */
+  def isPossible(page: DocumentRead, selection: Option[Selection], move: RegionMove): Boolean =
+    RegionPlaces.moved(page, selection, move).isDefined
+
 /** What an author does with the regions of a page. All of it but [[Delete]] and [[Join]] arranges
   * this device and leaves the content as it is.
   */
@@ -45,6 +55,12 @@ object RegionCommands:
     * rest.
     */
   val Place: EditorCommand[RegionTarget] = EditorCommand.of[RegionTarget]("sdt.place-region")
+
+  /** Moves the caret's region one place up or down on this device: the block it stands in changes
+    * places with its neighbour. Passes in the rest, which shows its regions in the order of the
+    * content ([[RegionMove.isPossible]]).
+    */
+  val Move: EditorCommand[RegionMove] = EditorCommand.of[RegionMove]("sdt.move-region")
 
   /** Takes a region's places out of the layout: it is shown in the rest. */
   val Release: EditorCommand[RegionKey] = EditorCommand.of[RegionKey]("sdt.release-region")

@@ -1,7 +1,8 @@
 package ember.editor.browserhandles
 
 import ember.editor.core.Subscription
-import ember.editor.handles.MenuEntry
+import ember.editor.handles.{MenuEntry, ShortMenu}
+import ember.editor.toolbar.IconSet
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -26,16 +27,40 @@ trait MenuHost:
       back: () => Unit
   ): Subscription
 
+  /** Opens a short menu in the same way: a row of commands beside each other, and lines below it
+    * ([[ShortMenu]]). A host that knows no row shows all of it under each other.
+    */
+  def showShort(
+      owner: dom.HTMLDocument,
+      x: Double,
+      y: Double,
+      label: String,
+      menu: ShortMenu,
+      back: () => Unit
+  ): Subscription = show(owner, x, y, label, menu.entries, back)
+
 object MenuHost:
 
   /** The page's own popup: a `menu` of buttons at the pointer, kept inside the window. */
-  val native: MenuHost = new NativeMenuHost
+  val native: MenuHost = new NativeMenuHost(IconSet.empty)
+
+  /** The same with drawings for a short menu: `MenuHost.withIcons(EmberIcons)`. */
+  def withIcons(icons: IconSet): MenuHost = new NativeMenuHost(icons)
 
 /** A menu of the page's own elements: `role="menu"` with `menuitem`s, a choice's options as a group
   * of `menuitemradio`s in it. The arrows move between the entries, Home and End to the ends, Enter
   * or a click runs one, Escape, Tab or a click elsewhere closes the menu.
   */
-private final class NativeMenuHost extends MenuHost:
+private final class NativeMenuHost(icons: IconSet) extends MenuHost:
+
+  override def showShort(
+      owner: dom.HTMLDocument,
+      x: Double,
+      y: Double,
+      label: String,
+      menu: ShortMenu,
+      back: () => Unit
+  ): Subscription = new ShortMenuView(owner, icons, label, menu, back).openAt(x, y)
 
   def show(
       owner: dom.HTMLDocument,

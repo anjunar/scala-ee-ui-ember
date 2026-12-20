@@ -27,7 +27,8 @@ import ember.editor.web.*
   */
 final class WebAddition(media: MediaUrlPolicy = MediaUrlPolicy.default)
     extends EditorAddition
-    with RibbonAddition:
+    with RibbonAddition
+    with InspectorAddition:
 
   override def groups(
       session: EditorSession,
@@ -73,6 +74,20 @@ final class WebAddition(media: MediaUrlPolicy = MediaUrlPolicy.default)
       )
     )
 
+  /** The band and the grid at the caret, and the looks of what is selected. */
+  def inspector(parts: EditorParts): InspectorFragment =
+    val word = WebText.over(parts.text)
+    val here = new WebActions(parts.session, parts.text, parts.available, media)
+    new InspectorFragment()
+      .withSections(WebInspector.sections(word, here)*)
+      .withSubject(
+        new InspectorSubject(
+          InspectorOrder.Around,
+          "view_column",
+          () => Option.when(here.inBand)(word("band-title"))
+        )
+      )
+
 /** The items over one session. */
 final class WebActions(
     session: EditorSession,
@@ -99,6 +114,15 @@ final class WebActions(
       .flatMap(document.node)
       .collect { case node: SectionSetupNode => node.setup }
       .getOrElse(FormatSet.empty)
+
+  private[webactions] def inBand: Boolean = band.isDefined
+
+  private[webactions] def inTable: Boolean = cell.isDefined
+
+  /** Whether a picture is selected, which has other looks than text. */
+  private[webactions] def onPicture: Boolean = looked.exists(_.isInstanceOf[ImageNode])
+
+  private[webactions] def onText: Boolean = looked.nonEmpty && !onPicture
 
   private def cell: Option[CellContext] =
     if here then Tables.contextAt(document, session.selection) else None

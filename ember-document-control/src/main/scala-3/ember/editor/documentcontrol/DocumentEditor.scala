@@ -70,6 +70,10 @@ final case class DocumentEditorOptions(
   private[documentcontrol] def chromeInUse: Option[EditorChromeAddition] =
     additionsInUse.collect { case addition: EditorChromeAddition => addition }.lastOption
 
+  /** The addition that brings the inspector, if there is one: the last. */
+  private[documentcontrol] def inspectorInUse: Option[EditorInspectorAddition] =
+    additionsInUse.collect { case addition: EditorInspectorAddition => addition }.lastOption
+
 /** The editor of the Word profile in the browser (docs/WORD-LEVEL-PLAN.md, 5.12): a toolbar of the
   * profile's actions over the editable document, which shows the formatting `ember-format`
   * resolves, with tab stops, the style gallery and the font and paragraph dialogs. Its value is
@@ -86,6 +90,7 @@ final case class DocumentEditorOptions(
   *
   * An addition may bring another command surface, a ribbon ([[EditorChromeAddition]],
   * docs/RIBBON-PLAN.md): it then stands where the toolbar would be, and no toolbar is mounted.
+  * Another may bring a pane with the fields of what is selected ([[EditorInspectorAddition]]).
   *
   * `mount` puts it into a container, which it owns until `dispose`.
   */
@@ -508,9 +513,15 @@ final class DocumentEditor private (
   private var mountedChrome: Option[EditorChrome]  = None
   private var chromeHost: Option[EditorChromeHost] = None
 
+  private var mountedInspector: Option[EditorInspector] = None
+  private var inspectorHost: Option[EditorChromeHost]   = None
+
   /** What an addition brought in the toolbar's place, such as a ribbon (docs/RIBBON-PLAN.md, 16.1).
     */
   def chrome: Option[EditorChrome] = mountedChrome
+
+  /** The pane with everything there is to set about the selection, where an addition brings one. */
+  def inspector: Option[EditorInspector] = mountedInspector
 
   /** The editor around the document as the items of a ribbon see it: its clipboard, its view, its
     * zoom, its ruler, printing and choosing a picture file.
@@ -528,12 +539,14 @@ final class DocumentEditor private (
     mountedChrome.fold(toolbar.announce(message))(_.announce(message))
 
   /** Reads the commands' states again, after a change the session does not tell of. */
-  def refreshCommands(): Unit = mountedChrome.fold(toolbar.refresh())(_.refresh())
+  def refreshCommands(): Unit =
+    mountedChrome.fold(toolbar.refresh())(_.refresh())
+    mountedInspector.foreach(_.refresh())
 
   private val spellingMenu = new SpellingMenu(container, options.text("spelling"), () => focus())
 
   /** The model point under the client point `(x, y)`, if it is in the document's text. */
-  private def pointAt(x: Double, y: Double): Option[Point] =
+  def pointAt(x: Double, y: Double): Option[Point] =
     val document = container.ownerDocument.asInstanceOf[js.Dynamic]
     val native   =
       if js.typeOf(document.selectDynamic("caretPositionFromPoint")) == "function" then
@@ -675,6 +688,16 @@ final class DocumentEditor private (
     mountedChrome = Some(addition.chrome(host))
   }
 
+  options.inspectorInUse.foreach { addition =>
+    val element = container.ownerDocument.createElement("div").asInstanceOf[dom.html.Element]
+    element.setAttribute("class", "ember-document-editor__inspector")
+    container.insertBefore(element, statusHost)
+    val host =
+      new EditorChromeHost(this, element, container, surface, statusHost, () => available)
+    inspectorHost = Some(host)
+    mountedInspector = Some(addition.inspector(host))
+  }
+
   shown.attachAdditions()
 
   def dispose(): Unit = if !disposed then
@@ -685,6 +708,9 @@ final class DocumentEditor private (
     surface.removeEventListener("contextmenu", contextMenu)
     spellingMenu.close(refocus = false)
     proofing.foreach(_.dispose())
+    inspectorHost.foreach(_.closeForm())
+    mountedInspector.foreach(_.dispose())
+    mountedInspector = None
     chromeHost.foreach(_.closeForm())
     mountedChrome.foreach(_.dispose())
     mountedChrome = None
@@ -705,6 +731,7 @@ final class DocumentEditor private (
     container.removeChild(rulerHost)
     container.removeChild(surface)
     container.removeChild(statusHost)
+    inspectorHost.foreach(host => container.removeChild(host.element))
     container.classList.remove("ember-document-editor")
 
 object DocumentEditor:

@@ -12,6 +12,31 @@ private[ribbon] final class Dress(
     val named: (String, String) => String = (_, label) => label
 )
 
+/** An item of the editor by index or as text, whatever its values are: what a renderer of a ribbon
+  * or of an inspector draws. A number is the item itself.
+  */
+type BoundItem = BoundCommand | BoundChoice | BoundGallery | BoundValue | BoundColour |
+  ToolbarNumber
+
+object BoundItem:
+
+  /** The bound form of an item; none of one with a grid, which is no value.
+    *
+    * @param named
+    *   what an option of an item is called, by the item's id and the option's label
+    */
+  def of(
+      item: ToolbarItem,
+      named: (String, String) => String = (_, label) => label
+  ): Option[BoundItem] =
+    val dress = new Dress(_ => None, RibbonLabels.plain, named)
+    item match
+      case choice: ToolbarChoice[?]   => Some(BoundChoice.of(choice, dress))
+      case gallery: ToolbarGallery[?] => Some(BoundGallery.of(gallery, dress))
+      case value: ToolbarValue[?]     => Some(BoundValue.of(value, dress))
+      case number: ToolbarNumber      => Some(number)
+      case other                      => BoundCommand.of(other, dress)
+
 /** What an item needs of the platform to run. */
 trait RibbonHost:
 

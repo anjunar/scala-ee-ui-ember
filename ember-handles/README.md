@@ -29,6 +29,7 @@ This is part of phase WL11 of [the Word-level plan](../docs/WORD-LEVEL-PLAN.md) 
 | `HandleKeys`, `Gesture` | The keys of a selected picture: Shift and the arrows resize (Alt: freely), Alt and the arrows turn (Ctrl: by one degree), the arrows move a floating one; in crop mode the arrows crop, Enter and Escape end it |
 | `HandleAddition`, `HandleActions`, `HandleState` | The commands `image-crop`, `image-rotate-right`, `image-rotate-left`, `image-reset-size` and `table-select` as a toolbar group; whether a picture is in crop mode |
 | `ContextMenus`, `MenuEntry` | The ids of the context menus of a picture and a table, and their entries from the editor's items by id: a command runs, a dialog shows, a choice is a group of radio entries |
+| `ShortMenu` | The short menu of an editor with an inspector (`ContextMenus.short`): the clipboard in a row, a few lines, and the one that leads to the inspector |
 | `HandleText` | The labels in English and German, under the editor's `ActionText`, whose own entries win |
 
 The size of a picture is the size of its node (`ImageNode.width`, `height`); its turn and crop are the format

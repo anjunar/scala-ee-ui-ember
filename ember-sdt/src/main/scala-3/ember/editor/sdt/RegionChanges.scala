@@ -158,6 +158,25 @@ object RegionPlaces:
       case _ => false
     }
 
+  /** The block the caret's region stands in, its parent, and its index after the move; `None` where
+    * there is no region, or no neighbour to change places with. The rest is none: it comes last.
+    */
+  private[sdt] def moved(
+      page: DocumentRead,
+      selection: Option[Selection],
+      move: RegionMove
+  ): Option[(NodeId, NodeId, Int)] =
+    for
+      region <- RegionNode.atCaret(page, selection)
+      if stateOf(page, region) == RegionState.Placed
+      holder <- holderOf(page, region.id)
+      block  <- (region.id +: page.ancestorsOf(region.id)).takeWhile(_ != holder).lastOption
+      index  <- page.indexOfChild(block)
+      target = if move == RegionMove.Up then index - 1 else index + 1
+      neighbour <- page.childrenOf(holder).lift(target)
+      if neighbour != RegionRestNode.fixedId
+    yield (block, holder, target)
+
   private[sdt] def inRest(page: DocumentRead, node: NodeId): Boolean =
     page.ancestorsOf(node).contains(RegionRestNode.fixedId)
 

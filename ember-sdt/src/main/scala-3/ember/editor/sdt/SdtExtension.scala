@@ -36,6 +36,7 @@ final class SdtExtension private (
             RegionEditing.insert(scope, ids)
           ),
           CommandRegistration(RegionCommands.Place)(RegionEditing.place(_, _, ids)),
+          CommandRegistration(RegionCommands.Move)(RegionEditing.shift(_, _)),
           CommandRegistration(RegionCommands.Release)(RegionEditing.release(_, _, ids)),
           CommandRegistration(RegionCommands.Hide)(RegionEditing.hide(_, _)),
           CommandRegistration(RegionCommands.Split)((scope, _) => RegionEditing.split(scope, ids)),

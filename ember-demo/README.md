@@ -57,6 +57,8 @@ Reload the page after a Scala build; CSS is served directly from the repository 
   Insert Link, Picture from Address, Alt Text, Insert Table and Table Properties are dialogs of the ribbon. A selected picture has
   its frame with handles to size, turn and crop it, a floating one is dragged over the page, a table under the pointer has
   its move, resize, row and insert handles, and both have a context menu ([`ember-browser-handles`](../ember-browser-handles/README.md));
+  beside the document stands the inspector with every field of what is selected
+  ([`ember-browser-inspector`](../ember-browser-inspector/README.md));
   the sample has a picture turned and cropped. Their commands stand on the picture's tab (Zuschneiden with the size, the
   menu Drehen under Anordnen, Bild und Größe zurücksetzen under Bild) and on the table's (the menu Auswählen). Below 960 px
   of its width the ribbon is one line under the tabs, and its menu at the strip's end switches between the classic ribbon

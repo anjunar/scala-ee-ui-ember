@@ -166,14 +166,18 @@ object AddInFixtures:
         add.onClickHandler(_ => context.insert(OfferPart, Offer("Tee", 1, "loud")): Unit): Unit
       ))
 
-  private def addIns(off: String): BrowserAddIns = BrowserAddIns.of(
+  private[integration] def addIns(off: String): BrowserAddIns = BrowserAddIns.of(
     Vector(ShopAddIn),
     new AddInFilter:
       def offers(addIn: AddIn, part: PartType[?]): Boolean = part.key.toString != off
   )
 
-  private def profileOf(addIns: BrowserAddIns) =
+  private[integration] def profileOf(addIns: BrowserAddIns): DocumentProfile =
     new DocumentProfile(additions = Vector(addIns.profile))
+
+  /** A part of the shop's offers, for another page. */
+  private[integration] def offers(id: NodeId): PartBlockNode =
+    PartBlockNode(id, PartPayload.of(OfferPart, Offer("Kaffee", 3, "quiet")))
 
   /** A page of two lines, a part between them, a part in the second, and one nobody knows. */
   private def page(profile: DocumentProfile): (ResolvedExtensions, Document) =

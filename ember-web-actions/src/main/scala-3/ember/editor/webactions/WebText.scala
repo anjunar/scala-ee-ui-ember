@@ -163,6 +163,15 @@ object WebText:
     ("web-not-a-share", "%s: a whole number from 0 to 100", "%s: eine ganze Zahl von 0 bis 100"),
     ("web-not-an-address", "This address cannot be used: %s", "Diese Adresse geht nicht: %s"),
     ("web-not-here", "That cannot be done here.", "Das geht an dieser Stelle nicht."),
+    // Shorter in the inspector's narrow pane.
+    ("inspector.band-delete", "Delete band", "Band löschen"),
+    ("inspector.band-anchor", "Name for links", "Name für Links"),
+    ("inspector.band-focus", "Keep in view", "Wichtiger Teil"),
+    ("inspector.band-picture", "Picture", "Bild"),
+    ("inspector.band-description", "It shows", "Das Bild zeigt"),
+    ("inspector.looks-cut", "Cut to", "Zuschnitt"),
+    ("inspector.looks-cut-focus", "Keep in view", "Wichtiger Teil"),
+    ("inspector.looks-corners", "Corners", "Ecken"),
     // The ribbon's help lines, by the form of their key.
     (
       "tip.band-insert",

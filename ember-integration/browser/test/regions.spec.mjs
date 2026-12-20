@@ -3,12 +3,12 @@ import { test, expect } from '@playwright/test'
 // Regions (`ember-browser-sdt`): the document editor over a page whose layout and content are apart. Whatever is typed is
 // content, the layout's regions have a frame, and a region goes for good only where an author says so.
 
-async function openEditor(page, { language = 'de', ribbon = true, design = true } = {}) {
+async function openEditor(page, { language = 'de', ribbon = true, design = true, inspector = false } = {}) {
   await page.goto('/regions')
   await page.waitForFunction(() => window.ready === true)
   const error = await page.evaluate(
-    ([l, r, d]) => window.regions.mount(document.getElementById('root'), l, r, d),
-    [language, ribbon, design]
+    ([l, r, d, i]) => window.regions.mount(document.getElementById('root'), l, r, d, i),
+    [language, ribbon, design, inspector]
   )
   expect(error).toBe('')
   await settle(page)
@@ -156,6 +156,60 @@ test.describe('the regions of a page', () => {
     expect((await regions(page)).find((found) => found.startsWith('intro'))).toContain('(Hidden)')
     await expect(page.locator('#root')).not.toContainText('Schön, dass Sie da sind.')
     expect(await call(page, 'problem')).toBe('')
+  })
+
+  test('move up and down from the inspector', async ({ page }) => {
+    await openEditor(page, { inspector: true })
+    const move = (id) => page.locator(`.ember-inspector [data-item="${id}"]`)
+    await caret(page, 'Schön', 2)
+    await expect(move('region-down')).toBeEnabled()
+    await move('region-up').click()
+    await settle(page)
+    expect(await page.evaluate(() => document.querySelector('#root h1').previousElementSibling.textContent)).toContain('Sehen Sie sich um.')
+    await expect(move('region-up')).toBeDisabled()
+    await expect(name(page)).toHaveText('Schön, dass Sie da sind. Sehen Sie sich…')
+    // What stands in the rest stands in the order of the content.
+    await caret(page, 'Mehr', 2)
+    await expect(move('region-up')).toBeDisabled()
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await regions(page)).toEqual(DESIGNED)
+    expect(await call(page, 'problem')).toBe('')
+  })
+
+  test('a command that stands in two sections of the inspector is one button', async ({ page }) => {
+    await openEditor(page, { inspector: true })
+    const move = (section) => page.locator(`.ember-inspector [data-section="${section}"] [data-item="region-up"]`)
+    await caret(page, 'Schön', 2)
+    await expect(move('region')).toHaveCount(1)
+    await caret(page, 'Mehr', 2)
+    await expect(move('near')).toBeVisible()
+    await expect(move('region')).toHaveCount(0)
+    await expect(page.locator('.ember-inspector [data-section="region"] [data-item="region-down"]')).toBeVisible()
+    // Nobody sees the first one any more.
+    await page.locator('.ember-inspector [data-section="near"] .ember-inspector__heading').click()
+    await expect(move('region')).toBeVisible()
+  })
+
+  test('have every command in their group of the ribbon', async ({ page }) => {
+    await openEditor(page)
+    await expect(command(page, 'region-up')).toBeVisible()
+    await expect(page.locator('.ember-ribbon [role="tab"]', { hasText: 'Weitere' })).toHaveCount(0)
+  })
+
+  test('have a frame that stays below the commands where the page scrolls in itself', async ({ page }) => {
+    await openEditor(page)
+    await page.addStyleTag({ content: '#root .ember-document-editor__surface { height: 6rem !important; min-height: 0 !important; overflow: auto !important; }' })
+    await caret(page, 'Schön', 2)
+    const cut = () => page.evaluate(() => {
+      const top = Number(/polygon\([^ ]+ ([\d.]+)px/.exec(document.querySelector('.ember-region-layer').style.clipPath)[1])
+      return Math.round(document.querySelector('#root .ember-document-editor__surface').getBoundingClientRect().top - top)
+    })
+    await page.locator('#root .ember-document-editor__surface').evaluate((surface) => { surface.scrollTop = 0 })
+    await settle(page)
+    await expect.poll(cut).toBe(18)
+    await page.locator('#root .ember-document-editor__surface').evaluate((surface) => { surface.scrollTop = 20 })
+    await settle(page)
+    await expect.poll(cut).toBe(0)
   })
 
   test('are split and joined', async ({ page }) => {

@@ -24,7 +24,7 @@ same key as a piece of the content, as a content control in Word does (`w:sdt`, 
 | `Regions` | `compose` a page to edit, `display` a page to read, `split` an edited page, `normalized` content |
 | `SdtError` | Why that does not work |
 | `SdtExtension` | The nodes as an extension; with a generator of node ids also what an editor needs |
-| `RegionCommands`, `RegionTarget` | What an author does with regions: insert, place, release, hide, split, join, delete |
+| `RegionCommands`, `RegionTarget`, `RegionMove` | What an author does with regions: insert, place, move up and down, release, hide, split, join, delete |
 | `Regions.changes`, `RegionChanges` | What an edited page did to its regions that the other devices and languages have to follow |
 | `RegionPlaces`, `RegionState` | Where each region of a page stands: placed, in the rest, hidden |
 | `ReturnedRegions` | The regions whose place an edit took away and that stand in the rest since |

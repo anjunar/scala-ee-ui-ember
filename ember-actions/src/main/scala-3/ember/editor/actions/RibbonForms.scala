@@ -160,9 +160,21 @@ private[actions] final class RibbonForms(
     "bottom" -> VerticalAlign.Bottom
   )
 
+  // No shading, the colours of the design, the editor's, and the one there is.
+  private def shadings(theme: ThemeNode, there: Option[Color.Rgb]): Vector[FormOption] =
+    val design = ThemeColours
+      .of(session.document, text)
+      .map((rgb, name) => FormOption(hexOf(rgb), name, Some(rgb)))
+    val usual = (DocumentActions.colors ++ there.map(theme.valueOf))
+      .map(rgb => FormOption(hexOf(rgb), hexOf(rgb), Some(rgb)))
+    FormOption(RibbonForms.NoShading, text("cell-shading-none")) +:
+      (design ++ usual).distinctBy(_.value)
+
+  private def hexOf(rgb: Int): String = f"#$rgb%06x"
+
   /** Word's Table Properties: the table's width, place and indent, the selected rows' height and
     * whether they may break across pages, a header row, the selected columns' width, the selected
-    * cells' vertical alignment. A field left as it was changes nothing.
+    * cells' vertical alignment and shading. A field left as it was changes nothing.
     */
   def tableProperties(at: CellContext): DialogForm =
     val unit    = measures.unit
@@ -195,6 +207,10 @@ private[actions] final class RibbonForms(
     val column   = one(columns.map(widths.lift)).flatten
     val vertical =
       one(cells.map(_.format.get(CellVerticalAlignment).fold(VerticalAlign.Top)(_.align)))
+    val theme   = ThemeNode.in(session.document)
+    val shading = one(cells.map(_.format.get(CellShading).map(_.fill).collect {
+      case colour: Color.Rgb => colour
+    }))
 
     val shownForm = DialogForm(
       text("table-properties-title"),
@@ -250,6 +266,14 @@ private[actions] final class RibbonForms(
               text("cell-vertical"),
               verticals.map((key, _) => FormOption(key, text(s"cell-vertical-$key"))),
               vertical.flatMap(align => verticals.find(_._2 == align)).fold("")(_._1)
+            ),
+            FormField.Choice(
+              "cell-shading",
+              text("cell-shading"),
+              shadings(theme, shading.flatten),
+              shading.fold("")(
+                _.fold(RibbonForms.NoShading)(colour => hexOf(theme.valueOf(colour)))
+              )
             )
           )
         )
@@ -315,10 +339,18 @@ private[actions] final class RibbonForms(
             changed("row-break").map(allow => RowKeepTogether(allow == "false"))
           ).flatten
           val rowClear = Option.when(noHeight)(RowHeight.propertyId).toSet
-          val cellSet  =
+          val cellSet  = Vector(
             changed("cell-vertical")
               .flatMap(key => verticals.find(_._1 == key))
-              .map(found => CellVerticalAlignment(found._2))
+              .map(found => CellVerticalAlignment(found._2)),
+            changed("cell-shading")
+              .flatMap(Color.parseHex)
+              .map(rgb => CellShading(theme.colorOf(rgb.value)))
+          ).flatten
+          val cellClear = changed("cell-shading")
+            .filter(_ == RibbonForms.NoShading)
+            .map(_ => CellShading.propertyId)
+            .toSet
           val changes = Vector(
             Option.when(set.nonEmpty || clear.nonEmpty)(
               TableFormatChange(TablePart.Table, FormatSet.from(set), clear)
@@ -326,7 +358,9 @@ private[actions] final class RibbonForms(
             Option.when(rowSet.nonEmpty || rowClear.nonEmpty)(
               TableFormatChange(TablePart.Rows, FormatSet.from(rowSet), rowClear)
             ),
-            cellSet.map(property => TableFormatChange(TablePart.Cells, FormatSet.of(property)))
+            Option.when(cellSet.nonEmpty || cellClear.nonEmpty)(
+              TableFormatChange(TablePart.Cells, FormatSet.from(cellSet), cellClear)
+            )
           ).flatten
           // A width for one column needs one for each: those without share what the table has left.
           val newWidths = across.map { wanted =>
@@ -345,6 +379,9 @@ private[actions] final class RibbonForms(
     shownForm.copy(submit = submit)
 
 private[actions] object RibbonForms:
+
+  /** The value of a cell without a colour of its own. */
+  private val NoShading = "none"
 
   private val Scheme = "^[A-Za-z][A-Za-z0-9+.-]*:.*".r
   private val Mail   = "^[^\\s/@:?#]+@[^\\s/@:?#]+\\.[^\\s/@:?#]+$".r

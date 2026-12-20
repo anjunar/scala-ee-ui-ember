@@ -2,9 +2,9 @@ package ember.editor.browseraddin
 
 import com.anjunar.scalaee.ui.component.Runtime
 import ember.editor.actions.ActionText
-import ember.editor.addin.{AddInHtml, PartNode}
+import ember.editor.addin.{AddInHtml, PartNode, PartType}
 import ember.editor.core.*
-import ember.editor.documentcontrol.{DocumentEditorView, ViewLayer}
+import ember.editor.documentcontrol.{DocumentEditor, DocumentEditorView, ViewLayer}
 import ember.editor.html.RenderProfile
 import ember.editor.input.WriteIntent
 import ember.editor.page.PageView
@@ -76,6 +76,11 @@ private[browseraddin] final class PartLayer(
       }
   }
 
+  // A menu opened on a part is about the part: whoever shows one finds it selected.
+  listen[dom.MouseEvent](surface, "contextmenu", capture = true) { event =>
+    if available then partAt(event.target).foreach(part => select(part.id))
+  }
+
   // A double click: the browser's own event, and two clicks within half a second, since Firefox may
   // tell of none where the press before it was taken.
   private var clicked = Option.empty[(NodeId, Double)]
@@ -115,15 +120,11 @@ private[browseraddin] final class PartLayer(
   // How the settings that are open are closed.
   private var opened = Option.empty[() => Unit]
 
-  private def formOf(part: PartNode): Option[OpenForm[?]] =
-    addIns.ready(part.payload).flatMap(formWith(_, part))
+  private def formOf(part: PartNode): Option[OpenForm[?]] = OpenForm.of(addIns, session, part)
 
-  private def formWith[S](ready: ReadyPart[S], part: PartNode): Option[OpenForm[S]] =
-    ready
-      .form(new PartContext(RenderProfile.Editor, part.id, session.document))
-      .map(new OpenForm(ready.view.part, _))
-
-  /** Opens the settings of a part, in a window of the application or in a dialog. */
+  /** Opens the settings of a part: in the editor's inspector if it has one, else, and for a form
+    * the application takes for itself, in a window of the application or in a dialog.
+    */
   private def open(id: NodeId): Either[EditorError, Unit] =
     session.document.node(id).collect { case part: PartNode => part } match
       case None       => Left(ToolbarFailure(text("no-part")))
@@ -131,7 +132,11 @@ private[browseraddin] final class PartLayer(
         formOf(part) match
           case None       => Left(ToolbarFailure(text("no-settings")))
           case Some(form) =>
-            show(form, part)
+            editor.inspector.filterNot(_ => windows.takes(form.form)) match
+              case Some(inspector) =>
+                if !selected.exists(_.id == id) then select(id)
+                inspector.show(focus = true)
+              case None => show(form, part)
             Right(())
 
   private def show[S](form: OpenForm[S], part: PartNode): Unit =
@@ -139,7 +144,7 @@ private[browseraddin] final class PartLayer(
     val settings = new PartSettings[S](
       form.part,
       form.form,
-      change(form, part.id, _),
+      form.change(editor, text, part.id, _),
       () =>
         closeSettings()
         if !session.isDisposed then
@@ -175,13 +180,6 @@ private[browseraddin] final class PartLayer(
       case NonFatal(error) =>
         close()
         throw error
-
-  private def change[S](form: OpenForm[S], id: NodeId, settings: S): Either[EditorError, Unit] =
-    new PaneContext(
-      editor,
-      () => (),
-      () => Option.unless(available)(text("not-available"))
-    ).change(id, form.part, settings)
 
   private def closeSettings(): Unit =
     opened.foreach { close =>
@@ -270,14 +268,15 @@ private[browseraddin] final class PartLayer(
         place(edges, box.left - 2, box.top - 2)
         edges.style.width = s"${box.width + 4}px"
         edges.style.height = s"${box.height + 4}px"
-        // Above the part; over its first line where the window has no room above. At the end of the
-        // line it begins further left, so that its buttons can be reached.
-        val above = box.top - PartLayer.Bar
-        val fits  = shows.right - bar.getBoundingClientRect().width
+        // Above the part; over the first line of it one sees where there is no room above. At the
+        // end of the line it begins further left, so that its buttons can be reached.
+        val above   = box.top - PartLayer.Bar
+        val highest = math.max(0, shows.top - roomAbove(shows, PartLayer.Bar))
+        val fits    = shows.right - bar.getBoundingClientRect().width
         place(
           bar,
           math.max(shows.left, math.min(box.left - 2, fits)),
-          if above >= 0 then above else math.max(0, box.top)
+          if above >= highest then above else math.max(highest, box.top)
         )
 
   private def barOf(part: PartNode, label: String): dom.HTMLElement =
@@ -328,7 +327,32 @@ private[browseraddin] object PartLayer:
   val Bar: Double = 30
 
 /** A part's form with the part it is of. */
-private[browseraddin] final class OpenForm[S](
-    val part: ember.editor.addin.PartType[S],
-    val form: PartForm[S]
-)
+private[browseraddin] final class OpenForm[S](val part: PartType[S], val form: PartForm[S]):
+
+  /** Writes settings into the document, as one step of the history. */
+  def change(
+      editor: DocumentEditor,
+      text: ActionText,
+      node: NodeId,
+      settings: S
+  ): Either[EditorError, Unit] =
+    new PaneContext(
+      editor,
+      () => (),
+      () => Option.when(editor.session.isDisposed || !editor.editable)(text("not-available"))
+    ).change(node, part, settings)
+
+private[browseraddin] object OpenForm:
+
+  /** The form of a part in a document, if the part can be shown and has one. */
+  def of(addIns: BrowserAddIns, session: EditorSession, part: PartNode): Option[OpenForm[?]] =
+    addIns.ready(part.payload).flatMap(formWith(_, session, part))
+
+  private def formWith[S](
+      ready: ReadyPart[S],
+      session: EditorSession,
+      part: PartNode
+  ): Option[OpenForm[S]] =
+    ready
+      .form(new PartContext(RenderProfile.Editor, part.id, session.document))
+      .map(new OpenForm(ready.view.part, _))

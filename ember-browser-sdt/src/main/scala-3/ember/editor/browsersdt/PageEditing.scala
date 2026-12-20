@@ -23,7 +23,11 @@ import ember.editor.toolbar.*
   * The editor's document is a page made by `Regions.compose`. A page whose layout says nothing is
   * edited like any other document: nothing is drawn on it.
   */
-object PageEditing extends EditorAddition with RibbonAddition with DocumentViewAddition:
+object PageEditing
+    extends EditorAddition
+    with RibbonAddition
+    with InspectorAddition
+    with DocumentViewAddition:
 
   /** The regions in a document profile: the nodes, the rules and the commands, JSON and HTML. */
   val profile: ProfileAddition = profileOf(PageBlocks.none)
@@ -85,6 +89,9 @@ object PageEditing extends EditorAddition with RibbonAddition with DocumentViewA
     def about(run: RegionKey => Either[EditorError, Unit]): Either[EditorError, Unit] =
       here.fold(Left(ToolbarFailure(word("region-none"))))(region => run(region.key))
 
+    def moves(move: RegionMove): Boolean =
+      isPage && RegionMove.isPossible(page, session.selection, move)
+
     def item(id: String, icon: String, enabled: => Boolean)(
         act: => Either[EditorError, Unit]
     ): ToolbarAction =
@@ -98,6 +105,12 @@ object PageEditing extends EditorAddition with RibbonAddition with DocumentViewA
         () => choices(page, word),
         () => ValueState(isPage && RegionPlaces.of(page).nonEmpty, None),
         key => run(RegionCommands.Place, RegionTarget.behind(page, session.selection, key))
+      ),
+      item("region-up", "arrow_upward", moves(RegionMove.Up))(
+        run(RegionCommands.Move, RegionMove.Up)
+      ),
+      item("region-down", "arrow_downward", moves(RegionMove.Down))(
+        run(RegionCommands.Move, RegionMove.Down)
       ),
       item("region-split", "split_scene", here.exists(_.kind == RegionKind.Block))(
         run(RegionCommands.Split, ())
@@ -177,7 +190,8 @@ object PageEditing extends EditorAddition with RibbonAddition with DocumentViewA
           Vector(
             Column.Tall(new Control.Button("region-insert", ControlSize.Large)),
             Column.Tall(new Control.GalleryButton("region-place", ControlSize.Large)),
-            Column.Stack(Vector("region-split", "region-join", "region-release").map(medium)),
+            Column.Stack(Vector("region-up", "region-down", "region-split").map(medium)),
+            Column.Stack(Vector("region-join", "region-release").map(medium)),
             Column.Stack(Vector("region-hide", "region-delete").map(medium))
           )
         )
@@ -189,6 +203,32 @@ object PageEditing extends EditorAddition with RibbonAddition with DocumentViewA
       groups = Vector(("insert", group, Place.First)),
       icons = Map("region-place" -> "toc")
     )
+
+  // ---------------------------------------------------------------------------------------------
+  // The inspector
+  // ---------------------------------------------------------------------------------------------
+
+  /** What one does with the region at the caret. */
+  def inspector(parts: EditorParts): InspectorFragment =
+    val session = parts.session
+    def here    = RegionNode.atCaret(session.document, session.selection).isDefined
+    new InspectorFragment().withSections(
+      InspectorSection("region", words(parts.text)("region"), InspectorOrder.Around)(
+        InspectorLine.buttons(
+          InspectorButton("region-up"),
+          InspectorButton("region-down"),
+          InspectorButton("region-insert"),
+          InspectorButton("region-split"),
+          InspectorButton("region-join"),
+          InspectorButton("region-release"),
+          InspectorButton("region-hide"),
+          InspectorButton("region-delete").removing
+        )
+      ).showing(here)
+    )
+
+  override def inspectorTexts(language: String): Map[String, String] =
+    PageText.forLanguage(language)
 
   // ---------------------------------------------------------------------------------------------
   // The view

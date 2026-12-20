@@ -47,10 +47,14 @@ trait EditorChrome:
   /** Takes the chrome away. */
   def dispose(): Unit
 
-/** What a [[DocumentEditor]] hands its chrome (docs/RIBBON-PLAN.md, 16.1). */
+/** What a [[DocumentEditor]] hands its chrome (docs/RIBBON-PLAN.md, 16.1), and its inspector
+  * ([[EditorInspectorAddition]]).
+  */
 final class EditorChromeHost private[documentcontrol] (
     val editor: DocumentEditor,
-    /** Where the chrome goes: the element the toolbar would be in, first in the editor's. */
+    /** Where the chrome goes: the element the toolbar would be in, first in the editor's. An
+      * inspector's stands after the document.
+      */
     val element: dom.html.Element,
     container: dom.Element,
     surface: dom.Element,

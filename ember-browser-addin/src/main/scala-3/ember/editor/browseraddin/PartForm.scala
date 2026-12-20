@@ -11,9 +11,10 @@ import scala.concurrent.{ExecutionContext, Future}
 
 /** The form of a part's settings: any component, and what its fields say when the author is done.
   *
-  * The editor shows it in a dialog with OK and Cancel. For a few plain fields [[PartForm.fields]]
-  * builds one, which looks like the editor's own dialogs; [[PartForm.loading]] does where a field
-  * offers something that has to be loaded first.
+  * An editor with an inspector shows it there, beside the document, and takes over what the author
+  * changes at once; any other shows it in a dialog with OK and Cancel. For a few plain fields
+  * [[PartForm.fields]] builds one, which looks like the editor's own dialogs; [[PartForm.loading]]
+  * does where a field offers something that has to be loaded first.
   */
 trait PartForm[S]:
 
@@ -23,12 +24,18 @@ trait PartForm[S]:
   def component: AbstractComponent
 
   /** The settings as the form has them now, or what keeps it from having any: a number that is
-    * none. The dialog shows it and stays open.
+    * none. The dialog shows it and stays open; the inspector shows it below the form. Asked as
+    * often as the form may have changed, so it changes nothing itself.
     */
   def settings: Either[PartProblem, S]
 
   /** Told once the dialog shows: for the focus, for a width that has to be measured. */
   def shown(): Unit = ()
+
+  /** Told in place of [[shown]] once the form stands in an inspector, where the author goes on
+    * writing in the document: for a width that has to be measured. The focus is not the form's.
+    */
+  def placed(): Unit = ()
 
 object PartForm:
 
@@ -47,7 +54,8 @@ object PartForm:
 
     def settings: Either[PartProblem, S] = read(box.values.getOrElse(Map.empty))
 
-    override def shown(): Unit = box.shown()
+    override def shown(): Unit  = box.shown(focus = true)
+    override def placed(): Unit = box.shown(focus = false)
 
   /** As [[fields]], for fields that offer what has to be loaded first: a blog's tags, the shops of
     * a site. Until that is there the form is empty, and stays so if it cannot be loaded; the
@@ -66,7 +74,8 @@ object PartForm:
 
     def settings: Either[PartProblem, S] = box.values.fold(Right(before))(read)
 
-    override def shown(): Unit = box.shown()
+    override def shown(): Unit  = box.shown(focus = true)
+    override def placed(): Unit = box.shown(focus = false)
 
   /** The fields of a form, as soon as there are any. */
   private final class FieldBox(start: FieldBox => Unit) extends ElementComponent:
@@ -74,6 +83,7 @@ object PartForm:
 
     private var fields  = Option.empty[FormFields]
     private var visible = false
+    private var focuses = false
 
     override def compose(): Unit =
       addClass("ember-part-fields")
@@ -89,13 +99,14 @@ object PartForm:
     /** The fields' values by key, once there are fields. */
     def values: Option[Map[String, String]] = fields.map(_.values)
 
-    def shown(): Unit =
+    def shown(focus: Boolean): Unit =
       visible = true
+      focuses = focus
       fields.foreach(settle)
 
     // The labels are measured and the first field gets the focus in a visible element.
     private def settle(made: FormFields): Unit =
       DomNodes.option(host).foreach { element =>
         made.shown(element.asInstanceOf[dom.HTMLElement])
-        made.focus()
+        if focuses then made.focus()
       }

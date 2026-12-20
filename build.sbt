@@ -2852,9 +2852,64 @@ lazy val emberRibbon =
     // The stylesheet is a file of the jar and a string of the code; the file is the source of both.
     .settings(
       Compile / sourceGenerators += Def.task {
-        RibbonStylesheet.generate(
+        StylesheetText.generate(
           css = (Compile / resourceDirectory).value / "ember-ribbon.css",
-          target = (Compile / sourceManaged).value
+          target = (Compile / sourceManaged).value,
+          in = "ribbon",
+          name = "RibbonCss"
+        )
+      }.taskValue
+    )
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq(
+          "ember-core",
+          "ember-ribbon-core",
+          "ember-toolbar-core",
+          "ember-actions",
+          "ember-document-control",
+          "ember-browser",
+          "ember-input",
+          "ember-ui"
+        ),
+        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+        allowedModules = uiModules
+      )
+    )
+
+// The inspector: a pane beside the document with everything there is to set about the selection, drawn over
+// `ember-actions`' model of it. The document control does not know it: an application names `BrowserInspector` among
+// the editor's additions, and one that does not links none of it.
+lazy val emberBrowserInspector =
+  Project(id = "ember-browser-inspector", base = file("ember-browser-inspector"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(
+      emberDocumentControl,
+      emberRibbonCoreJS,
+      emberActionsJS,
+      emberToolbarCoreJS,
+      emberBrowser,
+      emberInputJS,
+      emberCoreJS
+    )
+    .settings(
+      name        := "scala-ee-ui-ember-browser-inspector",
+      moduleName  := "scala-ee-ui-ember-browser-inspector",
+      description := "The inspector of Ember's document editor in the browser: the fields and commands of what is selected, beside the document or as a sheet from below."
+    )
+    .settings(testSettings)
+    .settings(domSettings)
+    .settings(commonJsSettings)
+    .settings(publishSettings)
+    .settings(uiCoreSettings)
+    // As the ribbon's: the file is the source of the string.
+    .settings(
+      Compile / sourceGenerators += Def.task {
+        StylesheetText.generate(
+          css = (Compile / resourceDirectory).value / "ember-inspector.css",
+          target = (Compile / sourceManaged).value,
+          in = "browserinspector",
+          name = "InspectorCss"
         )
       }.taskValue
     )
@@ -3013,6 +3068,8 @@ lazy val emberIntegration =
       emberTemplatesJS,
       // The handles of pictures and tables (WL11).
       emberBrowserHandles,
+      // The inspector beside the document.
+      emberBrowserInspector,
       // Add-ins and their parts as components.
       emberAddinJS,
       emberBrowserAddin,
@@ -3095,6 +3152,7 @@ lazy val emberIntegration =
           "ember-templates",
           "ember-handles",
           "ember-browser-handles",
+          "ember-browser-inspector",
           "ember-addin",
           "ember-browser-addin",
           "ember-browser-sdt"
@@ -3151,8 +3209,9 @@ lazy val emberDemo =
       emberReviewJS,
       emberReviewActionsJS,
       emberBrowserReview,
-      // The handles of pictures and tables (WL11).
+      // The handles of pictures and tables (WL11), and the inspector beside the document.
       emberBrowserHandles,
+      emberBrowserInspector,
       // The ribbon over the Word page, with a File tab that opens and saves DOCX (docs/RIBBON-PLAN.md, 6.5).
       emberRibbon,
       emberIconsJS,
@@ -3214,6 +3273,7 @@ lazy val emberDemo =
           "ember-browser-review",
           "ember-handles",
           "ember-browser-handles",
+          "ember-browser-inspector",
           "ember-ribbon",
           "ember-ribbon-core",
           "ember-icons",
@@ -4157,6 +4217,7 @@ lazy val root = Project(id = "ember-root", base = file("."))
       emberDocumentControl,
       emberBrowserReview,
       emberBrowserHandles,
+      emberBrowserInspector,
       emberBrowserAddin,
       emberBrowserSdt,
       emberRibbon,

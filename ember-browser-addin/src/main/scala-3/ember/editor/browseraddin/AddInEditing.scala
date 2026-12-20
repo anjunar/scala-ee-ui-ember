@@ -3,8 +3,7 @@ package ember.editor.browseraddin
 import ember.editor.actions.*
 import ember.editor.addin.*
 import ember.editor.core.*
-import ember.editor.documentcontrol.{DocumentEditorView, DocumentViewAddition}
-import ember.editor.html.RenderProfile
+import ember.editor.documentcontrol.*
 import ember.editor.ribbon.*
 import ember.editor.richtext.RichText
 import ember.editor.toolbar.*
@@ -13,7 +12,8 @@ import scala.collection.mutable
 
 /** The add-ins in a `DocumentEditor`, as one of its additions: the catalogue under Insert, a part's
   * settings, its frame while it is selected, a contextual tab, the add-ins' own ribbon and their
-  * panes. It works with the editor's toolbar and with a ribbon.
+  * panes. It works with the editor's toolbar and with a ribbon. In an editor with an inspector the
+  * settings of the selected part stand there and not in a dialog.
   *
   * The editor's profile has the same add-ins ([[BrowserAddIns.profile]]). An editor mounted for a
   * component (`DocumentEditor.mountFor`) gives the parts, the forms and the panes that component's
@@ -22,6 +22,8 @@ import scala.collection.mutable
 final class AddInEditing private[browseraddin] (addIns: BrowserAddIns, windows: PartWindows)
     extends EditorAddition
     with RibbonAddition
+    with InspectorAddition
+    with InspectorPanelAddition
     with DocumentViewAddition:
 
   private def words(text: ActionText): ActionText =
@@ -106,9 +108,7 @@ final class AddInEditing private[browseraddin] (addIns: BrowserAddIns, windows: 
     )
 
   private def hasForm(session: EditorSession, part: PartNode): Boolean =
-    addIns
-      .ready(part.payload)
-      .exists(_.form(new PartContext(RenderProfile.Editor, part.id, session.document)).isDefined)
+    formOf(session, part).isDefined
 
   private def insert[S](
       session: EditorSession,
@@ -208,6 +208,70 @@ final class AddInEditing private[browseraddin] (addIns: BrowserAddIns, windows: 
         all.icons ++ next.icons
       )
     }
+
+  // ---------------------------------------------------------------------------------------------
+  // The inspector
+  // ---------------------------------------------------------------------------------------------
+
+  private def ownInspectors: Vector[InspectorAddition] =
+    addIns.active.flatMap(_.ribbon).collect { case own: InspectorAddition => own }
+
+  override def inspectorItems(parts: EditorParts): Vector[ToolbarItem] =
+    ownInspectors.flatMap(_.inspectorItems(parts))
+
+  override def inspectorTexts(language: String): Map[String, String] =
+    ownInspectors.map(_.inspectorTexts(language)).foldLeft(AddInText.forLanguage(language))(_ ++ _)
+
+  /** The name of the selected part, and what can be done with it; its settings are a panel
+    * ([[inspectorPanel]]), or a button where the form needs a window. An add-in whose ribbon is an
+    * `InspectorAddition` too adds its own.
+    */
+  def inspector(parts: EditorParts): InspectorFragment =
+    val word     = words(parts.text)
+    val session  = parts.session
+    def selected = PartContexts.selected(session)
+    val own      = InspectorFragment()
+      .withSubject(
+        new InspectorSubject(
+          InspectorOrder.Thing,
+          "widgets",
+          () =>
+            selected.map(part =>
+              word("part-subject").replace("%s", addIns.registry.titleOf(part.payload.key))
+            )
+        )
+      )
+      .withSections(
+        InspectorSection("part-content", word("part-content"), InspectorOrder.Thing)(
+          InspectorLine.buttons("part-settings")
+        ).showing(selected.flatMap(formOf(session, _)).exists(form => windows.takes(form.form))),
+        InspectorSection("part-actions", word("part-actions"), InspectorOrder.Thing + 50)(
+          InspectorLine.buttons(InspectorButton("part-delete").removing)
+        ).showing(selected.isDefined)
+      )
+    ownInspectors.map(_.inspector(parts)).foldLeft(own) { (all, next) =>
+      new InspectorFragment(all.sections ++ next.sections, all.subjects ++ next.subjects)
+    }
+
+  /** The form of the selected part. */
+  def inspectorPanel(editor: DocumentEditor): Option[InspectorPanel] =
+    val session = editor.session
+    for
+      part <- PartContexts.selected(session)
+      form <- formOf(session, part)
+      if !windows.takes(form.form)
+    yield
+      val word = words(editor.options.text)
+      new InspectorPanel(
+        "part-content",
+        part.id.value,
+        word("part-content"),
+        InspectorOrder.Thing,
+        new PartPanel(_, editor, addIns, part.id, word)
+      )
+
+  private def formOf(session: EditorSession, part: PartNode): Option[OpenForm[?]] =
+    OpenForm.of(addIns, session, part)
 
   // ---------------------------------------------------------------------------------------------
   // The view

@@ -1,6 +1,7 @@
 package ember.editor.integration
 
-import ember.editor.actions.{ActionText, DocumentViewOption, RibbonOptions}
+import ember.editor.actions.*
+import ember.editor.browserinspector.BrowserInspector
 import ember.editor.browsersdt.PageEditing
 import ember.editor.core.*
 import ember.editor.document.DocumentProfile
@@ -84,7 +85,8 @@ object RegionFixtures:
       container: dom.Element,
       language: String = "de",
       ribbon: Boolean = true,
-      design: Boolean = true
+      design: Boolean = true,
+      inspector: Boolean = false
   ): String =
     dispose()
     val page = Regions
@@ -106,7 +108,8 @@ object RegionFixtures:
         text = ActionText.forLanguage(language),
         view = DocumentViewOption.FlowOnly,
         profile = profile,
-        additions = PageEditing +: chrome,
+        additions = (PageEditing +: chrome) ++
+          (if inspector then Vector(RegionFixtures.Near, new BrowserInspector()) else Vector.empty),
         name = "Seite"
       )
     ) match
@@ -119,6 +122,18 @@ object RegionFixtures:
   def dispose(): Unit =
     if editor != null then editor.dispose()
     editor = null
+
+  /** A section of its own with a command the section of the region has too. */
+  private object Near extends EditorAddition with InspectorAddition:
+    def inspector(parts: EditorParts): InspectorFragment = new InspectorFragment().withSections(
+      InspectorSection("near", "Nahe", InspectorOrder.Around - 10)(
+        InspectorLine.buttons("region-up")
+      ).showing(
+        RegionNode
+          .atCaret(parts.session.document, parts.session.selection)
+          .exists(_.key.value == "more")
+      )
+    )
 
   private def page: Document = editor.session.document
 

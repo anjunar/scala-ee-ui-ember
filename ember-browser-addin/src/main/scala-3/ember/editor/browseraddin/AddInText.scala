@@ -12,6 +12,10 @@ object AddInText:
     ("part-delete", "Delete", "Löschen"),
     ("part-tab", "Add-in", "Add-in"),
     ("part-group", "Add-in", "Add-in"),
+    // The inspector: what is selected, and its sections.
+    ("part-subject", "Add-in “%s”", "Add-in „%s“"),
+    ("part-content", "Content", "Inhalt"),
+    ("part-actions", "Actions", "Aktionen"),
     ("pane-group", "Panes", "Bereiche"),
     ("pane-close", "Close pane", "Bereich schließen"),
     ("no-part", "No add-in is selected.", "Es ist kein Add-in ausgewählt."),

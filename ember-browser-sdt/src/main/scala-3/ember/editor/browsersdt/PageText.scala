@@ -7,8 +7,11 @@ object PageText:
 
   private val entries: Vector[(String, String, String)] = Vector(
     ("regions", "Content", "Inhalte"),
+    ("region", "This content", "Dieser Inhalt"),
     ("region-insert", "New content", "Neuer Inhalt"),
     ("region-place", "Place content", "Inhalt platzieren"),
+    ("region-up", "Move up", "Nach oben"),
+    ("region-down", "Move down", "Nach unten"),
     ("region-split", "Split", "Teilen"),
     ("region-join", "Join with next", "Mit dem nächsten verbinden"),
     ("region-release", "Back to other content", "Zu den übrigen Inhalten"),
@@ -39,6 +42,11 @@ object PageText:
     ),
     ("region-returned-keep", "Keep", "Behalten"),
     ("region-returned-delete", "Delete", "Löschen"),
+    // Shorter in the inspector's narrow pane.
+    ("inspector.region-join", "Join with next", "Mit nächstem verbinden"),
+    ("inspector.region-release", "To other content", "Zu den übrigen"),
+    ("inspector.region-hide", "Hide here", "Hier ausblenden"),
+    ("inspector.region-delete", "Delete everywhere", "Überall löschen"),
     // The ribbon's help lines, by the form of their key.
     (
       "tip.region-insert",
@@ -49,6 +57,16 @@ object PageText:
       "tip.region-place",
       "Put a piece of the page's content here on this device.",
       "Einen Inhalt der Seite auf diesem Gerät hierhin setzen."
+    ),
+    (
+      "tip.region-up",
+      "Put this content in front of what stands above it, on this device.",
+      "Diesen Inhalt auf diesem Gerät vor das setzen, was über ihm steht."
+    ),
+    (
+      "tip.region-down",
+      "Put this content behind what stands below it, on this device.",
+      "Diesen Inhalt auf diesem Gerät hinter das setzen, was unter ihm steht."
     ),
     (
       "tip.region-split",

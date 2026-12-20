@@ -43,6 +43,7 @@ private[browseraddin] object AddInStyles:
     ".ember-part-fields{display:contents}",
     // One problem per line.
     ".ember-part-dialog .ember-dialog-error{white-space:pre-line}",
+    ".ember-part-panel__problems{white-space:pre-line;margin:0}",
     s"$editor.ember-part-side{display:grid;column-gap:.5rem;align-items:start;" +
       "grid-template-columns:minmax(0,1fr) var(--ember-part-pane-width,20rem)}",
     s"$editor.ember-part-side>*{grid-column:1/-1}",

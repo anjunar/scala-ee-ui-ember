@@ -218,7 +218,8 @@ final class FxRibbonDialogSpec extends AnyFunSuite:
           "row-rule"      -> "at-least",
           "row-break"     -> "true",
           "column-width"  -> "",
-          "cell-vertical" -> "top"
+          "cell-vertical" -> "top",
+          "cell-shading"  -> "none"
         )
       )
       // Nothing changed, nothing done: no step for undo.
@@ -238,7 +239,8 @@ final class FxRibbonDialogSpec extends AnyFunSuite:
         "row-rule"      -> "exactly",
         "row-break"     -> "false",
         "column-width"  -> "3 cm",
-        "cell-vertical" -> "center"
+        "cell-vertical" -> "center",
+        "cell-shading"  -> "#ffc000"
       )
       changed.foreach(f.fill(_, _))
       f.applyDialog()

@@ -9,8 +9,16 @@ import ember.editor.core.EditorError
   * The editor opens the settings in a modal dialog, over which nothing else of the page can stand.
   * A form that opens a window itself, to crop a picture in or to choose a date, therefore needs one
   * of the application's, and an application may want its own for every form.
+  *
+  * In an editor with an inspector the form stands in that, and there is neither dialog nor window,
+  * but for a form the application takes for itself.
   */
 trait PartWindows:
+
+  /** Whether this form belongs into a window of the application although the editor has an
+    * inspector: one that needs more width than a pane has. [[open]] then opens it.
+    */
+  def takes(form: PartForm[?]): Boolean = false
 
   /** Opens the settings in a window of the application and answers how it is closed; `None` leaves
     * them to the editor's dialog.

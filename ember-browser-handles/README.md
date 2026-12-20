@@ -22,7 +22,7 @@ This is part of phase WL11 of [the Word-level plan](../docs/WORD-LEVEL-PLAN.md) 
 | Type | Role |
 | --- | --- |
 | `BrowserHandles` | The `EditorAddition` and `DocumentViewAddition` an application hands to `DocumentEditorOptions.additions`: its commands as a toolbar group, and on the editor's view the handles |
-| `MenuHost` | Where a context menu shows: `MenuHost.native`, the page's own popup, by default; an application may pass its own, a menu of its UI library, to `BrowserHandles` |
+| `MenuHost` | Where a context menu shows: `MenuHost.native`, the page's own popup, by default, `MenuHost.withIcons` with the drawings of an icon set; an application may pass its own, a menu of its UI library, to `BrowserHandles` |
 
 Nothing is written into the editor's DOM: the handles stand in a layer of `position: fixed` at the end of the page's
 body (`data-ember-handles`), clipped to the part of the window the editor shows, drawn again after a change, a
@@ -31,6 +31,12 @@ edit. The handles are buttons with names a screen reader reads, and every gestur
 ([`HandleKeys`](../ember-handles/README.md)); Shift+F10 and the menu key open the context menu at the picture or the
 caret. A context menu shows where the spelling menu did not take the event; with Shift the right button gives the
 browser's own menu, with its spelling suggestions. `--ember-handle` sets the handles' colour.
+
+In an editor with an inspector ([`ember-browser-inspector`](../ember-browser-inspector/README.md)) the menus are short:
+cut, copy and paste beside each other, the commands used most, and "Open in Inspector". An add-in's part has one too,
+and text keeps the browser's own. `--ember-menu-panel`, `-ink`, `-line`, `-hover`, `-danger` and `-focus` set the
+colours. A `MenuHost` of an application draws them once it overrides `showShort`; until then it gets their entries under
+each other.
 
 ## Example
 

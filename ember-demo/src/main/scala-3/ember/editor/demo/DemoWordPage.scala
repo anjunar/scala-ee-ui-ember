@@ -8,10 +8,11 @@ import com.anjunar.scalaee.ui.html.ClassDsl.classes
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
-import ember.editor.actions.{ActionText, DocumentViewOption, RibbonOptions}
+import ember.editor.actions.{ActionText, DocumentViewOption, InspectorOptions, RibbonOptions}
 import ember.editor.demo.word.{WordFile, WordSample}
 import ember.editor.browseraddin.BrowserAddIns
-import ember.editor.browserhandles.BrowserHandles
+import ember.editor.browserhandles.{BrowserHandles, MenuHost}
+import ember.editor.browserinspector.BrowserInspector
 import ember.editor.browserreview.BrowserReview
 import ember.editor.document.DocumentProfile
 import ember.editor.documentcontrol.{DocumentEditor, DocumentEditorOptions}
@@ -76,11 +77,13 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
       Rendering.afterHydration(mount(element))(using this)
       own(dark.observe(_ => theme()))
 
-  // The ribbon wears the demo's theme.
+  // The ribbon and the inspector wear the demo's theme.
   private def theme(): Unit =
-    Option(editor)
-      .flatMap(EditorRibbon.of)
-      .foreach(_.theme = if dark.get then RibbonTheme.Dark else RibbonTheme.Light)
+    val theme = if dark.get then RibbonTheme.Dark else RibbonTheme.Light
+    Option(editor).foreach { editor =>
+      EditorRibbon.of(editor).foreach(_.theme = theme)
+      BrowserInspector.of(editor).foreach(_.theme = theme)
+    }
 
   private val file = WordFile.addition(
     () => DemoWordFiles.choose(open),
@@ -168,7 +171,9 @@ object DemoWordPage:
       new AutoCorrectAddition(WordSample.autoCorrect),
       new TemplateAddition(),
       // The handles of pictures and tables, and their context menus (WL11).
-      new BrowserHandles(),
+      new BrowserHandles(MenuHost.withIcons(WordFile.icons)),
+      // The pane with everything there is to set about the selection.
+      new BrowserInspector(InspectorOptions().withIcons(WordFile.icons)),
       // The example add-in: its parts under Insert, their settings and its pane.
       addIns.editing,
       EditorRibbon.addition(

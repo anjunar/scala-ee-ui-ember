@@ -38,6 +38,12 @@ In the editor a part is inserted from the gallery under Insert; one whose settin
 asks for them at once. A click selects it, a double click or Enter opens its settings, Delete removes it. Every change
 is one step of the history.
 
+In an editor with an inspector ([`ember-browser-inspector`](../ember-browser-inspector/README.md)) the same form stands in
+its pane as soon as a part is selected, and no dialog opens: a choice is taken over at once, a text with Enter, Tab or
+when the author goes on, and what the part refuses stays in the form with the reason below it. A form hears
+`PartForm.placed()` there and not `shown()`: it must not take the focus. An application whose window does more than show
+a form says so with `PartWindows.takes`; its settings keep opening in that window, from a button in the pane.
+
 ## Example
 
 ```scala

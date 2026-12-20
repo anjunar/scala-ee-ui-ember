@@ -243,6 +243,13 @@ private[sdt] object RegionEditing:
         case _                                => true
       }
 
+  def shift(scope: TransformScope, move: RegionMove): CommandResult =
+    answer(
+      isPage(scope) && RegionPlaces
+        .moved(scope.document, scope.selection, move)
+        .exists(scope.move(_, _, _).isRight)
+    )
+
   def release(scope: TransformScope, key: RegionKey, generator: NodeIdGenerator): CommandResult =
     val known = places(scope, key).filter(
       RegionPlaces.stateOf(scope.document, _) != RegionState.InRest

@@ -1,7 +1,7 @@
 package ember.editor.languages
 
 import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nResolver, MessageCatalog}
-import ember.editor.actions.{ActionText, RibbonText}
+import ember.editor.actions.{ActionText, InspectorText, RibbonText}
 import ember.editor.autocorrect.AutoCorrectLabels
 import ember.editor.control.EditorMessages
 import ember.editor.handles.HandleText
@@ -17,6 +17,7 @@ final class EditorLanguageSpec extends AnyFunSuite with Matchers:
   private val german: Map[String, String] =
     Vector(
       RibbonText.German,
+      InspectorText.German,
       PageText.German,
       StoryText.German,
       MailingsText.German,

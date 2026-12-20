@@ -335,3 +335,45 @@ final class HandleEditsSpec extends AnyFunSuite with Matchers:
     menu.last.run() shouldBe Right(())
     opened shouldBe Vector("alt-text")
   }
+
+  test("the menu of an editor with an inspector is short: what runs now, and the way to the rest") {
+    var ran                                                        = Vector.empty[String]
+    def action(id: String, label: String, enabled: Boolean = true) = ToolbarAction(
+      id,
+      label,
+      () => CommandState(enabled, Some("true")),
+      () =>
+        ran :+= id
+        Right(())
+    )
+    val items = Vector(
+      action("cut", "Cut", enabled = false),
+      action("copy", "Copy"),
+      action("insert-row-below", "Below"),
+      action("insert-column-right", "Right", enabled = false),
+      action("delete-row", "Delete")
+    )
+    val rest = MenuEntry("open-inspector", "Open in Inspector")
+    val menu = ContextMenus.short(
+      ContextMenus.shortTable,
+      items,
+      _ => Right(()),
+      Map("insert-row-below" -> "Insert row below"),
+      rest -> "tune"
+    )
+    // The row keeps its places, whatever can be run; a line that cannot be run says nothing.
+    menu.row.map(entry => (entry.id, entry.enabled)) shouldBe Vector("cut" -> false, "copy" -> true)
+    menu.lines.map(_.label) shouldBe Vector("Insert row below", "Delete", "", "Open in Inspector")
+    menu.lines.exists(_.checked) shouldBe false
+    menu.lines(1).run() shouldBe Right(())
+    ran shouldBe Vector("delete-row")
+    menu.removing("delete-row") shouldBe true
+    menu.icons("open-inspector") shouldBe "tune"
+    menu.entries.map(_.id) shouldBe
+      Vector("cut", "copy", "-", "insert-row-below", "delete-row", "-", "open-inspector")
+    // Of a thing that has no command of its own there is the way to the inspector alone.
+    ContextMenus
+      .short(Vector.empty, Vector.empty, _ => Right(()), Map.empty, rest -> "tune")
+      .entries
+      .map(_.id) shouldBe Vector("open-inspector")
+  }

@@ -207,6 +207,32 @@ final class PageRulesSpec extends AnyFlatSpec with Matchers:
     phone.words(RegionRestNode.fixedId) shouldBe "Title|First|Second|More text|Added"
   }
 
+  "Moving a region" should "change places with its neighbours, up to the first and the rest" in {
+    val page    = editor(all, headline("title"), placed("intro"), placed("more"), rest)
+    val content = page.split._2
+    page.caret("More", 2)
+    def possible(move: RegionMove) = RegionMove.isPossible(page.page, page.session.selection, move)
+    possible(RegionMove.Down) shouldBe false
+    page.run(RegionCommands.Move, RegionMove.Down) shouldBe CommandResult.Pass
+    page.run(RegionCommands.Move, RegionMove.Up) shouldBe CommandResult.Handled
+    page.outline shouldBe "heading<title[Title]> more[More] intro[First Second] rest()"
+    // The caret stays in it, and with it goes the line it stands in.
+    page.run(RegionCommands.Move, RegionMove.Up) shouldBe CommandResult.Handled
+    possible(RegionMove.Up) shouldBe false
+    page.caret("Title", 1)
+    page.run(RegionCommands.Move, RegionMove.Down) shouldBe CommandResult.Handled
+    page.outline shouldBe "more[More] intro[First Second] heading<title[Title]> rest()"
+    page.split._2 shouldBe content
+  }
+
+  it should "stay in its cell, and leave the rest in the order of the content" in {
+    val page = editor(all, headline("title"), columns("t", placed("intro"), empty("b")), rest)
+    page.caret("First", 1)
+    page.run(RegionCommands.Move, RegionMove.Up) shouldBe CommandResult.Pass
+    page.caret("More", 1)
+    page.run(RegionCommands.Move, RegionMove.Up) shouldBe CommandResult.Pass
+  }
+
   "Placing a region of text between blocks" should "give it a line" in {
     val page = editor(all, rest)
     page.run(RegionCommands.Place, RegionTarget(keyed("title"), root, 0))

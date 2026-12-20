@@ -444,22 +444,24 @@ test('an add-in: a notice is inserted, set, copied and deleted', async ({ page }
   await tab(page, 'Einfügen').click()
   await choose(page, 'part-insert', 'Hinweis')
 
-  // A notice without words asks for them.
-  const dialog = page.locator('dialog.ember-part-dialog')
-  await expect(dialog).toBeVisible()
-  await dialog.getByLabel('Titel').fill('Frist')
-  await dialog.getByLabel('Art').selectOption('warning')
-  await dialog.getByLabel('Text').fill('Bis Freitag.')
-  await dialog.getByRole('button', { name: 'OK' }).click()
+  // A notice without words asks for them: its settings stand in the inspector beside the pages, and show at once.
+  const inspector = page.locator('.word-host .ember-inspector')
+  await expect(inspector.locator('.ember-inspector__subject')).toContainText('Hinweis')
+  await expect(page.locator('dialog.ember-part-dialog')).toHaveCount(0)
+  await inspector.getByLabel('Titel').fill('Frist')
+  await inspector.getByLabel('Art').selectOption('warning')
+  await inspector.getByLabel('Text').fill('Bis Freitag.')
+  await inspector.getByLabel('Text').press('Tab')
   await expect(notices).toHaveCount(1)
   await expect(notices).toContainText('Achtung')
   await expect(notices).toContainText('Bis Freitag.')
 
-  // The selected part has its tab and its bar; the settings open again with the part's values.
+  // The selected part has its tab and its bar, which leads to the settings with the part's values.
   await page.locator('.ember-part-bar [data-part-action="settings"]').click()
-  await expect(dialog.getByLabel('Titel')).toHaveValue('Frist')
-  await dialog.getByLabel('Titel').fill('Neue Frist')
-  await dialog.getByRole('button', { name: 'OK' }).click()
+  await expect(inspector.getByLabel('Titel')).toBeFocused()
+  await expect(inspector.getByLabel('Titel')).toHaveValue('Frist')
+  await inspector.getByLabel('Titel').fill('Neue Frist')
+  await inspector.getByLabel('Titel').press('Enter')
   await expect(notices).toContainText('Neue Frist')
 
   // A pane with ready notices puts one in beside it.

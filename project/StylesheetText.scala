@@ -3,21 +3,27 @@ import sbt.*
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
-/** Writes `ember-ribbon.css` as a Scala string, `RibbonCss.text`, so that the ribbon can put it into the page
-  * without a request and the file stays the one source of it: an application with a strict content security policy
-  * links the same file from the jar. Without its comments and its indentation, which only a reader needs.
+/** Writes a stylesheet, such as `ember-ribbon.css`, as a Scala string, `RibbonCss.text`, so that its module can put it
+  * into the page without a request and the file stays the one source of it: an application with a strict content
+  * security policy links the same file from the jar. Without its comments and its indentation, which only a reader
+  * needs.
   */
-object RibbonStylesheet {
+object StylesheetText {
 
-  def generate(css: File, target: File): Seq[File] = {
-    val out  = target / "ember" / "editor" / "ribbon" / "RibbonCss.scala"
+  /** @param in
+    *   the last part of the package, `ember.editor.<in>`, which alone sees the object
+    * @param name
+    *   the object's name
+    */
+  def generate(css: File, target: File, in: String, name: String): Seq[File] = {
+    val out  = target / "ember" / "editor" / in / s"$name.scala"
     val text = small(new String(Files.readAllBytes(css.toPath), StandardCharsets.UTF_8))
     if (text.contains("\"\"\"") || text.contains("\\u")) sys.error(s"${css.getName} cannot be written as a string.")
     val source =
-      s"""package ember.editor.ribbon
+      s"""package ember.editor.$in
          |
          |/** The text of `ember-ribbon.css`, generated from it by the build. */
-         |private[ribbon] object RibbonCss:
+         |private[$in] object $name:
          |
          |  val text: String = \"\"\"$text\"\"\"
          |""".stripMargin

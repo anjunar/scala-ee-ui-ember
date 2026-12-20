@@ -65,7 +65,12 @@ object HandleText:
     ("row-height-handle", "Row height", "Zeilenhöhe"),
     ("insert-row-here", "Insert a row here", "Hier eine Zeile einfügen"),
     ("insert-column-here", "Insert a column here", "Hier eine Spalte einfügen"),
-    ("context-menu", "Context menu", "Kontextmenü")
+    ("context-menu", "Context menu", "Kontextmenü"),
+    // The short menu of an editor with an inspector
+    ("menu.insert-row-below", "Insert row below", "Zeile darunter einfügen"),
+    ("menu.insert-column-right", "Insert column right", "Spalte rechts einfügen"),
+    ("menu.delete-row", "Delete row", "Zeile löschen"),
+    ("menu.open-inspector", "Open in the inspector", "Im Inspector öffnen")
   )
 
   /** The entries in `language`, a tag such as `de` or `en-GB`; English for any other. */

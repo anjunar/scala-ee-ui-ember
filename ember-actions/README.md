@@ -84,6 +84,7 @@ sections 5, 6 and 16); [`ember-ribbon`](../ember-ribbon/README.md) and
 | --- | --- |
 | `DocumentRibbon.word`, `.mail` | The definition: Word's seven tabs and the contextual ones as far as the editor's own items go, and the one tab of a mail composer |
 | `DocumentRibbon.FileTab`, `.onFileTab` | The File tab, which Word has before Home and the editor's own definition has not: the first module or application that puts a group on it makes it (the templates and the AutoCorrect options do), the others join by its id, `file` |
+| `InspectorAddition` | What an `EditorAddition` adds to an inspector, the pane with every field of what is selected: sections that name items and the fields of their dialogs by id. `DocumentInspector.word` has the ones every document has, `InspectorSetup` binds them, all of it headless |
 | `RibbonAddition` | What an `EditorAddition` adds to a ribbon: items of its own, their words, a fragment that places items. The page module's and the review's additions are such |
 | `EditorParts` | What such items are made from: the session, the actions, the words, the shell, the profile's link and media policies |
 | `RibbonOptions` | What an application says of its ribbon: icons, fragments, a last word over the definition, the state to start with and to store, the theme, the mode (`Auto`, the classic ribbon from 960 px of its own width, the single line below; or fixed) and the density |

@@ -198,6 +198,8 @@ object RibbonText:
     ("cell-vertical-top", "Top", "Oben"),
     ("cell-vertical-center", "Center", "Zentriert"),
     ("cell-vertical-bottom", "Bottom", "Unten"),
+    ("cell-shading", "Shading", "Schattierung"),
+    ("cell-shading-none", "None", "Keine"),
     // The swatches
     ("colour-ink", "Ink", "Tinte"),
     ("colour-clay", "Clay", "Ton"),

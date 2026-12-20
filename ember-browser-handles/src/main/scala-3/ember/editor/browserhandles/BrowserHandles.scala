@@ -3,7 +3,7 @@ package ember.editor.browserhandles
 import ember.editor.actions.{EditorParts, ShellActions}
 import ember.editor.browser.Shortcut
 import ember.editor.core.*
-import ember.editor.documentcontrol.{DocumentEditorView, DocumentViewAddition}
+import ember.editor.documentcontrol.*
 import ember.editor.handles.*
 import ember.editor.input.WriteIntent
 import ember.editor.page.PageView
@@ -23,6 +23,9 @@ import scala.scalajs.js
   * written into the editor's DOM: the handles stand in a layer of the page's body over it, and
   * every gesture is an edit of the document in one step of history ([[PictureEdits]],
   * [[TableEdits]]).
+  *
+  * In an editor with an inspector the context menus are short ([[ShortMenu]]): what one needs most,
+  * and a line that leads into the inspector, where everything else stands.
   */
 class BrowserHandles(menus: MenuHost = MenuHost.native)
     extends HandleAddition
@@ -101,27 +104,10 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
   def element(tag: String = "div"): dom.HTMLElement =
     owner.createElement(tag).asInstanceOf[dom.HTMLElement]
 
-  /** The part of the window the surface shows: its box, cut by every scrolling box around it. One
-    * that is fixed to the window is the last: what it stands in does not cut it.
-    */
+  /** The part of the window the surface shows ([[ViewLayer.visible]]). */
   def visible: (Double, Double, Double, Double) =
-    val box                        = surface.getBoundingClientRect()
-    var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
-    var around: dom.Element        = surface.parentNode match
-      case element: dom.Element => element
-      case _                    => null
-    while around != null && around != owner.body do
-      val style = owner.defaultView.getComputedStyle(around)
-      if style.overflowX != "visible" || style.overflowY != "visible" then
-        val cut = around.getBoundingClientRect()
-        left = math.max(left, cut.left)
-        top = math.max(top, cut.top)
-        right = math.min(right, cut.right)
-        bottom = math.min(bottom, cut.bottom)
-      around = around.parentNode match
-        case element: dom.Element if style.position != "fixed" => element
-        case _                                                 => null
-    (left, top, math.max(left, right), math.max(top, bottom))
+    val box = ViewLayer.visible(surface)
+    (box.left, box.top, box.right, box.bottom)
 
   /** The elements that show node `id` in the surface. */
   def elementsOf(id: NodeId): Vector[dom.Element] =
@@ -150,6 +136,26 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
       .map(announcing)
     if entries.nonEmpty then
       menus.show(owner, x, y, text("context-menu"), entries, () => editor.focus()): Unit
+
+  /** Opens the short menu with the lines `ids` at the client point `(x, y)`. */
+  private def shortMenu(inspector: EditorInspector, ids: Vector[String], x: Double, y: Double) =
+    val open = MenuEntry(
+      "open-inspector",
+      text("menu.open-inspector"),
+      run = () =>
+        inspector.show(focus = true)
+        Right(())
+    )
+    val menu = ContextMenus
+      .short(
+        ids,
+        inspector.items,
+        id => editor.showDialog(id),
+        ContextMenus.shortTable.map(id => id -> text(s"menu.$id")).toMap,
+        open -> "view_sidebar"
+      )
+      .map(announcing)
+    menus.showShort(owner, x, y, text("context-menu"), menu, () => editor.focus()): Unit
 
   private def announcing(entry: MenuEntry): MenuEntry =
     entry.copy(
@@ -188,16 +194,32 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
   // Shift the browser's own, with its spelling suggestions (D-WL273).
   listen[dom.MouseEvent](shown.container, "contextmenu", capture = false) { event =>
     if !event.defaultPrevented && !event.shiftKey && available then
-      pictureHandles.pictureAt(event.target).foreach(selectNode)
-      if pictureHandles.selected.isEmpty then shown.selection.importPendingNative()
-      ids.foreach { ids =>
+      // A press beside a picture that is still selected is about what it fell on.
+      pictureHandles.pictureAt(event.target) match
+        case Some(id) => selectNode(id)
+        case None     =>
+          shown.selection.importPendingNative()
+          caretAt(event)
+      menuHere.foreach { open =>
         event.preventDefault()
         val (x, y) =
           if event.clientX == 0 && event.clientY == 0 then anchorPoint
           else (event.clientX, event.clientY)
-        menu(ids, x, y)
+        open(x, y)
       }
   }
+
+  // Firefox leaves anything but a caret selected when the right button is pressed elsewhere: a
+  // picture stays selected, and the menu would be about that.
+  private def caretAt(event: dom.MouseEvent): Unit =
+    val beside = event.target match
+      case target: dom.Node => thing.exists(id => !elementsOf(id).exists(_.contains(target)))
+      case _                => false
+    if beside then
+      editor.pointAt(event.clientX, event.clientY).foreach { point =>
+        if session.update(_.select(RangeSelection(point, point)): Unit).isRight then
+          writeSelection()
+      }
 
   // Shift+F10 and the menu key: the same menu, at the picture or the caret.
   listen[dom.KeyboardEvent](surface, "keydown", capture = true) { event =>
@@ -206,26 +228,40 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
       val opens = chord.key == "ContextMenu" ||
         (chord.key == "F10" && chord.shift && !chord.primary && !chord.alt)
       if opens then
-        ids.foreach { ids =>
+        menuHere.foreach { open =>
           event.preventDefault()
           event.stopPropagation()
           val (x, y) = anchorPoint
-          menu(ids, x, y)
+          open(x, y)
         }
       else if pictureHandles.key(event) then
         event.preventDefault()
         event.stopPropagation()
   }
 
-  private def ids: Option[Vector[String]] =
-    if pictureHandles.selected.isDefined then Some(ContextMenus.picture)
-    else
-      Option.when(Tables.contextAt(session.document, session.selection).isDefined)(
-        ContextMenus.table
-      )
+  // The menu of what is selected; none where the browser's own has more to say, as in a text.
+  private def menuHere: Option[(Double, Double) => Unit] =
+    def inTable = Tables.contextAt(session.document, session.selection).isDefined
+    editor.inspector match
+      case Some(inspector) =>
+        val ids =
+          if pictureHandles.selected.isDefined then Some(ContextMenus.shortPicture)
+          else if inTable then Some(ContextMenus.shortTable)
+          else thing.map(_ => ContextMenus.shortThing)
+        ids.map(ids => shortMenu(inspector, ids, _, _))
+      case None =>
+        val ids =
+          if pictureHandles.selected.isDefined then Some(ContextMenus.picture)
+          else Option.when(inTable)(ContextMenus.table)
+        ids.map(ids => menu(ids, _, _))
+
+  // Anything that is selected as a whole, such as an add-in's part.
+  private def thing: Option[NodeId] = session.selection.collect {
+    case nodes: NodeSelection if nodes.nodes.size == 1 => nodes.nodes.head
+  }
 
   private def anchorPoint: (Double, Double) =
-    pictureHandles.center.getOrElse {
+    pictureHandles.center.orElse(thing.flatMap(middle)).getOrElse {
       val native = owner.defaultView.getSelection()
       if native != null && native.rangeCount > 0 then
         val box = native.getRangeAt(0).getBoundingClientRect()
@@ -234,6 +270,17 @@ private[browserhandles] final class HandleLayer(val shown: DocumentEditorView, m
         val (left, top, _, _) = visible
         (left + 16, top + 16)
     }
+
+  // The middle of what the surface shows of a node.
+  private def middle(id: NodeId): Option[(Double, Double)] = elementsOf(id).headOption.map {
+    element =>
+      val box                        = element.getBoundingClientRect()
+      val (left, top, right, bottom) = visible
+      (
+        (math.max(left, box.left) + math.min(right, box.right)) / 2,
+        (math.max(top, box.top) + math.min(bottom, box.bottom)) / 2
+      )
+  }
 
   redraw()
 

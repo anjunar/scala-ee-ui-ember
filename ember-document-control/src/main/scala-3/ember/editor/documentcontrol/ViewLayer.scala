@@ -103,36 +103,23 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
     element.style.left = s"${left}px"
     element.style.top = s"${top}px"
 
-  /** The part of the window that shows the document: the surface's box, cut by every scrolling box
-    * around it. A box that is fixed to the window, as an editor over a whole page is, is the last
-    * of them: what it stands in does not cut it.
+  /** The part of the window that shows the document ([[ViewLayer.visible]]). */
+  protected def visible: ViewLayer.Box = ViewLayer.visible(surface)
+
+  /** Shows of the layer what lies over the visible part, and `above` pixels more on its top. The
+    * room above is there only while the document's own upper edge is in sight: scrolled, it lies
+    * over the document, or over the commands above it.
     */
-  protected def visible: ViewLayer.Box =
-    val box                        = surface.getBoundingClientRect()
-    var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
-    var around                     = parentOf(surface)
-    while around.exists(_ ne owner.body) do
-      around = around.flatMap { element =>
-        val style = owner.defaultView.getComputedStyle(element)
-        if style.overflowX != "visible" || style.overflowY != "visible" then
-          val cut = element.getBoundingClientRect()
-          left = math.max(left, cut.left)
-          top = math.max(top, cut.top)
-          right = math.min(right, cut.right)
-          bottom = math.min(bottom, cut.bottom)
-        if style.position == "fixed" then None else parentOf(element)
-      }
-    ViewLayer.Box(left, top, math.max(left, right), math.max(top, bottom))
-
-  private def parentOf(element: dom.Element): Option[dom.Element] = element.parentNode match
-    case parent: dom.Element => Some(parent)
-    case _                   => None
-
-  /** Shows of the layer what lies over the visible part, and `above` pixels more on its top. */
   protected def cutTo(box: ViewLayer.Box, above: Double): Unit =
-    root.style.clipPath = s"polygon(${box.left}px ${box.top - above}px, " +
-      s"${box.right}px ${box.top - above}px, ${box.right}px ${box.bottom}px, " +
-      s"${box.left}px ${box.bottom}px)"
+    val top = box.top - roomAbove(box, above)
+    root.style.clipPath = s"polygon(${box.left}px ${top}px, ${box.right}px ${top}px, " +
+      s"${box.right}px ${box.bottom}px, ${box.left}px ${box.bottom}px)"
+
+  /** How much of `above` there is over the visible part `box`. */
+  protected def roomAbove(box: ViewLayer.Box, above: Double): Double =
+    // A surface that scrolls itself stays where it is, and what it shows goes up.
+    if surface.scrollTop > 0.5 || box.top > surface.getBoundingClientRect().top + 0.5 then 0
+    else above
 
   keep(session.onCommit(_ => redraw()))
   listen[dom.Event](owner, "scroll", capture = true)(_ => redraw())
@@ -160,3 +147,48 @@ object ViewLayer:
 
   /** A box in the window, in pixels. */
   final case class Box(left: Double, top: Double, right: Double, bottom: Double)
+
+  /** The part of the window that shows an editor's surface: its box, cut by every scrolling box
+    * around it, and by what the editor itself lays over it -- commands and a status bar that stay
+    * in sight while the page scrolls, an inspector from below. A box that is fixed to the window,
+    * as an editor over a whole page is, is the last of them: what it stands in does not cut it.
+    */
+  def visible(surface: dom.Element): Box =
+    val document                   = surface.ownerDocument.asInstanceOf[dom.HTMLDocument]
+    val window                     = document.defaultView
+    val box                        = surface.getBoundingClientRect()
+    var (left, top, right, bottom) = (box.left, box.top, box.right, box.bottom)
+
+    var around = parentOf(surface)
+    while around.exists(_ ne document.body) do
+      around = around.flatMap { element =>
+        val style = window.getComputedStyle(element)
+        if style.overflowX != "visible" || style.overflowY != "visible" then
+          val cut = element.getBoundingClientRect()
+          left = math.max(left, cut.left)
+          top = math.max(top, cut.top)
+          right = math.min(right, cut.right)
+          bottom = math.min(bottom, cut.bottom)
+        if style.position == "fixed" then None else parentOf(element)
+      }
+
+    for
+      editor <- parentOf(surface).toVector
+      over   <- editor.children.toVector.filterNot(_ eq surface) ++
+        editor.querySelectorAll(":scope > .ember-document-editor__inspector > *").toVector
+      if Set("sticky", "fixed")(window.getComputedStyle(over).position)
+      cut = over.getBoundingClientRect()
+      // Not what stands beside the document.
+      if cut.height > 0 &&
+        math.min(right, cut.right) - math.max(left, cut.left) > (right - left) / 2
+    do
+      // In the upper half of what the window shows, or in the lower.
+      val middle = (math.max(top, 0) + math.min(bottom, window.innerHeight)) / 2
+      if cut.top + cut.height / 2 < middle then top = math.max(top, cut.bottom)
+      else bottom = math.min(bottom, cut.top)
+
+    Box(left, top, math.max(left, right), math.max(top, bottom))
+
+  private def parentOf(element: dom.Element): Option[dom.Element] = element.parentNode match
+    case parent: dom.Element => Some(parent)
+    case _                   => None
