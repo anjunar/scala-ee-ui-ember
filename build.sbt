@@ -3401,6 +3401,8 @@ lazy val fxSettings = Seq(
   },
   // The suites start the JavaFX toolkit: never in the sbt server, and with a display only (they cancel without).
   Test / fork := true,
+  // One suite after the other: two windows at once take the focus from each other, and with it every open popup.
+  Test / testForkedParallel := false,
   Test / javaOptions += "--enable-native-access=ALL-UNNAMED"
 )
 

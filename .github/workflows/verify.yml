@@ -27,7 +27,8 @@ jobs:
       - name: Formatierung
         run: sbt --server scalafmtCheckAll
       - name: Tests
-        run: sbt --server "Test/testOnly *"
+        # Jede Portion in einem eigenen sbt-Server: Der Scala.js-Linker füllt sonst dessen Speicher.
+        run: node tools/test-in-portions.mjs
       - name: Belegpruefung testen
         run: node --test tools/test/*.test.mjs
       - name: Aufgeloeste Modul- und Publish-Grenzen
