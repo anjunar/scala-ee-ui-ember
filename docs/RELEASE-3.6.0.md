@@ -19,13 +19,14 @@ checks below again.
 
 ## Checks
 
-On 2026-12-19, on this commit's sources, on Windows 11:
+On 2026-12-20, on the sources of `aa713c2`, on Windows 11:
 
-* Every test of the 132 projects, both rows and the JavaFX suites: 6,148 passed, none failed, one cancelled as before
-  (the page timing run, which wants its switch).
+* Every test of the 132 projects, both rows and the JavaFX suites: 6,196 passed, none failed, one cancelled as before
+  (the page timing run, which wants its switch). Under load from other builds two tests of `FxRibbonLineSpec` failed
+  once, about the popups of the ribbon's line; alone and on a quiet machine they pass.
 * `scalafmtCheckAll`, the links of the demos, `verify-editor-boundaries` (no cycle, no forbidden edge among 132 projects)
   and the tool tests.
-* The browser suite in Chromium, Firefox and WebKit: 1,601 passed. The built pages of the demos: 25 passed.
+* The browser suite in Chromium, Firefox and WebKit: 1,604 passed. The built pages of the demos: 25 passed.
 * TASTy-MiMa against 3.5.0, all 109 artifacts of it (53 for the JVM, 56 for Scala.js). It names six changes, all in
   classes that are private to their package and that no application can call: constructors and one method of `docx`
   (`BodyWriter`, `BodyReader`, `ReadContext`, `DocxSections.attach`), `LockedView.of` of `review` and the constructor of
