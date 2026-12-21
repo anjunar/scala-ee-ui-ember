@@ -43,9 +43,8 @@ New, as `com.anjunar:scala-ee-ui-ember-browser-inspector`, for Scala.js. No othe
 * **Words.** The labels of the inspector are in the languages of `ember-languages`; an application with a language of its
   own finds the keys in `InspectorText`.
 * **The pane takes room** beside the document: 20rem, or `--ember-inspector-width`, down to 18rem where a sheet of paper
-  needs it. Where the document has less than it
-  needs then, 28rem for flowing text and the sheet's width for pages, or where the pane of a review or of an add-in takes
-  that room, the inspector is the sheet from below and opens on demand.
+  needs it. Where the document would have less than 28rem for flowing text or the sheet's width for pages, or where the
+  pane of a review or of an add-in takes that room, the inspector is the sheet from below and opens on demand.
 
 ## 4. Documents
 
@@ -53,4 +52,4 @@ Nothing changes in documents.
 
 ## 5. API
 
-TASTy-MiMa compares the artifacts with 3.6.0.
+TASTy-MiMa compared the artifacts of 3.6.0 with 3.7.0: see [RELEASE-3.7.0.md](RELEASE-3.7.0.md).

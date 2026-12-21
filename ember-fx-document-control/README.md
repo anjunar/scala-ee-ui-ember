@@ -100,7 +100,7 @@ final class Writer extends VBox {
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-document-control" % "3.6.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-document-control" % "3.7.0"
 ```
 
 ## Tests

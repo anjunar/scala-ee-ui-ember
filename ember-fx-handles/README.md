@@ -54,5 +54,5 @@ FxDocumentEditor.create(
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-handles" % "3.6.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-handles" % "3.7.0"
 ```

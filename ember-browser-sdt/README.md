@@ -56,5 +56,5 @@ The words are in English and German (`PageText`); an application's own `ActionTe
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-sdt" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-sdt" % "3.7.0"
 ```

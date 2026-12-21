@@ -64,5 +64,5 @@ and a grid in three engines, from the server's HTML, as a component the browser 
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web" % "3.7.0"
 ```

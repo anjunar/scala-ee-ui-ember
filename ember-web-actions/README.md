@@ -35,5 +35,5 @@ pictures a band takes. The words are in English and German (`WebText`); an appli
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web-actions" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-web-actions" % "3.7.0"
 ```

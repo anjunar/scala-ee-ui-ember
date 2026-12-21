@@ -19,7 +19,7 @@ Typed inline links with a validated URL policy. Headless and optional — no dia
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-link" % "3.6.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-link" % "3.7.0"
 ```
 
 ## Quick start

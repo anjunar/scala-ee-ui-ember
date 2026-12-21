@@ -91,5 +91,5 @@ The editor's stylesheet is installed by the module; `--ember-handle` sets the co
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-addin" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-addin" % "3.7.0"
 ```

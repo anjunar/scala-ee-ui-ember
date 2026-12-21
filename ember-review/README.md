@@ -60,5 +60,5 @@ ReviewOverview.of(session.document).changes // what the reviewing pane lists
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-review" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-review" % "3.7.0"
 ```

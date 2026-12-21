@@ -34,7 +34,7 @@ A page restyles a decoration by its name: `--ember-spelling-underline: blue` tur
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-decoration" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-browser-decoration" % "3.7.0"
 ```
 
 ## Tests

@@ -95,7 +95,7 @@ On JavaFX the same with `FxPageViews.pages()` of [`ember-fx-page`](../ember-fx-p
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-page-actions" % "3.6.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-page-actions" % "3.7.0"
 ```
 
 ## Tests
