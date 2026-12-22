@@ -42,10 +42,10 @@ object NoticeViews extends BrowserAddIn:
         FormSection(
           "",
           Vector(
-            FormField.Text("title", "Titel", settings.title, columns = 30),
+            FormField.Text("title", "Title", settings.title, columns = 30),
             FormField.Choice(
               "tone",
-              "Art",
+              "Kind",
               Tone.values.toVector.map(tone => FormOption(tone.key, tone.label)),
               settings.tone.key
             ),
@@ -67,7 +67,7 @@ object NoticeViews extends BrowserAddIn:
           bar.setAttribute("aria-label", settings.label)
         )
         Runtime.mount(bar, self)
-        Runtime.mount(words("span", "demo-progress__value", s"${settings.percent} %"), self): Unit
+        Runtime.mount(words("span", "demo-progress__value", s"${settings.percent}%"), self): Unit
       )
 
     override def form(settings: Progress, context: PartContext): Option[PartForm[Progress]] = Some(
@@ -75,14 +75,14 @@ object NoticeViews extends BrowserAddIn:
         FormSection(
           "",
           Vector(
-            FormField.Text("label", "Beschriftung", settings.label, columns = 24),
-            FormField.Text("percent", "Prozent", settings.percent.toString, columns = 4)
+            FormField.Text("label", "Label", settings.label, columns = 24),
+            FormField.Text("percent", "Percent", settings.percent.toString, columns = 4)
           )
         )
       )(values =>
         values("percent").trim.toIntOption
           .filter(percent => percent >= 0 && percent <= 100)
-          .toRight(PartProblem("Der Wert ist eine Zahl von 0 bis 100.", Some("percent")))
+          .toRight(PartProblem("The value is a number from 0 to 100.", Some("percent")))
           .map(Progress(values("label").trim, _))
       )
     )
@@ -90,14 +90,14 @@ object NoticeViews extends BrowserAddIn:
   val views: Vector[PartView[?]] = Vector(NoticeView, ProgressView)
 
   private val ready: Vector[Notice] = Vector(
-    Notice(Tone.Tip, "Tastatur", "Alt+F10 springt ins Menüband, Strg+F6 zum nächsten Bereich."),
-    Notice(Tone.Note, "Entwurf", "Dieser Abschnitt ist noch nicht abgestimmt."),
-    Notice(Tone.Warning, "Frist", "Bitte bis Ende des Monats zurückmelden.")
+    Notice(Tone.Tip, "Keyboard", "Alt+F10 goes to the ribbon, Ctrl+F6 to the next pane."),
+    Notice(Tone.Note, "Draft", "This section has not been agreed on yet."),
+    Notice(Tone.Warning, "Deadline", "Please reply by the end of the month.")
   )
 
   private object ReadyPane extends PaneType:
     val id            = "ready"
-    def title: String = "Fertige Hinweise"
+    def title: String = "Ready notices"
 
     def show(context: PaneContext): AbstractComponent = new Box("ul", "demo-notices")(list =>
       ready.foreach { notice =>

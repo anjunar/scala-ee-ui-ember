@@ -88,7 +88,7 @@ test('a source changed during drag is never deleted by stale completion', async 
   await page.evaluate(() => window.clipboard.select('t0', 0, 't0', 5))
   const result = await dropAt(page, { local: true, change: true })
   expect(result.text).toBe('XHello world\nSecond line\n\uFFFC')
-  expect(result.log).toContain('geändert')
+  expect(result.log).toContain('has changed')
 })
 
 test('dropped files become exactly one media intent including an input echo', async ({ page }) => {

@@ -6,13 +6,13 @@ import scala.util.control.NonFatal
 
 final class ClipboardService(session: EditorSession, codec: ClipboardCodec):
   def copy(): Either[ClipboardError, ClipboardData] =
-    if session.isDisposed then Left(ClipboardError("Die Sitzung ist entsorgt."))
+    if session.isDisposed then Left(ClipboardError("The session is disposed."))
     else
       session.selection
-        .toRight(ClipboardError("Keine Auswahl."))
+        .toRight(ClipboardError("Nothing is selected."))
         .flatMap(DocumentFragment.extract(session.document, _))
         .flatMap { fragment =>
-          if fragment.isEmpty then Left(ClipboardError("Die Auswahl ist leer."))
+          if fragment.isEmpty then Left(ClipboardError("The selection is empty."))
           else codec.encode(fragment)
         }
 
@@ -42,7 +42,7 @@ final class ClipboardService(session: EditorSession, codec: ClipboardCodec):
           .map(pending.confirm)
 
   def paste(data: ClipboardData): Either[ClipboardError, ClipboardDecoded] =
-    if session.isDisposed then Left(ClipboardError("Die Sitzung ist entsorgt."))
+    if session.isDisposed then Left(ClipboardError("The session is disposed."))
     else
       codec.decode(data).flatMap { decoded =>
         session
@@ -51,6 +51,6 @@ final class ClipboardService(session: EditorSession, codec: ClipboardCodec):
           .map(error => ClipboardError(error.render))
           .flatMap { dispatched =>
             if dispatched.result == CommandResult.Handled then Right(decoded)
-            else Left(ClipboardError("ClipboardExtension ist nicht installiert."))
+            else Left(ClipboardError("ClipboardExtension is not installed."))
           }
       }

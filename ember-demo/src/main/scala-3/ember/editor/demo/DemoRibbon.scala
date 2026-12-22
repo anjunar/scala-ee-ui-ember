@@ -61,18 +61,18 @@ object DemoRibbon:
       )
     val groups = Vector(
       ToolbarGroup(
-        "Verlauf",
+        "History",
         Vector(
           command(
             "undo",
-            "Rückgängig (Strg+Z)",
+            "Undo (Ctrl+Z)",
             HistoryCommands.Undo,
             (),
             () => CommandState(available() && editor.history.canUndo)
           ),
           command(
             "redo",
-            "Wiederholen (Strg+Shift+Z)",
+            "Redo (Ctrl+Shift+Z)",
             HistoryCommands.Redo,
             (),
             () => CommandState(available() && editor.history.canRedo)
@@ -80,90 +80,90 @@ object DemoRibbon:
         )
       ),
       ToolbarGroup(
-        "Schrift",
+        "Font",
         Vector(
-          mark("bold", "Fett (Strg+B)", StandardMarks.Strong),
-          mark("italic", "Kursiv (Strg+I)", StandardMarks.Emphasis),
-          mark("inline-code", "Inline-Code", StandardMarks.InlineCode)
+          mark("bold", "Bold (Ctrl+B)", StandardMarks.Strong),
+          mark("italic", "Italic (Ctrl+I)", StandardMarks.Emphasis),
+          mark("inline-code", "Inline code", StandardMarks.InlineCode)
         )
       ),
       ToolbarGroup(
-        "Absatz",
+        "Paragraph",
         Vector(
-          block("paragraph", "Absatz", RichText.SetHeading, None),
-          block("heading-1", "Überschrift 1", RichText.SetHeading, Some(HeadingLevel.H1)),
-          block("heading-2", "Überschrift 2", RichText.SetHeading, Some(HeadingLevel.H2)),
-          block("heading-3", "Überschrift 3", RichText.SetHeading, Some(HeadingLevel.H3)),
-          block("quote", "Zitat", RichText.Quote, ()),
-          block("unquote", "Zitat aufheben", RichText.Unquote, ())
+          block("paragraph", "Paragraph", RichText.SetHeading, None),
+          block("heading-1", "Heading 1", RichText.SetHeading, Some(HeadingLevel.H1)),
+          block("heading-2", "Heading 2", RichText.SetHeading, Some(HeadingLevel.H2)),
+          block("heading-3", "Heading 3", RichText.SetHeading, Some(HeadingLevel.H3)),
+          block("quote", "Quote", RichText.Quote, ()),
+          block("unquote", "Remove quote", RichText.Unquote, ())
         )
       ),
       ToolbarGroup(
-        "Listen",
+        "Lists",
         Vector(
-          block("bullet-list", "Aufzählung", ListCommands.ToggleList, ListKind.Unordered),
-          block("ordered-list", "Nummerierung", ListCommands.ToggleList, ListKind.Ordered),
-          block("indent", "Einrücken", ListCommands.Indent, ()),
-          block("outdent", "Ausrücken", ListCommands.Outdent, ())
+          block("bullet-list", "Bulleted list", ListCommands.ToggleList, ListKind.Unordered),
+          block("ordered-list", "Numbered list", ListCommands.ToggleList, ListKind.Ordered),
+          block("indent", "Indent", ListCommands.Indent, ()),
+          block("outdent", "Outdent", ListCommands.Outdent, ())
         )
       ),
       ToolbarGroup(
-        "Einfügen",
+        "Insert",
         Vector(
-          ToolbarAction("link", "Link bearbeiten", () => enabled, () => dialogs.link()),
+          ToolbarAction("link", "Edit link", () => enabled, () => dialogs.link()),
           ToolbarAction(
             "image",
-            "Bild bearbeiten",
+            "Edit image",
             () => CommandState(available() && session.selection.nonEmpty),
             () => dialogs.image()
           ),
           // A dialog rather than a toggle: the language decides whether the block is coloured.
           ToolbarAction(
             "code-block",
-            "Codeblock und Sprache",
+            "Code block and language",
             () => blockState(session, "code-block", enabled),
             () => dialogs.codeBlock()
           ),
-          block("rule", "Trennlinie", RichText.InsertThematicBreak, ())
+          block("rule", "Divider", RichText.InsertThematicBreak, ())
         )
       ),
       ToolbarGroup(
-        "Tabelle",
+        "Table",
         Vector(
           command(
             "table",
-            "Tabelle einfügen",
+            "Insert table",
             TableCommands.InsertTable,
             TableSize(3, 3),
             () => enabled
           ),
           inTable(
             "row-above",
-            "Zeile darüber einfügen",
+            "Insert row above",
             TableCommands.InsertRow,
             RowPosition.Above
           ),
           inTable(
             "row-below",
-            "Zeile darunter einfügen",
+            "Insert row below",
             TableCommands.InsertRow,
             RowPosition.Below
           ),
           inTable(
             "column-before",
-            "Spalte links einfügen",
+            "Insert column left",
             TableCommands.InsertColumn,
             ColumnPosition.Before
           ),
           inTable(
             "column-after",
-            "Spalte rechts einfügen",
+            "Insert column right",
             TableCommands.InsertColumn,
             ColumnPosition.After
           ),
-          inTable("delete-row", "Zeile löschen", TableCommands.DeleteRow, ()),
-          inTable("delete-column", "Spalte löschen", TableCommands.DeleteColumn, ()),
-          inTable("delete-table", "Tabelle löschen", TableCommands.DeleteTable, ())
+          inTable("delete-row", "Delete row", TableCommands.DeleteRow, ()),
+          inTable("delete-column", "Delete column", TableCommands.DeleteColumn, ()),
+          inTable("delete-table", "Delete table", TableCommands.DeleteTable, ())
         )
       )
     )

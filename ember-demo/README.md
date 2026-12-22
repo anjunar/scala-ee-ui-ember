@@ -43,15 +43,15 @@ Reload the page after a Scala build; CSS is served directly from the repository 
   and a divider. The "Code" entry of the toolbar opens language selection: create a block with a
   language, change the language, or lift a code block back to text.
 - **Empty document** — a genuinely editable blank page.
-- **Word-Dokument** — the Word editor (`ember-document-control`) with pages, over a short German sample document: styles
+- **Word document** — the Word editor (`ember-document-control`) with pages, over a short English sample document: styles
   and character formatting, numbered headings and a multilevel list, a table with a table style and a merged row, Find
   and Replace (Ctrl+F, Ctrl+H, F3), the browser's own spell check (two typos on purpose), the ruler, the status bar
   with the switch to the flow view and the zoom; a header and a footer with
-  "Seite X von Y", a table of contents, a footnote, a cross-reference and a date field, a comment and two tracked
+  "Page X of Y", a table of contents, a footnote, a cross-reference and a date field, a comment and two tracked
   changes with the reviewing pane, and a section of its own with line numbers, a floating picture
   (`dev/landscape.svg`), a text box and automatic hyphenation. The JavaFX demo shows the same
   document (`shared/scala-3`, `WordSample`). Its commands are in the ribbon ([`ember-ribbon`](../ember-ribbon/README.md)), and only
-  there: with the mouse, or with `Alt+F10` and the key tips. **Datei** holds the demo's own groups, as an application would add
+  there: with the mouse, or with `Alt+F10` and the key tips. **File** holds the demo's own groups, as an application would add
   them: it opens and saves DOCX files, which stay on the computer, and prints (`WordFile`); the templates and the AutoCorrect
   options stand on the same tab. The caret in a table, a click on a picture or a header one edits bring their tabs, and
   Insert Link, Picture from Address, Alt Text, Insert Table and Table Properties are dialogs of the ribbon. A selected picture has
@@ -59,12 +59,12 @@ Reload the page after a Scala build; CSS is served directly from the repository 
   its move, resize, row and insert handles, and both have a context menu ([`ember-browser-handles`](../ember-browser-handles/README.md));
   beside the document stands the inspector with every field of what is selected
   ([`ember-browser-inspector`](../ember-browser-inspector/README.md));
-  the sample has a picture turned and cropped. Their commands stand on the picture's tab (Zuschneiden with the size, the
-  menu Drehen under Anordnen, Bild und Größe zurücksetzen under Bild) and on the table's (the menu Auswählen). Below 960 px
+  the sample has a picture turned and cropped. Their commands stand on the picture's tab (Crop with the size, the
+  menu Rotate under Arrange, Reset picture and size under Picture) and on the table's (the menu Select). Below 960 px
   of its width the ribbon is one line under the tabs, and its menu at the strip's end switches between the classic ribbon
   and the line. The page is mounted in the browser after hydration, so the Pages build renders
   its heading and not the editor; leaving the page keeps its document and view, not its history.
-- **E-Mail** — a mail composer: the same editor without pages under the mail ribbon (`DocumentRibbon.mail`), one line of
+- **Email** — a mail composer: the same editor without pages under the mail ribbon (`DocumentRibbon.mail`), one line of
   one tab without a strip, no higher than a toolbar's row, over a short message with a table (`shared/scala-3`,
   `MailSample`, which the JavaFX demo shows too). The arrow after a group opens all of it, "…" what the line has no room
   for, and with the caret in the table the line ends in the table's chip. Leaving the page keeps the message.

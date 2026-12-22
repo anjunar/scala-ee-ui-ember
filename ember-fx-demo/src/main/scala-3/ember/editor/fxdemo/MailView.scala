@@ -30,7 +30,7 @@ final class MailView extends VBox {
       fields.setPadding(new Insets(6, 12, 6, 12))
       fields.setHgap(16)
       fields.setVgap(4)
-      Vector("An" -> MailSample.to, "Betreff" -> MailSample.subject).zipWithIndex.foreach {
+      Vector("To" -> MailSample.to, "Subject" -> MailSample.subject).zipWithIndex.foreach {
         case ((label, value), row) =>
           val name = new Label(label)
           name.getStyleClass.add("ember-fx-demo-mail-label")
@@ -47,9 +47,9 @@ final class MailView extends VBox {
 
 object MailView {
 
-  /** German actions under the mail ribbon (6.4), the text alone without pages. */
+  /** English actions under the mail ribbon (6.4), the text alone without pages. */
   val options: FxDocumentEditorOptions = FxDocumentEditorOptions(
-    text = ActionText.German,
+    text = ActionText.English,
     view = DocumentViewOption.FlowOnly,
     profile = MailSample.profile,
     additions = Vector(

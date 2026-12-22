@@ -88,7 +88,7 @@ final class DemoSession(val example: DemoExample):
       result =>
         result.source +
           (if result.losses.isEmpty then ""
-           else result.losses.map(_.message).mkString("\n\nExporthinweise:\n", "\n", ""))
+           else result.losses.map(_.message).mkString("\n\nExport notes:\n", "\n", ""))
     )
 
   def strictMarkdown: Either[EditorError, String] =

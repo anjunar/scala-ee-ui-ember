@@ -47,7 +47,7 @@ object DocumentFragment:
     Either.cond(
       openStart >= 0 && openEnd >= 0 && openStart <= depth(true) && openEnd <= depth(false),
       new DocumentFragment(document, openStart, openEnd),
-      ClipboardError("Ungültige offene Fragmentgrenze.")
+      ClipboardError("Invalid open edge of a fragment.")
     )
 
   def extract(document: Document, selection: Selection): Either[ClipboardError, DocumentFragment] =

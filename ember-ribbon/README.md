@@ -136,5 +136,5 @@ mail ribbon of one tab against its golden list (`mail-ribbon-line.de.txt`), its 
 - [`ember-ribbon-core`](../ember-ribbon-core/README.md) — the definition and every decision.
 - [`ember-icons`](../ember-icons/README.md) — the drawings.
 - [`ember-fx-ribbon`](../ember-fx-ribbon/README.md) — the ribbon on JavaFX.
-- [`ember-demo`](../ember-demo/README.md) — the Word page shows it, with a File tab of the application; the E-Mail
+- [`ember-demo`](../ember-demo/README.md) — the Word page shows it, with a File tab of the application; the Email
   page shows the mail ribbon.

@@ -253,7 +253,7 @@ object MarkdownCodec:
             case Some(rule) => Some(rule -> mark)
             case None       =>
               sink.lost(
-                s"Fuer die Markierung `${mark.markId.value}` ist keine MarkdownRule registriert."
+                s"No MarkdownRule is registered for the mark `${mark.markId.value}`."
               )
               None
         }
@@ -263,7 +263,7 @@ object MarkdownCodec:
         rule.inlineFor(mark, wrapped, sink) match
           case Some(value) => Vector(value)
           case None        =>
-            sink.lost(s"Die Markierung `${mark.markId.value}` hat keine Markdown-Schreibweise.")
+            sink.lost(s"Markdown cannot write the mark `${mark.markId.value}`.")
             wrapped
       }
 

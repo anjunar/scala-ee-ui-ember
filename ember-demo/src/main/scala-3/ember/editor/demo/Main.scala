@@ -31,7 +31,7 @@ object Main:
   def boot(): Unit =
     val root = dom.document.getElementById("root")
     if root == null then
-      throw new IllegalStateException("Die Seite hat kein Element mit der id `root`.")
+      throw new IllegalStateException("The page has no element with the id `root`.")
 
     val app = new DemoApp
     if root.childElementCount > 0 then
@@ -40,7 +40,7 @@ object Main:
       Runtime.mountRoot(app, cursor, UiBrowser.environment()): Unit
       cursor.completeHydration()
       if root.firstElementChild ne serverRoot then
-        throw new IllegalStateException("Die Hydration hat den serverseitigen App-Host ersetzt.")
+        throw new IllegalStateException("Hydration replaced the app host the server rendered.")
       root.setAttribute("data-rendering", "hydrated")
     else
       UiBrowser.render(root)(app): Unit

@@ -31,14 +31,14 @@ private[clipboard] object FragmentEditing:
         case Some(id) =>
           doc.parentOf(id) match
             case None =>
-              scope.reject(ClipboardError("Die Dokumentwurzel kann nicht ausgeschnitten werden."))
+              scope.reject(ClipboardError("The root of the document cannot be cut."))
             case Some(parent) =>
               scope
                 .select(
                   RangeSelection.caret(Point.childrenBefore(parent, doc.indexOfChild(id).get))
                 )
                 .flatMap(_ => each(ids)(scope.remove))
-    case _ => scope.reject(ClipboardError("Keine unterstützte Auswahl."))
+    case _ => scope.reject(ClipboardError("This selection is not supported."))
 
   def paste(
       scope: TransformScope,
@@ -63,7 +63,7 @@ private[clipboard] object FragmentEditing:
                 FragmentHead
                   .merge(scope, fragment.document)
                   .flatMap(_ => insertAt(scope, fragment, range.focus, generator))
-              case _ => scope.reject(ClipboardError("Einfügeziel fehlt."))
+              case _ => scope.reject(ClipboardError("There is no place to insert at."))
           }
 
   private def insertAt(
@@ -400,7 +400,7 @@ private[clipboard] object FragmentEditing:
           _ <- delete(scope)
           target = destination.current
           _ <-
-            if !target.isPreserved then scope.reject(ClipboardError("Drop-Ziel wurde entfernt."))
+            if !target.isPreserved then scope.reject(ClipboardError("The drop target was removed."))
             else Right(())
           _ <- scope.select(RangeSelection.caret(target.point))
           _ <- paste(scope, fragment, generator)

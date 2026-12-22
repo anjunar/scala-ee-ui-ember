@@ -101,7 +101,7 @@ final class FxDemoSpec extends AnyFunSuite:
       val text   = fx(editor.session.document.inDocumentOrder.collect { case t: TextNode =>
         t.text
       }.mkString)
-      assert(text.startsWith("Ember Word-Editor"))
+      assert(text.startsWith("Ember Word editor"))
       // WL6 to WL9 in the sample, each at least once; the picture is the demo's own PNG file.
       val nodes = fx {
         val document = editor.session.document
@@ -128,10 +128,10 @@ final class FxDemoSpec extends AnyFunSuite:
       assert(!onFlow && onPages)
       assert(jsonBack == json)
       // The demo ships no dictionary: its checker knows the sample's two typos.
-      assert(WordSample.spelling.check("Rechtschriebung", Some("de-DE")).contains(false))
-      assert(WordSample.spelling.check("Rechtschreibung", Some("de-DE")).contains(true))
+      assert(WordSample.spelling.check("speling", Some("en-US")).contains(false))
+      assert(WordSample.spelling.check("spelling", Some("en-US")).contains(true))
       assert(
-        WordSample.spelling.suggest("Dokumnet", Some("de-DE"), 8).headOption.contains("Dokument")
+        WordSample.spelling.suggest("documnet", Some("en-US"), 8).headOption.contains("document")
       )
       // Compare (WL10) on the sample, with all it holds. Its tracked changes are accepted first, as
       // Word asks; then a word typed at the start shows as the one change, nothing is left
@@ -150,27 +150,27 @@ final class FxDemoSpec extends AnyFunSuite:
       val actions = fx(
         new CompareActions(
           editor.session,
-          DocumentVersions.of(DocumentVersion("sample", "Beispiel", () => Right(opened))),
+          DocumentVersions.of(DocumentVersion("sample", "Sample", () => Right(opened))),
           () => CompareActions.DefaultAuthor,
-          ActionText.German
+          ActionText.English
         )
       )
       val typed = fx {
         editor.session.update(_.select(RichText.caretAtStart(opened).get): Unit)
-        editor.session.dispatch(RichText.InsertText, "Neu: ")
+        editor.session.dispatch(RichText.InsertText, "New: ")
         editor.session.document.inDocumentOrder.collect { case t: TextNode => t.text }.mkString
       }
-      val compared = fx(actions.compare("sample", "current", "Prüfer"))
+      val compared = fx(actions.compare("sample", "current", "Reviewer"))
       assert(compared == Right(()), compared)
       assert(fx(actions.untracked).isEmpty, fx(actions.untracked))
       val found = fx(ReviewOverview.of(editor.session.document).changes)
-      assert(found.map(_.text) == Vector("Neu: "), found)
+      assert(found.map(_.text) == Vector("New: "), found)
       fx(editor.session.dispatch(ReviewCommands.AcceptAll, ()))
       val accepted = fx(editor.session.document.inDocumentOrder.collect { case t: TextNode =>
         t.text
       }.mkString)
       assert(accepted == typed)
-      // Autocorrect (WL10) as JavaFX types: keys at the start, German quotes, the demo's own entry and
+      // Autocorrect (WL10) as JavaFX types: keys at the start, English quotes, the demo's own entry and
       // a symbol; undo right after a correction takes back that correction alone. Its options are on
       // the ribbon's File tab, Restrict Editing on Review.
       def show(tab: String): Unit =
@@ -181,7 +181,7 @@ final class FxDemoSpec extends AnyFunSuite:
       show("review")
       assert(button(ribbon, "restrict-editing").isDefined)
       fx(editor.session.update(_.select(RichText.caretAtStart(editor.session.document).get): Unit))
-      "udn \"so\" (c) dsa ".foreach { character =>
+      "adn \"so\" (c) teh ".foreach { character =>
         fx(
           Event.fireEvent(
             editor.editor.view.content,
@@ -201,9 +201,9 @@ final class FxDemoSpec extends AnyFunSuite:
       def start = fx(editor.session.document.inDocumentOrder.collect { case t: TextNode =>
         t.text
       }.mkString)
-      assert(start.startsWith("Und „so“ © das Neu: "), start.take(40))
+      assert(start.startsWith("And “so” © the New: "), start.take(40))
       fx(editor.session.dispatch(HistoryCommands.Undo, ()))
-      assert(start.startsWith("Und „so“ © dsa Neu: "), start.take(40))
+      assert(start.startsWith("And “so” © teh New: "), start.take(40))
       // The template gallery (WL10), on the File tab: the minutes' styles on the sample, then a
       // letter from New from Template; undo takes each back.
       show("file")
@@ -242,7 +242,7 @@ final class FxDemoSpec extends AnyFunSuite:
       assert(titleFont != arial, titleFont)
       press(ribbon, "new-from-template")
       val newDialog = fx(editor.openDialog.get)
-      assert(fx(newDialog.title) == "Neu aus Vorlage")
+      assert(fx(newDialog.title) == "New from Template")
       fx {
         val choice =
           newDialog.control("template").get.asInstanceOf[javafx.scene.control.ComboBox[FormOption]]
@@ -254,9 +254,9 @@ final class FxDemoSpec extends AnyFunSuite:
       def texts = fx(editor.session.document.inDocumentOrder.collect { case t: TextNode =>
         t.text
       }.toVector)
-      assert(texts.contains("[Betreff]"), texts.take(5))
+      assert(texts.contains("[Subject]"), texts.take(5))
       fx(editor.session.dispatch(HistoryCommands.Undo, ()))
-      assert(!texts.contains("[Betreff]"))
+      assert(!texts.contains("[Subject]"))
       val before = fx(window.markdown)
       assert(before == null)
       fx(window.tabs.node.getSelectionModel.select(1))
@@ -350,7 +350,7 @@ final class FxDemoSpec extends AnyFunSuite:
       val text = fx(editor.session.document.inDocumentOrder.collect { case t: TextNode =>
         t.text
       }.mkString)
-      assert(text.startsWith("Hallo Anna,"), text.take(40))
+      assert(text.startsWith("Hello Anna,"), text.take(40))
       // One tab: no strip and nothing on a tab More; a line no higher than a toolbar's row (6.4).
       assert(fx(ribbon.model.strip.map(_.id)) == Vector("mail"))
       assert(fx(ribbon.model.ribbon.reports).isEmpty)
@@ -425,7 +425,7 @@ final class FxDemoSpec extends AnyFunSuite:
       assert(strip.lastOption.contains("table") && selected.contains("home"))
       show("table")
       press(ribbon, "table-properties")
-      assert(fx(dialog.title) == "Tabelleneigenschaften")
+      assert(fx(dialog.title) == "Table Properties")
       fx {
         val place = dialog
           .control("table-place")
@@ -449,17 +449,17 @@ final class FxDemoSpec extends AnyFunSuite:
       assert(strip.lastOption.contains("picture"))
       show("picture")
       press(ribbon, "alt-text")
-      assert(fx(dialog.title) == "Alternativtext")
+      assert(fx(dialog.title) == "Alt Text")
       fx {
         dialog
           .control("picture-alt")
           .get
           .asInstanceOf[javafx.scene.control.TextArea]
-          .setText("Eine Landschaft am Abend")
+          .setText("A landscape in the evening")
         dialog.applyNow()
       }
       settle()
-      assert(picture.alt == "Eine Landschaft am Abend")
+      assert(picture.alt == "A landscape in the evening")
       // The header: Insert's button goes into it and selects its tab; its own button goes back to the
       // body and to Insert.
       fx(editor.session.update(_.select(RichText.caretAtStart(editor.session.document).get): Unit))
@@ -472,12 +472,12 @@ final class FxDemoSpec extends AnyFunSuite:
       assert(selected.contains("insert") && !strip.contains("header-footer"))
       // A link by its dialog, at the caret.
       press(ribbon, "link")
-      assert(fx(dialog.title) == "Link einfügen")
+      assert(fx(dialog.title) == "Insert Link")
       fx {
         def field(key: String) =
           dialog.control(key).get.asInstanceOf[javafx.scene.control.TextField]
         field("link-address").setText("www.example.org")
-        field("link-text").setText("Beispiel")
+        field("link-text").setText("Example")
         dialog.applyNow()
       }
       settle()
@@ -492,7 +492,7 @@ final class FxDemoSpec extends AnyFunSuite:
             .mkString
         }.toVector
       }
-      assert(links.contains("https://www.example.org" -> "Beispiel"), links)
+      assert(links.contains("https://www.example.org" -> "Example"), links)
     finally fx { if root != null then Runtime.unmount(root); if stage != null then stage.close() }
   }
 
@@ -515,24 +515,24 @@ final class FxDemoSpec extends AnyFunSuite:
         fx(window.word.editor.session.document.inDocumentOrder.count(_.isInstanceOf[ImageNode]))
       val first = fx(window.word.editor)
       fx(first.session.update(_.select(RichText.caretAtStart(first.session.document).get): Unit))
-      fx(first.session.dispatch(RichText.InsertText, "Gespeichert: "))
+      fx(first.session.dispatch(RichText.InsertText, "Saved: "))
       val (text, images) = (words(), pictures())
       fx(window.word.save(file.toFile))
       assert(Files.size(file) > 10000)
-      assert(fx(first.status).startsWith("Gespeichert"), fx(first.status))
+      assert(fx(first.status).startsWith("Saved"), fx(first.status))
       fx(window.word.open(file.toFile))
       val second = fx(window.word.editor)
       assert(second ne first, fx(first.status))
       assert(fx(first.isDisposed))
-      assert(words().startsWith("Gespeichert: Ember Word-Editor"))
+      assert(words().startsWith("Saved: Ember Word editor"))
       assert(pictures() == images)
       assert(words().length > text.length * 0.9)
       assert(fx(FxEditorRibbon.of(second)).isDefined)
       // No DOCX file: the editor stays and says why.
-      Files.writeString(file, "kein Word-Dokument")
+      Files.writeString(file, "not a Word document")
       fx(window.word.open(file.toFile))
       assert(fx(window.word.editor) eq second)
-      assert(fx(second.status).startsWith("Keine lesbare DOCX-Datei"), fx(second.status))
+      assert(fx(second.status).startsWith("Not a readable DOCX file"), fx(second.status))
     finally
       fx { if root != null then Runtime.unmount(root); if stage != null then stage.close() }
       Files.deleteIfExists(file)

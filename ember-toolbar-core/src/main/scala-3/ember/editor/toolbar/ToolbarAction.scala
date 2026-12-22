@@ -35,6 +35,6 @@ object ToolbarAction:
           .dispatch(TransactionMeta.labelled(id).withHistory(HistoryPolicy.Push))(command, payload)
           .flatMap(outcome =>
             if outcome.wasHandled then Right(())
-            else Left(ToolbarFailure("Aktion ist nicht verfügbar."))
+            else Left(ToolbarFailure("The action is not available."))
           )
     )

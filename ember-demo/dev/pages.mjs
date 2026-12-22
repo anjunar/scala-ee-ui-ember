@@ -61,17 +61,17 @@ async function validate() {
 
 function notFoundPage() {
   return `<!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <meta http-equiv="refresh" content="0; url=${basePath}" />
-    <title>Seite nicht gefunden · Ember Editor</title>
+    <title>Page not found · Ember Editor</title>
     <link rel="canonical" href="https://anjunar.github.io${basePath}" />
   </head>
   <body>
-    <p>Diese Seite gibt es nicht. <a href="${basePath}">Zur Ember-Showcase</a></p>
+    <p>This page does not exist. <a href="${basePath}">Go to the Ember showcase</a></p>
   </body>
 </html>
 `

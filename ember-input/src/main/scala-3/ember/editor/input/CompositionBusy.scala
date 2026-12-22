@@ -17,5 +17,4 @@ import ember.editor.core.*
 final case class CompositionBusy(session: Long, override val path: DiagnosticPath)
     extends EditorError:
   def message: String =
-    s"Eine Texteingabe laeuft (Composition $session); unabhaengige Aenderungen sind so lange " +
-      "nicht erlaubt."
+    s"Text is being composed (Composition $session); other changes are not allowed until it ends."

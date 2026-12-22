@@ -295,7 +295,7 @@ object TableFormats:
       case value: TableNode =>
         if !value.header then
           sink.lost(
-            s"Tabelle `${value.id.value}` ohne Kopfzeile: GFM schreibt die erste Zeile als Kopf."
+            s"Table `${value.id.value}` has no header row: GFM writes the first row as one."
           )
         val rows = children.blocks.zipWithIndex.map {
           case (row: MarkdownBlock.TableRow, index) => row.copy(header = index == 0)
@@ -319,7 +319,7 @@ object TableFormats:
           case Vector(MarkdownBlock.Paragraph(_, _, content)) => content
           case blocks                                         =>
             sink.lost(
-              s"Zelle `${value.id.value}` enthaelt mehr als eine Zeile; GFM-Zellen sind einzeilig."
+              s"Cell `${value.id.value}` holds more than one line; GFM cells have a single one."
             )
             blocks.flatMap {
               case MarkdownBlock.Paragraph(_, _, content)     => content

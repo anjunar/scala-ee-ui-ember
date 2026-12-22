@@ -73,7 +73,7 @@ object ImageNode extends NodeType[ImageNode]:
         Vector(
           Violation.NodeRejected(
             node.id,
-            "Ein Bildtitel aus Leerzeichen ist kein Titel. Weglassen statt leer setzen.",
+            "An image title of spaces is not a title. Leave it out instead.",
             DiagnosticPath.node(node.id.value).field("title")
           )
         )

@@ -60,7 +60,7 @@ object LinkNode extends ElementNodeType[LinkNode]:
         Vector(
           Violation.NodeRejected(
             node.id,
-            "Ein Linktitel aus Leerzeichen ist kein Titel. Weglassen statt leer setzen.",
+            "A link title of spaces is not a title. Leave it out instead.",
             DiagnosticPath.node(node.id.value).field("title")
           )
         )

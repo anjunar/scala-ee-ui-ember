@@ -37,18 +37,18 @@ final class DemoMailPage(state: DemoMailState, dark: Property[Boolean]) extends 
     DslLayer.render(this) {
       div {
         classes = Seq("demo-intro")
-        div { classes = Seq("eyebrow"); text("DER MAIL-EDITOR") {} }
+        div { classes = Seq("eyebrow"); text("THE MAIL EDITOR") {} }
         val title = new ElementComponent:
           val tagName                  = "h1"
           override def compose(): Unit =
-            Runtime.mount(new TextComponent("Eine Nachricht in einer Zeile."), this): Unit
+            Runtime.mount(new TextComponent("A message under a single line."), this): Unit
         DslLayer.child(title) {}
         div {
           classes = Seq("demo-description")
           text(
-            "Derselbe Editor ohne Seiten, mit dem Menüband einer Registerkarte: eine Zeile, die so " +
-              "hoch ist wie eine Symbolleiste. Was nicht hineinpasst, öffnet der Pfeil einer Gruppe " +
-              "oder „…“. Steht der Cursor in der Tabelle, erscheint am Ende der Zeile ihr Chip."
+            "The same editor without pages, under a ribbon of one tab: a single line, no higher " +
+              "than a toolbar. The arrow of a group or “…” opens what does not fit. With the caret " +
+              "in the table, its chip appears at the end of the line."
           ) {}
         }
       }
@@ -58,12 +58,12 @@ final class DemoMailPage(state: DemoMailState, dark: Property[Boolean]) extends 
           classes = Seq("mail-fields")
           div {
             classes = Seq("mail-field")
-            div { classes = Seq("mail-label"); text("An") {} }
+            div { classes = Seq("mail-label"); text("To") {} }
             div { classes = Seq("mail-value"); text(MailSample.to) {} }
           }
           div {
             classes = Seq("mail-field")
-            div { classes = Seq("mail-label"); text("Betreff") {} }
+            div { classes = Seq("mail-label"); text("Subject") {} }
             div { classes = Seq("mail-value"); text(MailSample.subject) {} }
           }
         }
@@ -97,7 +97,7 @@ final class DemoMailPage(state: DemoMailState, dark: Property[Boolean]) extends 
           dom.window.scrollTo(x.toInt, y.toInt)
           element.setAttribute("data-mail", "ready")
         case Left(error) =>
-          element.textContent = s"Der Mail-Editor startet nicht: $error"
+          element.textContent = s"The mail editor does not start: $error"
           element.setAttribute("data-mail", "failed")
 
   override protected def onDispose(): Unit =
@@ -108,11 +108,11 @@ final class DemoMailPage(state: DemoMailState, dark: Property[Boolean]) extends 
 
 object DemoMailPage:
 
-  /** German actions under the mail ribbon (6.4), the text alone without pages. */
+  /** English actions under the mail ribbon (6.4), the text alone without pages. */
   val options: DocumentEditorOptions = DocumentEditorOptions(
-    text = ActionText.German,
+    text = ActionText.English,
     view = DocumentViewOption.FlowOnly,
-    name = "Nachricht",
+    name = "Message",
     profile = MailSample.profile,
     additions = Vector(
       EditorRibbon.addition(RibbonOptions().withBase(DocumentRibbon.mail).withIcons(EmberIcons))

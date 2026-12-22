@@ -17,13 +17,13 @@ final class BrowserClipboardPort(transfer: dom.DataTransfer) extends ClipboardPo
       }.toMap))
     catch
       case NonFatal(error) =>
-        Left(ClipboardError(s"Clipboard konnte nicht gelesen werden: ${error.getMessage}"))
+        Left(ClipboardError(s"The clipboard could not be read: ${error.getMessage}"))
 
   def write(data: ClipboardData): Either[ClipboardError, Unit] =
     try
       data.formats.foreach((mime, value) => transfer.setData(mime, value))
       if data.formats.forall((mime, value) => transfer.getData(mime) == value) then Right(())
-      else Left(ClipboardError("Der Browser hat nicht alle Clipboard-Formate übernommen."))
+      else Left(ClipboardError("The browser did not take every clipboard format."))
     catch
       case NonFatal(error) =>
-        Left(ClipboardError(s"Clipboard konnte nicht geschrieben werden: ${error.getMessage}"))
+        Left(ClipboardError(s"The clipboard could not be written: ${error.getMessage}"))

@@ -21,7 +21,7 @@ object MailSample:
   val to: String = "anna.berger@example.org"
 
   /** What the message is about, shown above it. */
-  val subject: String = "Sommerfest am Donnerstag"
+  val subject: String = "Summer party on Thursday"
 
   /** The message as Ember JSON. */
   def json: Either[String, String] =
@@ -41,8 +41,6 @@ object MailSample:
         .left
         .map(_.map(_.message).mkString("; "))
     yield text
-
-  private val german = Language(LanguageTag("de-DE"))
 
   /** The message under `schema`, its ids from `generator`. */
   def document(schema: Schema, generator: NodeIdGenerator): Either[Vector[Violation], Document] =
@@ -72,10 +70,10 @@ object MailSample:
     def table(): NodeId =
       val id   = next()
       val rows = Vector(
-        Vector(cell("Was", header = true), cell("Wer", header = true), cell("Bis", header = true)),
-        Vector(cell("Kuchen und Salate"), cell("Anna"), cell("Mittwoch")),
-        Vector(cell("Getränke"), cell("Ben"), cell("Donnerstag, 12 Uhr")),
-        Vector(cell("Musik"), cell("noch offen"), cell("Dienstag"))
+        Vector(cell("What", header = true), cell("Who", header = true), cell("By", header = true)),
+        Vector(cell("Cakes and salads"), cell("Anna"), cell("Wednesday")),
+        Vector(cell("Drinks"), cell("Ben"), cell("Thursday, noon")),
+        Vector(cell("Music"), cell("still open"), cell("Tuesday"))
       ).map { cells =>
         val row = next()
         nodes += TableRowNode(row, cells)
@@ -93,32 +91,27 @@ object MailSample:
       id
 
     val blocks = Vector(
-      text("Hallo Anna,"),
+      text("Hello Anna,"),
       paragraph(
-        run("das Sommerfest steigt am "),
-        run("Donnerstag ab 17 Uhr", StandardMarks.Strong),
-        run(" im Hof. Wer was mitbringt, steht in der Tabelle; trag dich gern noch ein.")
+        run("The summer party is on "),
+        run("Thursday from 5 p.m.", StandardMarks.Strong),
+        run(" in the courtyard. The table says who brings what; feel free to add yourself.")
       ),
       table(),
       paragraph(
-        run("Die Befehle stehen in "),
-        run("einer", StandardMarks.Emphasis),
+        run("The commands stand in "),
+        run("one", StandardMarks.Emphasis),
         run(
-          " Zeile über der Nachricht. Der Pfeil nach einer Gruppe öffnet sie ganz, und steht der " +
-            "Cursor in der Tabelle, hat die Zeile an ihrem Ende einen Chip mit den Befehlen der Tabelle."
+          " line above the message. The arrow after a group opens all of it, and with the caret in " +
+            "the table the line ends in a chip with the table's commands."
         )
       ),
-      text("Viele Grüße"),
+      text("Best regards"),
       text("Ben")
     )
 
     nodes += RootNode(root, blocks)
     nodes += DefaultTemplate.headOf(head)
-    // The template under German: the message's language is the default of its style sheet.
-    val defaults = DefaultTemplate.defaults
-    nodes += StyleSheetNode.of(
-      defaults.copy(marks = defaults.marks + german),
-      DefaultTemplate.styles
-    )
-    nodes ++= DefaultTemplate.nodes.filterNot(_.isInstanceOf[StyleSheetNode])
+    // The template's style sheet says the message's language: English is its default.
+    nodes ++= DefaultTemplate.nodes
     Document.build(schema, root, nodes.result(), Some(head))

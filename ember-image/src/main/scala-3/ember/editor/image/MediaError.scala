@@ -8,22 +8,21 @@ sealed trait MediaError extends EditorError
 object MediaError:
 
   final case class Empty(override val path: DiagnosticPath) extends MediaError:
-    def message: String = "Eine leere Adresse ist keine Bildquelle."
+    def message: String = "An empty address is not an image source."
 
   final case class ForbiddenScheme(scheme: String, override val path: DiagnosticPath)
       extends MediaError:
     def message: String =
-      s"Das Schema `$scheme` ist als Bildquelle nicht zugelassen. " +
-        "§20 laesst `data:`, `blob:` und aktive Schemata ausdruecklich nicht als dauerhafte " +
-        "MediaReference zu."
+      s"The scheme `$scheme` is not allowed for an image. " +
+        "`data:`, `blob:` and active schemes are no permanent source."
 
   final case class ProtocolRelative(override val path: DiagnosticPath) extends MediaError:
     def message: String =
-      "`//host/...` uebernimmt das Schema der Seite und ist damit keine feste Quelle."
+      "`//host/...` takes the scheme of the page and so is no fixed source."
 
   final case class ForbiddenHost(host: String, override val path: DiagnosticPath)
       extends MediaError:
-    def message: String = s"Der Host `$host` steht nicht auf der Allowlist."
+    def message: String = s"The host `$host` is not on the allowlist."
 
   final case class AmbiguousUrl(override val path: DiagnosticPath) extends MediaError:
-    def message: String = "Backslashes sind in einer dauerhaften Bildquelle nicht erlaubt."
+    def message: String = "Backslashes are not allowed in a permanent image source."

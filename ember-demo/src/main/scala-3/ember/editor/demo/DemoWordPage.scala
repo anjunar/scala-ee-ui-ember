@@ -32,7 +32,7 @@ final class DemoWordState:
   var pages: Boolean       = true
 
 /** The Word editor (D-WL123): `DocumentEditor` with pages over the demos' sample document, under
-  * the ribbon, in German, with the browser's own spell check. It is mounted in the browser only,
+  * the ribbon, in English, with the browser's own spell check. It is mounted in the browser only,
   * after hydration; the server renders the page without it. Leaving the page keeps its document and
   * view in [[DemoWordState]], not its history.
   */
@@ -52,18 +52,18 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
     DslLayer.render(this) {
       div {
         classes = Seq("demo-intro")
-        div { classes = Seq("eyebrow"); text("DER WORD-EDITOR") {} }
+        div { classes = Seq("eyebrow"); text("THE WORD EDITOR") {} }
         val title = new ElementComponent:
           val tagName                  = "h1"
           override def compose(): Unit =
-            Runtime.mount(new TextComponent("Ein Dokument mit Seiten."), this): Unit
+            Runtime.mount(new TextComponent("A document with pages."), this): Unit
         DslLayer.child(title) {}
         div {
           classes = Seq("demo-description")
           text(
-            "Das Menüband zeigt alle Befehle, mit der Maus oder über die Tastatur (Alt+F10). Unter " +
-              "Datei öffnet und speichert es Word-Dokumente; die Statusleiste schaltet in die " +
-              "Fließansicht und zurück."
+            "The ribbon holds every command, for the mouse and for the keyboard (Alt+F10). Its " +
+              "File tab opens and saves Word documents; the status bar switches to the draft view " +
+              "and back."
           ) {}
         }
       }
@@ -89,7 +89,7 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
     () => DemoWordFiles.choose(open),
     () =>
       WordFile.write(editor.session.document, DemoWordFiles.store).foreach {
-        case Right(bytes) => DemoWordFiles.download(bytes, "Ember-Dokument.docx")
+        case Right(bytes) => DemoWordFiles.download(bytes, "Ember-Document.docx")
         case Left(error)  => editor.announce(error)
       }
   )
@@ -129,7 +129,7 @@ final class DemoWordPage(state: DemoWordState, dark: Property[Boolean]) extends 
           dom.window.scrollTo(x.toInt, y.toInt)
           element.setAttribute("data-word", "ready")
         case Left(error) =>
-          element.textContent = s"Der Word-Editor startet nicht: $error"
+          element.textContent = s"The Word editor does not start: $error"
           element.setAttribute("data-word", "failed")
 
   override protected def onDispose(): Unit =
@@ -148,15 +148,15 @@ object DemoWordPage:
     val base = WordFile.profile(DemoWordFiles.media)
     new DocumentProfile(media = base.media, additions = base.additions :+ addIns.profile)
 
-  /** German actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
+  /** English actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
     * actions, the review's (WL8), Compare with the document as opened, Restrict Editing, the
     * AutoCorrect options and the template gallery (WL10); spelling is the browser's. The page adds
     * its File tab, which needs the page.
     */
   val options: DocumentEditorOptions = DocumentEditorOptions(
-    text = ActionText.German,
+    text = ActionText.English,
     view = DocumentViewOption.Page,
-    name = "Word-Dokument",
+    name = "Word document",
     // The desk around the sheets is the demo's, light or dark; the sheets stay paper.
     pages = Some(PageViews.pages(PageOptions(desk = "var(--desk)"))),
     profile = profile,

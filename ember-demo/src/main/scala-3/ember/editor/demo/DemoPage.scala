@@ -74,13 +74,13 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
             div { classes = Seq("editor-document-name"); text(editor.example.label) {} }
             div {
               classes = Seq("editor-view-options")
-              val mode = button("Lesemodus") { onClick(_ => readOnly.set(!readOnly.get)) }
+              val mode = button("Reading mode") { onClick(_ => readOnly.set(!readOnly.get)) }
               def modeLabel(): Unit =
                 mode.setAttribute("aria-pressed", readOnly.get.toString)
-                mode.label(if readOnly.get then "Bearbeiten" else "Lesemodus")
+                mode.label(if readOnly.get then "Edit" else "Reading mode")
               modeLabel()
               mode.own(readOnly.observe(_ => modeLabel()))
-              val toggle = button("Quellansicht") { onClick(_ => inspect.set(!inspect.get)) }
+              val toggle = button("Source view") { onClick(_ => inspect.set(!inspect.get)) }
               toggle.setAttribute("aria-expanded", "false")
               toggle.own(
                 inspect.observe(value => toggle.setAttribute("aria-expanded", value.toString))
@@ -92,7 +92,7 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
           div {
             classes = Seq("editor-paper")
             val host = div { classes = Seq("editor-surface") }
-            host.setAttribute("aria-label", "Dokument bearbeiten")
+            host.setAttribute("aria-label", "Edit document")
             view = DocumentView.mountChild(editor.session, host, TableSupport.views)
             if Rendering.isBrowser(using this) then
               val element = DomNodes.raw(host.host).asInstanceOf[dom.HTMLElement]
@@ -133,15 +133,15 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
             val groups = DemoRibbon.groups(editor, () => available, dialogs, selection)
             ribbon = new EditorToolbar(editor.session, selection, Vector.empty, groups = groups)
             Runtime.mount(ribbon, toolbarHost)
-            menu = new MenuToolbar(editor.session, selection, groups)
+            menu = new MenuToolbar(editor.session, selection, groups, "Menu")
             Runtime.mount(menu, menuHost)
             if Rendering.isBrowser(using this) then
               // Selection formatting: bold/italic/inline-code plus the link dialog -- the small,
               // fixed set a selection popup conventionally offers, not the whole ribbon.
               val floatingActions =
-                groups.find(_.label == "Schrift").map(_.actions).getOrElse(Vector.empty) ++
+                groups.find(_.label == "Font").map(_.actions).getOrElse(Vector.empty) ++
                   groups
-                    .find(_.label == "Einfügen")
+                    .find(_.label == "Insert")
                     .flatMap(_.actions.find(_.id == "link"))
                     .toVector
               floating =
@@ -179,16 +179,16 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
           div {
             classes = Seq("editor-status")
             div { text(stats) {} }
-            div { text("Änderungen nur in dieser Sitzung") {} }
+            div { text("Changes last for this session only") {} }
           }
         }
         when(inspect) {
           div {
             classes = Seq("inspector-card")
-            div { classes = Seq("inspector-heading"); text("Ein Dokument. Mehrere Ansichten.") {} }
+            div { classes = Seq("inspector-heading"); text("One document. Several views.") {} }
             div {
               classes = Seq("inspector-tabs")
-              Vector("Markdown", "JSON", "HTML", "Baum").foreach { label =>
+              Vector("Markdown", "JSON", "HTML", "Tree").foreach { label =>
                 val tab = button(label) {
                   classIf("is-active", panel.map(_ == label))
                   onClick(_ => panel.set(label))
@@ -203,17 +203,17 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
             }
             div {
               classes = Seq("inspector-description");
-              text("Live aus dem Dokumentmodell. Die Quellansicht ist schreibgeschützt.") {}
+              text("Live from the document model. The source view is read-only.") {}
             }
             val code = div { classes = Seq("inspector-code"); text(snapshot) {} }
             code.setAttribute("tabindex", "0")
-            code.setAttribute("aria-label", "Dokumentquelle")
+            code.setAttribute("aria-label", "Document source")
             div {
               classes = Seq("inspector-actions")
-              button("JSON herunterladen") {
+              button("Download JSON") {
                 onClick(_ => download(editor.json, "json", "application/json"))
               }
-              button("Markdown herunterladen") {
+              button("Download Markdown") {
                 onClick(_ =>
                   editor.strictMarkdown.fold(
                     error => notice.set(error.message),
@@ -229,13 +229,13 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
       message.setAttribute("role", "status")
       div {
         classes = Seq("demo-tips")
-        div { text("Einfach ausprobieren") {}; classes = Seq("demo-tips__title") }
+        div { text("Just try it") {}; classes = Seq("demo-tips__title") }
         div {
           text(
-            "Text markieren → formatieren. Strg+Z → rückgängig. Link und Bild → im Fenster bearbeiten."
+            "Select text → format it. Ctrl+Z → undo. Link and image → edit them in a window."
           ) {}
         }
-        button("Beispiel zurücksetzen") {
+        button("Reset example") {
           classes = Seq("subtle-button")
           onClick(_ =>
             dialogs.confirmReset(() =>
@@ -243,7 +243,7 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
                 .reset()
                 .fold(
                   error => notice.set(error.message),
-                  _ => notice.set("Beispiel zurückgesetzt.")
+                  _ => notice.set("Example reset.")
                 )
             )
           )
@@ -251,12 +251,12 @@ final class DemoPage(editor: DemoSession) extends ElementComponent:
       }
     }
     def refresh(): Unit =
-      stats.set(s"${editor.wordCount} Wörter · ${editor.session.document.size} Knoten")
+      stats.set(s"${editor.wordCount} words · ${editor.session.document.size} nodes")
       if inspect.get then
         snapshot.set(panel.get match
           case "JSON" => editor.json
           case "HTML" => editor.html
-          case "Baum" => editor.outline
+          case "Tree" => editor.outline
           case _      => editor.markdown)
     refresh()
     own(panel.observe(_ => refresh()))

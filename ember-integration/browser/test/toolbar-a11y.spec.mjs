@@ -231,7 +231,7 @@ test('readonly disables commands and rejects an already-open dialog', async ({ p
   await page.evaluate(() => window.toolbar.readonly(true))
   await page.getByLabel('Adresse', { exact: true }).fill('/readonly')
   await page.getByRole('button', { name: 'Übernehmen' }).click()
-  await expect(page.getByRole('alert')).toContainText('nicht bearbeitbar')
+  await expect(page.getByRole('alert')).toContainText('not editable')
   await page.getByRole('button', { name: 'Abbrechen' }).click()
   for (const id of ['bold', 'italic', 'undo', 'redo', 'link', 'image']) await expect(action(page, id)).toBeDisabled()
   expect(await page.evaluate(() => window.toolbar.openLink())).toBe(false)

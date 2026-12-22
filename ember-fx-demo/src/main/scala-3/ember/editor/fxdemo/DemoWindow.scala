@@ -19,9 +19,9 @@ final class DemoWindow extends VBox {
 
   override def compose(): Unit = DslLayer.render(this) {
     tabs = tabPane(RenderMode.Lazy) {
-      tab("Word-Dokument") { word = DslLayer.child(new WordView) {} }
-      tab("Markdown-Formular") { markdown = DslLayer.child(new DemoView(new Article())) {} }
-      tab("E-Mail") { mail = DslLayer.child(new MailView) {} }
+      tab("Word document") { word = DslLayer.child(new WordView) {} }
+      tab("Markdown form") { markdown = DslLayer.child(new DemoView(new Article())) {} }
+      tab("Email") { mail = DslLayer.child(new MailView) {} }
     }
     javafx.scene.layout.VBox.setVgrow(tabs.node, Priority.ALWAYS)
   }

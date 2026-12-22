@@ -27,7 +27,7 @@ final class DemoDialogs(
 
   /** The languages the demo offers -- the names `ember-code-highlighting` colours. */
   private val languages = Vector(
-    ""           -> "Ohne Sprache",
+    ""           -> "No language",
     "scala"      -> "Scala",
     "javascript" -> "JavaScript",
     "typescript" -> "TypeScript",
@@ -43,17 +43,15 @@ final class DemoDialogs(
       .collect { case range: RangeSelection => range.focus }
       .flatMap(Links.linkAt(editor.session.document, _))
     capture(
-      "Link bearbeiten",
+      "Edit link",
       Vector(
-        "Adresse"          -> link.map(_.target.url.value).getOrElse(""),
-        "Titel (optional)" -> link.flatMap(_.target.title).getOrElse("")
+        "Address"          -> link.map(_.target.url.value).getOrElse(""),
+        "Title (optional)" -> link.flatMap(_.target.title).getOrElse("")
       )
     )(
       (target, values) => service.setLink(target, values(0), values(1)),
       Option.when(link.nonEmpty)(
-        "Link entfernen" -> ((target: DialogTarget, _: Vector[String]) =>
-          service.removeLink(target)
-        )
+        "Remove link" -> ((target: DialogTarget, _: Vector[String]) => service.removeLink(target))
       )
     )
 
@@ -73,9 +71,9 @@ final class DemoDialogs(
     val options =
       if languages.exists(_._1 == language) then languages else languages :+ (language -> language)
     capture(
-      if current.nonEmpty then "Codeblock bearbeiten" else "Codeblock einfügen",
-      Vector("Sprache" -> language),
-      Map("Sprache"    -> options)
+      if current.nonEmpty then "Edit code block" else "Insert code block",
+      Vector("Language" -> language),
+      Map("Language"    -> options)
     )(
       (target, values) =>
         val chosen = CodeLanguage.parse(values(0))
@@ -88,7 +86,7 @@ final class DemoDialogs(
             service.run(target)(_.dispatch(CodeCommands.ToggleCodeBlock, CodeInfo(chosen)))
       ,
       Option.when(current.nonEmpty)(
-        "Codeblock aufheben" -> ((target: DialogTarget, _: Vector[String]) =>
+        "Remove code block" -> ((target: DialogTarget, _: Vector[String]) =>
           service.run(target)(_.dispatch(CodeCommands.ToggleCodeBlock, CodeInfo.empty))
         )
       )
@@ -110,12 +108,12 @@ final class DemoDialogs(
   def image(): Either[EditorError, Unit] =
     val image = service.selectedImage
     capture(
-      if image.nonEmpty then "Bild bearbeiten" else "Bild einfügen",
+      if image.nonEmpty then "Edit image" else "Insert image",
       Vector(
-        "Bildadresse"                 -> image.map(_.src.value).getOrElse("./landscape.svg"),
-        "Bildbeschreibung (Alt-Text)" -> image.map(_.alt).getOrElse(""),
-        "Titel (optional)"            -> image.flatMap(_.title).getOrElse(""),
-        "Breite in Pixeln (optional)" -> image.flatMap(_.width).map(_.value.toString).getOrElse("")
+        "Image address"                -> image.map(_.src.value).getOrElse("./landscape.svg"),
+        "Image description (alt text)" -> image.map(_.alt).getOrElse(""),
+        "Title (optional)"             -> image.flatMap(_.title).getOrElse(""),
+        "Width in pixels (optional)"   -> image.flatMap(_.width).map(_.value.toString).getOrElse("")
       )
     )((target, values) =>
       for
@@ -127,7 +125,7 @@ final class DemoDialogs(
               .flatMap(PositivePixels.parse)
               .map(value => Right(Some(value)))
               .getOrElse(
-                Left(ToolbarFailure("Die Breite muss zwischen 1 und 100000 Pixeln liegen."))
+                Left(ToolbarFailure("The width must be between 1 and 100000 pixels."))
               )
         _ <- service.run(target) { tx =>
           val title = Option(values(2).trim).filter(_.nonEmpty)
@@ -148,7 +146,7 @@ final class DemoDialogs(
               if !target.range.isCollapsed && tx.dispatch(
                   ClipboardCommands.DeleteSelection
                 ) != CommandResult.Handled
-              then tx.reject(ToolbarFailure("Die Auswahl konnte nicht ersetzt werden."))
+              then tx.reject(ToolbarFailure("The selection could not be replaced."))
               tx.dispatch(
                 ImageCommands.InsertImage,
                 ImageNode(
@@ -171,7 +169,7 @@ final class DemoDialogs(
       apply: (DialogTarget, Vector[String]) => Either[EditorError, Unit],
       extra: Option[(String, (DialogTarget, Vector[String]) => Either[EditorError, Unit])] = None
   ): Either[EditorError, Unit] =
-    if opened then Left(ToolbarFailure("Bitte zuerst das offene Fenster schließen."))
+    if opened then Left(ToolbarFailure("Close the open window first."))
     else
       if selection.scope.focusWithin then selection.importNative()
       service.capture().map { target =>
@@ -201,12 +199,12 @@ final class DemoDialogs(
   def confirmReset(reset: () => Unit): Unit =
     if !opened && editable() then
       show(
-        "Beispiel zurücksetzen?",
+        "Reset example?",
         Vector.empty,
         _ => { reset(); Right(()) },
         None,
         () => (),
-        "Die Änderungen dieses Beispiels werden durch den Ausgangstext ersetzt."
+        "The original text replaces your changes to this example."
       )
 
   private def show(

@@ -415,9 +415,9 @@ object MarkdownRules:
           // verloren, und das wird gemeldet statt verschwiegen -- unter `Strict` schlaegt der
           // Export deshalb fehl.
           if value.width.isDefined || value.height.isDefined then
-            sink.lost(s"Bildmasse von `${value.id.value}` haben keine Markdown-Schreibweise.")
+            sink.lost(s"Markdown cannot write the image size of `${value.id.value}`.")
           if value.source.mediaId.isDefined then
-            sink.lost(s"Die MediaId von `${value.id.value}` hat keine Markdown-Schreibweise.")
+            sink.lost(s"Markdown cannot write the MediaId of `${value.id.value}`.")
 
           val alt =
             if value.alt.isEmpty then Vector.empty

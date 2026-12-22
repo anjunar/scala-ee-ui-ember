@@ -17,4 +17,4 @@ final case class MarkdownDiagnostic(
 ):
   def render: String =
     val where = span.map(value => s"${value.render}: ").getOrElse("")
-    s"$where$message${if loss then " (Verlust)" else ""}"
+    s"$where$message${if loss then " (lost)" else ""}"

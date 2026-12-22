@@ -14,7 +14,7 @@ final class BrowserClipboardController(
     codec: ClipboardCodec,
     report: Either[ClipboardError, Vector[String]] => Unit = _ => (),
     files: ClipboardFileIntent => Either[ClipboardError, Unit] = _ =>
-      Left(ClipboardError("Kein Medienservice für Dateien eingerichtet."))
+      Left(ClipboardError("No media service is set up for files."))
 ):
   private val service                                       = new ClipboardService(session, codec)
   private val host                                          = selection.scope.host
@@ -55,7 +55,7 @@ final class BrowserClipboardController(
       host.ownerDocument
         .asInstanceOf[js.Dynamic]
         .execCommand(if cut then "cut" else "copy"): Unit
-    answered.getOrElse(Left(ClipboardError("Der Browser hat den Befehl nicht ausgeführt.")))
+    answered.getOrElse(Left(ClipboardError("The browser did not carry out the command.")))
 
   /** The same over the asynchronous clipboard, where the browser refuses the command: HTML and
     * plain text.
@@ -63,12 +63,12 @@ final class BrowserClipboardController(
   def copyAsync(port: AsyncClipboardPort, cut: Boolean)(using
       ExecutionContext
   ): Future[Either[ClipboardError, Unit]] =
-    if !live then Future.successful(Left(ClipboardError("Der Editor ist entsorgt.")))
+    if !live then Future.successful(Left(ClipboardError("The editor is disposed.")))
     else if cut then
       if editable then service.cutAsync(port)
       else
         Future.successful(
-          Left(ClipboardError("Ausschneiden ist im aktuellen Editorzustand nicht möglich."))
+          Left(ClipboardError("Cutting is not possible in the editor's current state."))
         )
     else service.copy().fold(error => Future.successful(Left(error)), port.write)
 
@@ -77,7 +77,7 @@ final class BrowserClipboardController(
     */
   def paste(data: ClipboardData): Either[ClipboardError, Vector[String]] =
     if !live || !editable then
-      Left(ClipboardError("Einfügen ist im aktuellen Editorzustand nicht möglich."))
+      Left(ClipboardError("Pasting is not possible in the editor's current state."))
     else
       service.paste(data).map { decoded =>
         selection.sync(): Unit
@@ -109,7 +109,7 @@ final class BrowserClipboardController(
     if owned(event) && event.cancelable then
       if cut && !editable then
         prevent(event)
-        report(Left(ClipboardError("Ausschneiden ist im aktuellen Editorzustand nicht möglich.")))
+        report(Left(ClipboardError("Cutting is not possible in the editor's current state.")))
       else
         selection.importNative(): Unit
         Option(event.asInstanceOf[dom.ClipboardEvent].clipboardData).foreach { transfer =>
@@ -129,7 +129,7 @@ final class BrowserClipboardController(
       prevent(event)
       selection.importNative(): Unit
       val result = if !editable then
-        Left(ClipboardError("Einfügen ist im aktuellen Editorzustand nicht möglich."))
+        Left(ClipboardError("Pasting is not possible in the editor's current state."))
       else
         Option(event.asInstanceOf[dom.ClipboardEvent].clipboardData)
           .toRight(ClipboardError("Clipboard-Daten fehlen."))
@@ -148,9 +148,9 @@ final class BrowserClipboardController(
           prevent(event)
           if claims.consume(kind) then ()
           else if !editable then
-            report(Left(ClipboardError("Clipboard-Bearbeitung ist derzeit gesperrt.")))
+            report(Left(ClipboardError("Editing by the clipboard is locked at the moment.")))
           else if kind == "deleteByCut" then
-            report(Left(ClipboardError("Ausschneiden ohne bestätigtes Schreiben abgewiesen.")))
+            report(Left(ClipboardError("The cut was refused: the write was not confirmed.")))
           // Internal moves already removed their source; cross-editor drags copy.
           else if kind == "deleteByDrag" then ()
           else
@@ -167,7 +167,7 @@ final class BrowserClipboardController(
       destination: Option[Point],
       source: String
   ): Either[ClipboardError, Vector[String]] =
-    if !editable then Left(ClipboardError("Clipboard-Bearbeitung ist derzeit gesperrt."))
+    if !editable then Left(ClipboardError("Editing by the clipboard is locked at the moment."))
     else
       val picked =
         Option(transfer.files).toVector.flatMap(list => (0 until list.length).map(list(_)))
@@ -175,7 +175,7 @@ final class BrowserClipboardController(
         range.focus
       })
       if picked.nonEmpty then
-        point.toRight(ClipboardError("Datei-Einfügeziel fehlt.")).flatMap { at =>
+        point.toRight(ClipboardError("There is no place to insert the file at.")).flatMap { at =>
           files(ClipboardFileIntent(picked, Bookmark(at, session.state.revision), source))
             .map(_ => Vector.empty)
         }

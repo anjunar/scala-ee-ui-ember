@@ -50,7 +50,7 @@ final class DemoApp extends ElementComponent:
                 div { classes = Seq("demo-brand__caption"); text("EDITOR SHOWCASE") {} }
               }
             }
-            div { classes = Seq("nav-caption"); text("ENTDECKEN") {} }
+            div { classes = Seq("nav-caption"); text("EXPLORE") {} }
             div {
               classes = Seq("demo-navigation")
               DemoExample.all.zipWithIndex.foreach { (example, index) =>
@@ -67,7 +67,7 @@ final class DemoApp extends ElementComponent:
                 mark()
                 entry.own(active.observe(_ => mark()))
               }
-              Vector(DemoApp.Word -> "Word-Dokument", DemoApp.Mail -> "E-Mail").zipWithIndex
+              Vector(DemoApp.Word -> "Word document", DemoApp.Mail -> "Email").zipWithIndex
                 .foreach { case ((id, label), index) =>
                   val entry = anchor() {
                     href = s"#$id"
@@ -88,12 +88,12 @@ final class DemoApp extends ElementComponent:
             }
             div {
               classes = Seq("demo-sidebar-note")
-              div { classes = Seq("nav-caption"); text("DEIN DOKUMENT. DEIN TEMPO.") {} }
+              div { classes = Seq("nav-caption"); text("YOUR DOCUMENT. YOUR PACE.") {} }
               text(
-                "Alle Beispiele sind editierbar. Wechsle zwischen ihnen, ohne deine Änderungen zu verlieren."
+                "You can edit every example. Switch between them without losing your changes."
               ) {}
               div {
-                classes = Seq("demo-session-note"); text("Nur in dieser Sitzung · kein Upload") {}
+                classes = Seq("demo-session-note"); text("This session only · no upload") {}
               }
             }
           }
@@ -101,8 +101,8 @@ final class DemoApp extends ElementComponent:
             classes = Seq("demo-main")
             div {
               classes = Seq("demo-topbar")
-              div { text("Spielraum für Inhalte") {}; classes = Seq("demo-breadcrumb") }
-              button("Hell / Dunkel") {
+              div { text("Room for content") {}; classes = Seq("demo-breadcrumb") }
+              button("Light / Dark") {
                 classes = Seq("subtle-button")
                 onClick(_ => dark.set(!dark.get))
               }
@@ -120,9 +120,9 @@ final class DemoApp extends ElementComponent:
             }
             div {
               classes = Seq("demo-footer")
-              text("Mit Scala.js UI gebaut. Angetrieben von Ember.") {}
+              text("Built with Scala.js UI. Powered by Ember.") {}
               anchor() {
-                href = "https://github.com/anjunar/scala-ee-ui-ember"; text("Quellcode ↗") {}
+                href = "https://github.com/anjunar/scala-ee-ui-ember"; text("Source code ↗") {}
               }
             }
           }

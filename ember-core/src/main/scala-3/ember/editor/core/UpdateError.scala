@@ -27,21 +27,21 @@ object UpdateError:
     */
   final case class InvalidDocument(violations: Vector[Violation]) extends UpdateError:
     def message: String =
-      violations.map(_.render).mkString("Der Commit wurde abgewiesen: ", "; ", "")
+      violations.map(_.render).mkString("The commit was refused: ", "; ", "")
 
   final case class InvalidSelection(violations: Vector[Violation]) extends UpdateError:
     def message: String =
-      violations.map(_.render).mkString("Ungueltige Auswahl: ", "; ", "")
+      violations.map(_.render).mkString("Invalid selection: ", "; ", "")
     override def path: DiagnosticPath = violations.headOption.fold(DiagnosticPath.Root)(_.path)
 
   /** Eine synchrone Regel hat den Kandidaten abgelehnt. */
   final case class RuleRejected(rule: String, error: EditorError) extends UpdateError:
-    def message: String               = s"Regel `$rule`: ${error.message}"
+    def message: String               = s"Rule `$rule`: ${error.message}"
     override def path: DiagnosticPath = error.path
 
   /** Ein Feld-Reducer hat den Kandidaten abgelehnt (§10, Schritt 5). */
   final case class FieldRejected(field: String, error: EditorError) extends UpdateError:
-    def message: String               = s"Feld `$field`: ${error.message}"
+    def message: String               = s"Field `$field`: ${error.message}"
     override def path: DiagnosticPath = error.path
 
   /** Ein `update` innerhalb eines laufenden `update`.
@@ -57,15 +57,15 @@ object UpdateError:
     */
   case object ForeignSchema extends UpdateError:
     def message: String =
-      "Das wiederherzustellende Dokument gehoert zu einem anderen Schema als die Sitzung."
+      "The document to restore belongs to another schema than the session."
 
   case object NestedUpdate extends UpdateError:
     def message: String =
-      "Verschachteltes update. Aus einem Listener heraus enqueueUpdate verwenden."
+      "Nested update. Use enqueueUpdate from within a listener."
 
   /** Die Sitzung wurde bereits entsorgt. */
   case object SessionDisposed extends UpdateError:
-    def message: String = "Die Sitzung ist entsorgt."
+    def message: String = "The session is disposed."
 
   /** Die Normalisierung kam nicht zur Ruhe.
     *
@@ -76,5 +76,5 @@ object UpdateError:
   final case class TransformBudgetExhausted(rounds: Int, transforms: Vector[String])
       extends UpdateError:
     def message: String =
-      s"Die Transforms kamen nach $rounds Runden nicht zur Ruhe. Beteiligt: " +
+      s"The transforms did not settle after $rounds rounds. Involved: " +
         transforms.mkString(", ") + "."

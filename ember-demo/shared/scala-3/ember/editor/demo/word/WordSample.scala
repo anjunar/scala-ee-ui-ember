@@ -16,7 +16,7 @@ import ember.editor.richtext.{HeadingLevel, HeadingNode, ParagraphNode, Standard
 import ember.editor.section.{FirstSectionNode, FloatAlign, FloatAxis, FloatDistances, FloatFrom, FloatWrap, Floating, HeaderFooterNode, HeaderFooterRole, Hyphenation, LineNumbering, SectionBreak, SectionNode, SectionStart, TextBoxNode}
 import ember.editor.table.{ColumnSpan, Covered, TableCellNode, TableNode, TableRowNode}
 
-/** The document of the Word editor's page in both demos (D-WL123): a short German tour of what WL2
+/** The document of the Word editor's page in both demos (D-WL123): a short English tour of what WL2
   * to WL9 built, styles and character formatting, numbering, a table with a style and merged cells,
   * find and replace, spelling and pages; a header and a footer with page numbers, a table of
   * contents, a footnote and fields (WL6); a comment and tracked changes (WL8); a floating picture,
@@ -29,22 +29,30 @@ object WordSample:
   val review: ProfileAddition =
     Review.addition(ReviewSettings(authors = AuthorProvider.fixed(Author("demo", "Demo", "DE"))))
 
-  /** Autocorrect (WL10), with Word's symbols and a few German typing errors of the demo's own; the
-    * options dialog of both demos changes it for every editor.
+  /** Autocorrect (WL10), with Word's symbols and a few typing errors of the demo's own; the options
+    * dialog of both demos changes it for every editor.
     */
   val autoCorrect: AutoCorrect = new AutoCorrect(
     AutoCorrectSettings(
       entries = AutoCorrectSettings.symbols ++ Vector(
-        AutoCorrectEntry("udn", "und"),
-        AutoCorrectEntry("nciht", "nicht"),
-        AutoCorrectEntry("dsa", "das"),
-        AutoCorrectEntry("mfg", "Mit freundlichen Grüßen")
+        AutoCorrectEntry("adn", "and"),
+        AutoCorrectEntry("nto", "not"),
+        AutoCorrectEntry("teh", "the"),
+        AutoCorrectEntry("brgds", "Best regards")
       ),
-      language = "de-DE"
+      exceptions = abbreviations,
+      language = "en-US"
     ),
     // The review cannot record a list or a link autocorrect makes: none while changes are tracked.
     document => !TrackChangesNode.isOn(document)
   )
+
+  // The abbreviations of English alone: the settings' own list has the German ones as well.
+  private def abbreviations: Vector[String] =
+    ("approx. cf. Co. Corp. Dept. Dr. e.g. etc. Fig. i.e. Inc. Jr. Ltd. max. min. Mr. Mrs. Ms. No. " +
+      "pp. Prof. Sr. St. vs. Jan. Feb. Mar. Apr. Aug. Sep. Sept. Oct. Nov. Dec.")
+      .split(' ')
+      .toVector
 
   /** The demos' Word profile, with the review and autocorrect; the editors add the pages. `media`
     * is the sources of pictures it accepts: the JavaFX demo shows its picture from a file.
@@ -86,8 +94,8 @@ object WordSample:
 
   /** The misspelt words of the sample, with their corrections. */
   val typos: Map[String, Vector[String]] = Map(
-    "rechtschriebung" -> Vector("Rechtschreibung"),
-    "dokumnet"        -> Vector("Dokument", "Dokumente")
+    "speling"  -> Vector("spelling"),
+    "documnet" -> Vector("document", "documents")
   )
 
   /** The JavaFX demo's spell check without a dictionary: it knows the typos above, every other word
@@ -100,8 +108,6 @@ object WordSample:
       typos.getOrElse(word.toLowerCase, Vector.empty).take(limit)
 
   private def pt(value: Int): Length = Length.points(value)
-
-  private val german = Language(LanguageTag("de-DE"))
 
   // A tab stop at the end of the line with a leader of dots.
   private val leaders = FormatSet.of(TabStops.of(TabStop(pt(425), TabAlign.End, TabLeader.Dots)))
@@ -162,7 +168,7 @@ object WordSample:
                     at,
                     Vector(
                       text(
-                        "Ein Kommentar: der Überarbeitungsbereich zeigt ihn mit seinen Antworten."
+                        "A comment: the reviewing pane shows it with its replies."
                       )
                     )
                   )
@@ -179,12 +185,12 @@ object WordSample:
       FirstSectionNode.fixedId,
       FormatSet.of(Hyphenation(auto = true)),
       Vector(
-        header(HeaderFooterRole.Header, run("Ember Word-Editor · Beispieldokument")),
+        header(HeaderFooterRole.Header, run("Ember Word editor · Sample document")),
         header(
           HeaderFooterRole.Footer,
-          run("Seite "),
+          run("Page "),
           field(FieldKind.PageNumber),
-          run(" von "),
+          run(" of "),
           field(FieldKind.PageCount)
         )
       )
@@ -203,7 +209,7 @@ object WordSample:
         ImageNode(
           next(),
           MediaReference(picture),
-          alt = "Abstrakte Landschaft in warmen Abendfarben",
+          alt = "Abstract landscape in warm evening colors",
           width = Some(PositivePixels(240)),
           height = Some(PositivePixels(103)),
           format = FormatSet.of(right)
@@ -215,7 +221,7 @@ object WordSample:
         ImageNode(
           next(),
           MediaReference(picture),
-          alt = "Ausschnitt der Landschaft, leicht gedreht",
+          alt = "Part of the landscape, slightly rotated",
           width = Some(PositivePixels(150)),
           height = Some(PositivePixels(90)),
           format = FormatSet.of(
@@ -231,8 +237,8 @@ object WordSample:
           Length.millimetres(55),
           Length.millimetres(24),
           Vector(
-            text("Ein Textfeld", FormatSet.of(Alignment(Align.Center))),
-            text("Es steht am rechten Rand; klicke hinein und schreibe.")
+            text("A text box", FormatSet.of(Alignment(Align.Center))),
+            text("It stands at the right margin; click into it and write.")
           ),
           FormatSet.of(right)
         )
@@ -280,9 +286,9 @@ object WordSample:
       val id   = next()
       val rows = Vector(
         Vector(
-          cell("Modul", header = true),
-          cell("Plattform", header = true),
-          cell("Seit", header = true)
+          cell("Module", header = true),
+          cell("Platform", header = true),
+          cell("Since", header = true)
         ),
         Vector(cell("ember-document-control"), cell("Browser"), cell("WL2")),
         Vector(cell("ember-fx-document-control"), cell("JavaFX"), cell("WL2")),
@@ -290,7 +296,7 @@ object WordSample:
         Vector(cell("ember-fx-page"), cell("JavaFX"), cell("WL5")),
         Vector(
           cell(
-            "Gemeinsam: ember-format, ember-layout und ember-section, auf beiden Plattformen",
+            "Shared: ember-format, ember-layout and ember-section, on both platforms",
             format = FormatSet.of(ColumnSpan(3))
           ),
           cell("", format = FormatSet.of(Covered)),
@@ -312,145 +318,142 @@ object WordSample:
       )
       id
 
-    val pagesHeading = heading("Seiten", numbered => FormatSet.of(numbered, PageBreakBefore(true)))
+    val pagesHeading = heading("Pages", numbered => FormatSet.of(numbered, PageBreakBefore(true)))
     val change       = (id: String) => Change(id, author, at)
 
     val blocks = Vector(
-      styled(StyleId("Title"), "Ember Word-Editor"),
+      styled(StyleId("Title"), "Ember Word editor"),
       styled(
         StyleId("Subtitle"),
-        "Formatvorlagen, Nummerierung, Tabellen, Suche, Rechtschreibung, Seiten, Kopf- und " +
-          "Fußzeilen, Kommentare und Änderungen, Objekte"
+        "Styles, numbering, tables, search, spelling, pages, headers and footers, comments and " +
+          "changes, objects"
       ),
-      paragraph(FormatSet.empty, run("Inhalt", StandardMarks.Strong)),
+      paragraph(FormatSet.empty, run("Contents", StandardMarks.Strong)),
       add(TocNode(next(), TocSpec(1))),
-      heading("Formatvorlagen und Zeichen"),
+      heading("Styles and characters"),
       paragraph(
         FormatSet.empty,
         run(
-          "Dieses Dokument ist mit Ember geschrieben, dem Editor, der im Browser und auf JavaFX " +
-            "dasselbe Dokument bearbeitet. Wähle oben eine Formatvorlage, oder setze Zeichen "
+          "This document is written with Ember, the editor that edits the same document in the " +
+            "browser and on JavaFX. Choose a style above, or set characters in "
         ),
-        run("fett", StandardMarks.Strong),
+        run("bold", StandardMarks.Strong),
         run(", "),
-        run("kursiv", StandardMarks.Emphasis),
+        run("italic", StandardMarks.Emphasis),
         run(", "),
-        run("unterstrichen", StandardMarks.Underline),
+        run("underline", StandardMarks.Underline),
         run(", "),
-        run("durchgestrichen", StandardMarks.Strike),
+        run("strikethrough", StandardMarks.Strike),
         run(", "),
-        run("hoch", VerticalPosition(Script.Superscript)),
-        run(" und "),
-        run("tief", VerticalPosition(Script.Subscript)),
+        run("superscript", VerticalPosition(Script.Superscript)),
+        run(" and "),
+        run("subscript", VerticalPosition(Script.Subscript)),
         run(".")
       ),
       paragraph(
         FormatSet.empty,
-        run("Der Dialog Schriftart setzt "),
-        run("die Schrift", FontFamily(FontName("Times New Roman"))),
+        run("The Font dialog sets "),
+        run("the font", FontFamily(FontName("Times New Roman"))),
         run(", "),
-        run("die Größe", FontSize.points(14)),
+        run("the size", FontSize.points(14)),
         run(", "),
-        run("die Farbe", TextColor(Color.rgb(0xc00000))),
-        run(" und "),
-        run("eine Hervorhebung", Highlight(Color.rgb(0xffff00))),
+        run("the color", TextColor(Color.rgb(0xc00000))),
+        run(" and "),
+        run("a highlight", Highlight(Color.rgb(0xffff00))),
         run(
-          "; der Dialog Absatz setzt Einzüge, Abstände, Zeilenabstand und Tabstopps. Das Lineal " +
-            "über der Seite zeigt Einzüge und Tabstopps des Absatzes, in dem der Cursor steht."
+          "; the Paragraph dialog sets indents, spacing, line spacing and tab stops. The ruler above " +
+            "the page shows the indents and tab stops of the paragraph the caret is in."
         )
       ),
-      styled(StyleId("Quote"), "Ein Dokument, zwei Plattformen, ein Modell."),
-      text("Plattformen\tBrowser und JavaFX", leaders),
-      text("Stand\tWL5, Seiten", leaders),
-      heading("Nummerierung"),
+      styled(StyleId("Quote"), "One document, two platforms, one model."),
+      text("Platforms\tBrowser and JavaFX", leaders),
+      text("Status\tWL5, pages", leaders),
+      heading("Numbering"),
       text(
-        "Die Symbolleiste nummeriert Listen mit Aufzählungszeichen, mit Zahlen oder als " +
-          "Gliederung; Tab und Umschalt+Tab wechseln die Ebene. Auch die Überschriften dieses " +
-          "Dokuments sind nummeriert."
+        "The ribbon makes lists with bullets, with numbers or as an outline; Tab and Shift+Tab " +
+          "change the level. The headings of this document are numbered as well."
       ),
       list(
         DefaultTemplate.Outline,
         ListKind.Ordered,
-        "Planen"    -> Vector("Ziele sammeln", "Termine festlegen"),
-        "Schreiben" -> Vector.empty,
-        "Prüfen"    -> Vector("Lesen", "Korrigieren")
+        "Plan"   -> Vector("Collect goals", "Set dates"),
+        "Write"  -> Vector.empty,
+        "Review" -> Vector("Read", "Correct")
       ),
       list(
         DefaultTemplate.Bullets,
         ListKind.Unordered,
-        "Fett mit Strg+B, kursiv mit Strg+I"            -> Vector.empty,
-        "Rückgängig mit Strg+Z, wiederholen mit Strg+Y" -> Vector.empty
+        "Bold with Ctrl+B, italic with Ctrl+I" -> Vector.empty,
+        "Undo with Ctrl+Z, redo with Ctrl+Y"   -> Vector.empty
       ),
-      heading("Tabellen"),
+      heading("Tables"),
       text(
-        "Zellen lassen sich verbinden und wieder teilen, Spaltenränder ziehen, Zeilen und Spalten " +
-          "einfügen und löschen. Eine Tabellenformatvorlage färbt Kopfzeile, erste Spalte und Bänder."
+        "You can merge cells and split them again, drag the edges of columns, and insert and delete " +
+          "rows and columns. A table style colors the header row, the first column and the bands."
       ),
       table(),
-      heading("Suchen und Rechtschreibung"),
+      heading("Search and spelling"),
       text(
-        "Strg+F sucht im ganzen Dokument, Strg+H ersetzt; F3 und Umschalt+F3 springen zum " +
-          "nächsten und vorigen Treffer. Versuche es mit dem Wort Seite."
+        "Ctrl+F searches the whole document, Ctrl+H replaces; F3 and Shift+F3 go to the next and " +
+          "the previous match. Try it with the word page."
       ),
       text(
-        "Die Rechtschriebung prüft jedes Wort in der Sprache seines Textes. Dieses Dokumnet " +
-          "enthält zwei Tippfehler mit Absicht: ein Rechtsklick auf ein unterstrichenes Wort " +
-          "zeigt die Vorschläge."
+        "The speling check reads every word in the language of its text. This documnet has two " +
+          "typing errors on purpose: a right click on an underlined word shows the suggestions."
       ),
-      heading("Kopf- und Fußzeilen, Felder und Fußnoten"),
+      heading("Headers and footers, fields and footnotes"),
       paragraph(
         FormatSet.empty,
         run(
-          "Oben auf jeder Seite steht die Kopfzeile, unten die Fußzeile mit „Seite X von Y“: ein " +
-            "Doppelklick dorthin bearbeitet sie, die Gruppe Kopf- und Fußzeile fügt sie ein. Dieser " +
-            "Satz hat eine Fußnote."
+          "The header stands at the top of every page, the footer with “Page X of Y” at the bottom: " +
+            "a double click there edits them, the group Header & Footer on the Insert tab inserts " +
+            "them. This sentence has a footnote."
         ),
-        note("Die Fußnote steht unten auf der Seite ihres Verweises und wandert mit ihm."),
-        run(" Das Kapitel „Seiten“ beginnt auf Seite "),
+        note("The footnote stands at the bottom of the page of its reference and moves with it."),
+        run(" The chapter “Pages” begins on page "),
         field(FieldKind.CrossReference(pagesHeading, ReferenceShow.Page)),
-        run(", ein Querverweis; heute ist der "),
-        field(FieldKind.DateTime("dd.MM.yyyy")),
+        run(", a cross-reference; today is "),
+        field(FieldKind.DateTime("MMMM d, yyyy")),
         run(
-          ". Das Inhaltsverzeichnis oben folgt den Überschriften, die Gruppe Verweise fügt " +
-            "Fußnoten, Beschriftungen und Querverweise ein."
+          ". The table of contents above follows the headings; the References tab inserts footnotes, " +
+            "captions and cross-references."
         )
       ),
-      heading("Kommentare und Änderungen"),
+      heading("Comments and changes"),
       paragraph(
         FormatSet.empty,
         run(
-          "Die Gruppe Überprüfen zeigt Kommentare und Änderungen, der Überarbeitungsbereich " +
-            "listet sie neben den Seiten. "
+          "The Review tab shows comments and changes, the reviewing pane lists them beside the " +
+            "pages. "
         ),
-        run("Dieser Satz", CommentRefs(Set(thread))),
-        run(" hat einen Kommentar; "),
-        run("dieser Text ist als eingefügt markiert", Inserted(change("demo-1"))),
+        run("This sentence", CommentRefs(Set(thread))),
+        run(" has a comment; "),
+        run("this text is marked as inserted", Inserted(change("demo-1"))),
         run(", "),
-        run("dieser als gelöscht", Deleted(change("demo-2"))),
+        run("this one as deleted", Deleted(change("demo-2"))),
         run(
-          ". Mit „Änderungen nachverfolgen“ wird jede Bearbeitung so markiert; Annehmen und " +
-            "Ablehnen übernehmen oder verwerfen sie."
+          ". With Track Changes on, every edit is marked like this; Accept keeps it and Reject takes " +
+            "it back."
         )
       ),
       pagesHeading,
       text(
-        "In der Seitenansicht verteilt Ember den Text auf Seiten im Format A4. Diese Überschrift " +
-          "beginnt eine neue Seite, weil ihr Absatz einen Seitenumbruch davor verlangt."
+        "In the page view Ember lays the text out on A4 pages. This heading begins a new page " +
+          "because its paragraph asks for a page break before it."
       ),
       text(
-        "Die Statusleiste unten zeigt die Seite des Cursors und die Wörter, schaltet zwischen " +
-          "Seiten- und Fließansicht und zoomt. Beim Umschalten bleiben Auswahl und Verlauf, was " +
-          "rückgängig gemacht wird, gilt in beiden Ansichten."
+        "The status bar at the bottom shows the page of the caret and the number of words, switches " +
+          "between the page view and the draft view, and zooms. Switching keeps the selection and the " +
+          "history: an undo holds in both views."
       ),
       text(
-        "Die Gruppe Layout richtet die Seite ein: Format, Ausrichtung und Ränder. Ein Absatz, der " +
-          "nicht mehr auf eine Seite passt, wird geteilt; eine Überschrift bleibt bei dem Absatz, " +
-          "der ihr folgt, und eine einzelne Zeile bleibt nicht allein am Ende oder am Anfang einer " +
-          "Seite stehen."
+        "The Layout tab sets up the page: size, orientation and margins. A paragraph that no longer " +
+          "fits on a page is split; a heading stays with the paragraph that follows it, and a single " +
+          "line is not left alone at the end or at the start of a page."
       ),
       text(
-        "Tippe am Ende einer Seite weiter, und der Text fließt auf die nächste. Der Druck gibt die " +
-          "Seiten so aus, wie sie hier stehen."
+        "Keep typing at the end of a page, and the text flows onto the next one. Print puts the pages " +
+          "out as they stand here."
       ),
       // A section of its own on a new page, with line numbers (WL9).
       add(
@@ -459,62 +462,55 @@ object WordSample:
           FormatSet.of(SectionBreak(SectionStart.NextPage), LineNumbering())
         )
       ),
-      heading("Objekte, Zeilennummern und Silbentrennung"),
+      heading("Objects, line numbers and hyphenation"),
       paragraph(
         FormatSet.empty,
         floatingPicture(),
         run(
-          "Das Bild steht frei am rechten Rand, der Text weicht ihm aus: er steht darüber und " +
-            "darunter, noch nicht daneben. Die Gruppe Layout stellt Position und Textumbruch " +
-            "ein, „Hinter den Text“ legt das Bild unter die Zeilen. Lange Wörter wie Donaudampfschifffahrts" +
-            "gesellschaftskapitän oder Rechtsschutzversicherungsgesellschaften werden am " +
-            "Zeilenende getrennt, denn die automatische Silbentrennung des Dokuments ist " +
-            "eingeschaltet."
+          "The picture floats at the right margin and the text makes room for it: it stands above and " +
+            "below, not yet beside it. The Picture tab sets its position and how text wraps; “Behind " +
+            "Text” puts the picture under the lines. Long words such as internationalization, " +
+            "counterrevolutionaries or electroencephalographically are divided at the end of a line, " +
+            "because automatic hyphenation is on for this document."
         )
       ),
       paragraph(
         FormatSet.empty,
         textBox(),
         run(
-          "Darüber steht ein Textfeld, auch am rechten Rand; die Gruppe Layout fügt weitere ein. " +
-            "Dieser Abschnitt beginnt auf einer neuen Seite und hat Zeilennummern am linken Rand, " +
-            "die auf jeder Seite wieder bei 1 beginnen: Überschriften zählen mit, Tabellen und " +
-            "Textfelder nicht, wie in Word. Kraftfahrzeughaftpflichtversicherung und " +
-            "Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung sind weitere " +
-            "Wörter, die am Zeilenende getrennt werden."
+          "Above stands a text box, at the right margin as well; the Insert tab adds more. This " +
+            "section begins on a new page and has line numbers at the left margin that start at 1 again " +
+            "on every page: headings count, tables and text boxes do not, as in Word. " +
+            "Uncharacteristically, incomprehensibilities and compartmentalization are more words that " +
+            "are divided at the end of a line."
         )
       ),
       paragraph(
         FormatSet.empty,
         run(
-          "Ein Klick auf ein Bild zeigt seinen Rahmen mit acht Griffen: die Ecken ändern die Größe im " +
-            "Seitenverhältnis, mit Umschalt frei, der runde Griff darüber dreht es, mit Umschalt in Schritten " +
-            "von 15 Grad. „Zuschneiden“ im Kontextmenü zeigt das ganze Bild hinter dem Ausschnitt. Dieses " +
-            "ist gedreht und zugeschnitten: "
+          "A click on a picture shows its frame with eight handles: the corners change its size and keep " +
+            "its proportions, freely with Shift; the round handle above turns it, in steps of 15 degrees " +
+            "with Shift. “Crop” in the context menu shows the whole picture behind the part you see. This " +
+            "one is turned and cropped: "
         ),
         turnedPicture(),
-        run(" Das Bild am rechten Rand lässt sich mit der Maus über die Seite ziehen.")
+        run(" You can drag the picture at the right margin over the page with the mouse.")
       ),
       text(
-        "Über einer Tabelle stehen ihre Griffe: oben links verschiebt und markiert sie, unten rechts " +
-          "ändert ihre Größe, eine Zeilenkante ihre Höhe, und das „+“ am Rand fügt eine Zeile oder Spalte " +
-          "ein. Ohne Maus tun es die Tasten: Umschalt+Pfeil für die Größe, Alt+Pfeil zum Drehen, " +
-          "Umschalt+F10 für das Kontextmenü."
+        "A table under the pointer shows its handles: the one at the top left moves and selects it, the " +
+          "one at the bottom right changes its size, the edge of a row its height, and the “+” at the side " +
+          "inserts a row or a column. Without a mouse the keys do it: Shift+arrow for the size, Alt+arrow " +
+          "to turn, Shift+F10 for the context menu."
       ),
       text(
-        "Kopf- und Fußzeile hat dieser Abschnitt vom ersten übernommen, wie in Word mit " +
-          "„Mit vorheriger verknüpfen“."
+        "This section has taken its header and footer from the first one, as “Link to Previous” does in " +
+          "Word."
       )
     )
 
     nodes += RootNode(root, blocks)
     val bare = DefaultTemplate.headOf(head)
     nodes += bare.copy(children = bare.children ++ Vector(first.id, comments))
-    // The template under German: the document's language is the default of its style sheet.
-    val defaults = DefaultTemplate.defaults
-    nodes += StyleSheetNode.of(
-      defaults.copy(marks = defaults.marks + german),
-      DefaultTemplate.styles
-    )
-    nodes ++= DefaultTemplate.nodes.filterNot(_.isInstanceOf[StyleSheetNode])
+    // The template's style sheet says the document's language: English is its default.
+    nodes ++= DefaultTemplate.nodes
     Document.build(schema, root, nodes.result(), Some(head))

@@ -160,7 +160,7 @@ final class StateFieldSpec extends AnyFlatSpec with Matchers {
 
     val outcome = editor.update(_.spliceText(id("t1"), 5, 0, "zu lang"))
 
-    outcome.left.map(_.message) shouldBe Left("Feld `bounded`: 12 ist zu lang.")
+    outcome.left.map(_.message) shouldBe Left("Field `bounded`: 12 ist zu lang.")
     editor.state.revision.value shouldBe 0
     editor.document.node(id("t1")) shouldBe Some(TextNode(id("t1"), "Hallo"))
     editor.state.fields(Bounded) shouldBe 0

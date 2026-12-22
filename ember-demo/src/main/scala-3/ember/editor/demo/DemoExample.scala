@@ -13,99 +13,99 @@ object DemoExample:
   val all = Vector(
     DemoExample(
       "article",
-      "Artikel schreiben",
-      "DER EDITOR",
-      "Raum für gute Gedanken.",
-      "Schreiben, strukturieren und gestalten. Probiere Ember an einem vollständigen Artikel aus.",
-      """# Weniger Ablenkung. Mehr Ideen.
+      "Write an article",
+      "THE EDITOR",
+      "Room for good ideas.",
+      "Write, structure and shape. Try Ember on a complete article.",
+      """# Less distraction. More ideas.
         |
-        |Gute Texte brauchen einen klaren Gedanken und einen Ort, an dem er wachsen kann.
-        |Dieser Artikel gehört dir: Markiere einen Satz, formatiere ihn oder schreibe einfach weiter.
+        |Good writing needs a clear thought and a place where it can grow.
+        |This article is yours: select a sentence, format it, or just keep writing.
         |
-        |## Ein guter Anfang
+        |## A good start
         |
-        |Fang mit dem an, was dir **wichtig** ist. Die erste Fassung darf *unfertig* sein.
-        |Für die Struktur sorgen Überschriften, Absätze und Listen.
+        |Begin with what **matters** to you. The first draft may be *unfinished*.
+        |Headings, paragraphs and lists take care of the structure.
         |
-        |> Schreiben heißt, die eigenen Gedanken besser kennenzulernen.
+        |> To write is to get to know your own thoughts better.
         |
-        |### Drei kleine Schritte
+        |### Three small steps
         |
-        |1. Sammle eine Idee, die du teilen möchtest.
-        |2. Gib ihr eine verständliche Struktur.
-        |3. Lies den Text noch einmal aus der Sicht deiner Leser.
+        |1. Pick an idea you would like to share.
+        |2. Give it a structure that is easy to follow.
+        |3. Read the text once more through the eyes of your readers.
         |
-        |Mehr über das Projekt findest du auf [GitHub](https://github.com/anjunar/scala-ee-ui-ember).
+        |Find out more about the project on [GitHub](https://github.com/anjunar/scala-ee-ui-ember).
         |""".stripMargin
     ),
     DemoExample(
       "notes",
-      "Notizen & Listen",
-      "STRUKTURIERTER TEXT",
-      "Aus Gedanken wird ein Plan.",
-      "Verschachtelte Listen, Zitate und schnelle Notizen – mit eigener Undo-Historie für dieses Beispiel.",
-      """# Ein kleines Team, eine große Idee
+      "Notes & lists",
+      "STRUCTURED TEXT",
+      "Thoughts become a plan.",
+      "Nested lists, quotes and quick notes, with an undo history of their own for this example.",
+      """# A small team, a big idea
         |
-        |## Unsere nächste Woche
+        |## Our next week
         |
-        |- Montag: Ideen sammeln
-        |  - Rückmeldungen aus dem Team lesen
-        |  - Die wichtigsten Fragen aufschreiben
-        |- Mittwoch: Einen ersten Entwurf teilen
-        |- Freitag: Gemeinsam ausprobieren
+        |- Monday: collect ideas
+        |  - Read the feedback from the team
+        |  - Write down the most important questions
+        |- Wednesday: share a first draft
+        |- Friday: try it out together
         |
-        |## Wer macht was
+        |## Who does what
         |
-        || Aufgabe | Wer | Stand |
+        || Task | Who | Status |
         || --- | --- | :---: |
-        || Ideen sammeln | Alle | erledigt |
-        || Entwurf teilen | Mia | offen |
+        || Collect ideas | Everyone | done |
+        || Share the draft | Mia | open |
         |
-        |## Was wir mitnehmen
+        |## What we take away
         |
-        |> Lieber einen kleinen Schritt ausprobieren als den perfekten Plan aufschieben.
+        |> Better to try one small step than to put off the perfect plan.
         |
-        |**Tipp:** In einer Liste rückt Tab den Eintrag ein, Shift+Tab rückt ihn aus. In einer Tabelle
-        |springt Tab in die nächste Zelle.
-        |Mit Escape und anschließend Tab verlässt du den Editor.
+        |**Tip:** In a list, Tab indents the item and Shift+Tab outdents it. In a table,
+        |Tab moves to the next cell.
+        |Press Escape and then Tab to leave the editor.
         |""".stripMargin
     ),
     DemoExample(
       "technical",
-      "Code & Medien",
-      "MEHR ALS FLIESSTEXT",
-      "Ideen brauchen Beispiele.",
-      "Codeblöcke, Links und Bilder in einem Dokument. Bildadressen und Beschreibungen bearbeitest du im Viewport-Fenster.",
-      """# Hallo, Ember.
+      "Code & media",
+      "MORE THAN PLAIN TEXT",
+      "Ideas need examples.",
+      "Code blocks, links and images in one document. You edit image addresses and descriptions in a window of the viewport.",
+      """# Hello, Ember.
         |
-        |Ein Editor besteht aus mehr als einer Textfläche. Hier treffen **Inhalt**, Struktur und Interaktion aufeinander.
+        |An editor is more than a text area. Here **content**, structure and interaction meet.
         |
-        |## Ein kleines Beispiel
+        |## A small example
         |
         |```scala
-        |val message = "Hallo, Welt!"
+        |val message = "Hello, world!"
         |println(message)
         |```
         |
-        |Mit `Strg+Z` gehst du einen Schritt zurück. Zusammenhängende Eingaben bleiben dabei zusammen.
+        |`Ctrl+Z` takes you one step back. What you typed in one go stays together.
         |
-        |## Ein Bild sagt mehr
+        |## A picture says more
         |
-        |![Abstrakte Landschaft in warmen Abendfarben](./landscape.svg "Abendlicht")
+        |![Abstract landscape in warm evening colors](./landscape.svg "Evening light")
         |
-        |Das Bild liegt hier im Repo. Über **Bild** kannst du die Adresse, den Alt-Text und die Breite ändern.
+        |This image lives in the repository. Use **Edit image** to change its address, alt text and width.
         |
         |---
         |
-        |Weiterlesen: [Das Ember-Projekt](https://github.com/anjunar/scala-ee-ui-ember).
+        |Read on: [The Ember project](https://github.com/anjunar/scala-ee-ui-ember).
         |""".stripMargin
     ),
     DemoExample(
       "blank",
-      "Leeres Dokument",
-      "DEIN SPIELRAUM",
-      "Was möchtest du schreiben?",
-      "Eine freie Seite für eigene Inhalte. Deine Änderungen bleiben beim Wechsel zwischen den Beispielen erhalten.",
+      "Empty document",
+      "YOUR SPACE",
+      "What would you like to write?",
+      "A blank page for content of your own. Your changes stay when you switch between the examples.",
       "\n"
     )
   )

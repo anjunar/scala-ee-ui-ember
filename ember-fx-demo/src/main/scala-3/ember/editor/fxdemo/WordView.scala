@@ -31,7 +31,7 @@ import scala.concurrent.ExecutionContext
 import scala.util.{Failure, Success}
 
 /** The Word editor (D-WL123): `FxDocumentEditor` with pages over the demos' sample document, under
-  * the ribbon, in German. Its File tab opens and saves DOCX files. Spelling knows the sample's two
+  * the ribbon, in English. Its File tab opens and saves DOCX files. Spelling knows the sample's two
   * typos only, as the demo ships no dictionary (`ember-fx-spelling` reads Hunspell's).
   */
 final class WordView extends VBox {
@@ -80,18 +80,18 @@ final class WordView extends VBox {
   private def ask(title: String, show: FileChooser => File)(use: File => Unit): Unit = {
     val dialog = new FileChooser()
     dialog.setTitle(title)
-    dialog.getExtensionFilters.add(new FileChooser.ExtensionFilter("Word-Dokumente", "*.docx"))
+    dialog.getExtensionFilters.add(new FileChooser.ExtensionFilter("Word documents", "*.docx"))
     Option(show(dialog)).foreach(use)
   }
 
   private def askToOpen(): Unit =
-    ask("DOCX öffnen", _.showOpenDialog(node.getScene.getWindow))(open)
+    ask("Open DOCX", _.showOpenDialog(node.getScene.getWindow))(open)
 
   private def askToSave(): Unit =
     ask(
-      "Als DOCX speichern",
+      "Save as DOCX",
       dialog =>
-        dialog.setInitialFileName("Ember-Dokument.docx")
+        dialog.setInitialFileName("Ember-Document.docx")
         dialog.showSaveDialog(node.getScene.getWindow)
     )(save)
 
@@ -115,7 +115,7 @@ final class WordView extends VBox {
       case Success(Right(bytes)) =>
         try
           Files.write(file.toPath, bytes)
-          say(s"Gespeichert: ${file.getPath}")
+          say(s"Saved: ${file.getPath}")
         catch { case error: IOException => say(error.getMessage) }
       case Success(Left(error)) => say(error)
       case Failure(error)       => say(error.getMessage)
@@ -126,13 +126,13 @@ object WordView {
 
   private val addIns = FxAddIns(AddInRegistry(NoticeAddIn))
 
-  /** German actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
+  /** English actions in a ribbon (docs/RIBBON-PLAN.md), the page view first, the page module's
     * actions, the review's (WL8), Compare with the document as opened, Restrict Editing, the
     * AutoCorrect options and the template gallery (WL10), the typo checker. The view adds its File
     * tab.
     */
   val options: FxDocumentEditorOptions = FxDocumentEditorOptions(
-    text = ActionText.German,
+    text = ActionText.English,
     view = DocumentViewOption.Page,
     pages = Some(FxPageViews.pages(FxPageOptions(desk = Color.web("#d9d9d9")))),
     profile = withAddIns(WordFile.profile(WordPictures.media)),

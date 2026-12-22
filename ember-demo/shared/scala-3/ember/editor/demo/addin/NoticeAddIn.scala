@@ -5,9 +5,9 @@ import ember.editor.json.JsonValue
 
 /** The tone of a notice: its colour and the word over it. */
 enum Tone(val key: String, val label: String):
-  case Note    extends Tone("note", "Hinweis")
-  case Tip     extends Tone("tip", "Tipp")
-  case Warning extends Tone("warning", "Achtung")
+  case Note    extends Tone("note", "Note")
+  case Tip     extends Tone("tip", "Tip")
+  case Warning extends Tone("warning", "Warning")
 
 object Tone:
   def of(key: String): Tone = Tone.values.find(_.key == key).getOrElse(Tone.Note)
@@ -24,12 +24,12 @@ final case class Progress(label: String, percent: Int)
   */
 object NoticeAddIn extends AddIn:
 
-  val manifest: AddInManifest = AddInManifest(AddInId("demo"), "1.0.0", "Hinweise")
+  val manifest: AddInManifest = AddInManifest(AddInId("demo"), "1.0.0", "Notices")
 
   object NoticePart extends PartType[Notice]:
     val key: PartKey         = PartKey("demo.notice")
     val placement: Placement = Placement.Block
-    def title: String        = "Hinweis"
+    def title: String        = "Notice"
     val defaults: Notice     = Notice(Tone.Note, "", "")
 
     def text(settings: Notice): String =
@@ -37,7 +37,7 @@ object NoticeAddIn extends AddIn:
 
     override def check(settings: Notice): Vector[PartProblem] =
       if settings.title.nonEmpty || settings.text.nonEmpty then Vector.empty
-      else Vector(PartProblem("Der Hinweis braucht einen Titel oder einen Text.", Some("title")))
+      else Vector(PartProblem("The notice needs a title or a text.", Some("title")))
 
     val codec: SettingsCodec[Notice] = SettingsCodec.of[Notice](notice =>
       JsonValue.obj(
@@ -56,9 +56,9 @@ object NoticeAddIn extends AddIn:
   object ProgressPart extends PartType[Progress]:
     val key: PartKey                     = PartKey("demo.progress")
     val placement: Placement             = Placement.Inline
-    def title: String                    = "Fortschritt"
-    val defaults: Progress               = Progress("Fertig", 50)
-    def text(settings: Progress): String = s"${settings.label} ${settings.percent} %"
+    def title: String                    = "Progress"
+    val defaults: Progress               = Progress("Done", 50)
+    def text(settings: Progress): String = s"${settings.label} ${settings.percent}%"
 
     val codec: SettingsCodec[Progress] = SettingsCodec.of[Progress](progress =>
       JsonValue.obj(

@@ -25,7 +25,7 @@ final class EditorDialogService(
 
   def capture(): Either[EditorError, DialogTarget] =
     if disposed || session.isDisposed || !editable() then
-      Left(ToolbarFailure("Editor ist nicht bearbeitbar."))
+      Left(ToolbarFailure("The editor is not editable."))
     else
       captureRange match
         case Some(range: RangeSelection) =>
@@ -33,7 +33,7 @@ final class EditorDialogService(
             new DialogTarget(owner, generation, range, session.state.revision, selectedImage)
           active = Some(target)
           Right(target)
-        case _ => Left(ToolbarFailure("Bitte zuerst eine Textposition auswählen."))
+        case _ => Left(ToolbarFailure("Choose a position in the text first."))
 
   def selectedImage: Option[ImageNode] =
     val id = session.selection match
@@ -69,7 +69,7 @@ final class EditorDialogService(
         !session.document.node(image.id).exists(_.isInstanceOf[ImageNode])
       )
     then
-      Left(ToolbarFailure("Die Dialogposition ist nicht mehr gültig. Bitte den Dialog neu öffnen."))
+      Left(ToolbarFailure("The position of the dialog is no longer valid. Open the dialog again."))
     else
       for
         mapping <- session.mappingSince(target.revision)
@@ -80,13 +80,13 @@ final class EditorDialogService(
   def run(target: DialogTarget)(command: Transaction => CommandResult): Either[EditorError, Unit] =
     for
       range <- resolve(target)
-      _ <- if editable() then Right(()) else Left(ToolbarFailure("Editor ist nicht bearbeitbar."))
-      _ <- session.update(
+      _     <- if editable() then Right(()) else Left(ToolbarFailure("The editor is not editable."))
+      _     <- session.update(
         TransactionMeta.labelled("editor-dialog").withHistory(HistoryPolicy.Push)
       ) { tx =>
         tx.select(range): Unit
         if command(tx) != CommandResult.Handled then
-          tx.reject(ToolbarFailure("Aktion ist an dieser Position nicht verfügbar.")): Unit
+          tx.reject(ToolbarFailure("The action is not available at this position.")): Unit
       }
     yield
       target.applied = true
@@ -120,7 +120,7 @@ final class EditorDialogService(
             tx.selection match
               case Some(range: RangeSelection) if !range.isCollapsed =>
                 if tx.dispatch(ClipboardCommands.DeleteSelection) != CommandResult.Handled then
-                  tx.reject(ToolbarFailure("Bereich konnte nicht ersetzt werden.")): Unit
+                  tx.reject(ToolbarFailure("The range could not be replaced.")): Unit
               case _ => ()
             tx.dispatch(
               ImageCommands.InsertImage,

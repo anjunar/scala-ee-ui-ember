@@ -397,7 +397,7 @@ final class TransactionSpec extends AnyFlatSpec with Matchers {
     val editor  = session(SessionConfig(preCommitRules = Vector(limit)))
     val outcome = editor.update(_.spliceText(id("t1"), 0, 0, "sehr viel zusaetzlicher Text"))
 
-    outcome.left.map(_.message) shouldBe Left("Regel `Zeichenlimit`: 41 Zeichen, erlaubt sind 20.")
+    outcome.left.map(_.message) shouldBe Left("Rule `Zeichenlimit`: 41 Zeichen, erlaubt sind 20.")
     editor.state.revision.value shouldBe 0
     editor.document.node(id("t1")) shouldBe Some(TextNode(id("t1"), "Hallo"))
   }

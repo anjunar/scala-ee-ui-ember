@@ -69,7 +69,7 @@ final class DropController(
                     event.preventDefault()
                     report(
                       Left(
-                        ClipboardError(s"Drag konnte nicht vorbereitet werden: ${error.getMessage}")
+                        ClipboardError(s"The drag could not be prepared: ${error.getMessage}")
                       )
                     )
       }
@@ -82,17 +82,17 @@ final class DropController(
       val source = active
       active = None
       val result = if input.state != ControllerState.Ready || input.mode != EditorMode.Editable then
-        Left(ClipboardError("Drop ist im aktuellen Editorzustand nicht möglich."))
+        Left(ClipboardError("Dropping is not possible in the editor's current state."))
       else
         for
           transfer <- Option(drag.dataTransfer).toRight(ClipboardError("Drop-Daten fehlen."))
           point    <- pointAt(drag.clientX, drag.clientY).toRight(
-            ClipboardError("Drop-Ziel konnte nicht ermittelt werden.")
+            ClipboardError("The drop target could not be found.")
           )
           result <- source.filter(s => transfer.getData(tokenMime) == s.token) match
             case Some(local) if !drag.ctrlKey && !drag.altKey =>
               if local.revision != session.state.documentRevision then
-                Left(ClipboardError("Das Drag-Quelldokument wurde geändert."))
+                Left(ClipboardError("The document the drag came from has changed."))
               else
                 session
                   .dispatch(ClipboardCommands.meta("drag-move"))(

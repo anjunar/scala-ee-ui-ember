@@ -68,12 +68,12 @@ final class DemoDialogForm(
       Runtime.mount(control, this)
       control.label(label)
       control.buttonType(kind)
-      if (label == "Abbrechen") cancelButton = control
+      if (label == "Cancel") cancelButton = control
       if (kind == "button") control.onClickHandler(_ => action)
     }
-    button("Übernehmen", "submit")(())
+    button("Apply", "submit")(())
     extra.foreach((label, action) => button(label, "button")(complete(action(values))))
-    button("Abbrechen", "button")(close())
+    button("Cancel", "button")(close())
     onHandler("submit") { event => event.preventDefault(); complete(submit(values)) }
     onHandler("keydown") { event =>
       if (event.raw.asInstanceOf[dom.KeyboardEvent].key == "Escape") {

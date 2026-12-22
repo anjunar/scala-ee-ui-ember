@@ -44,7 +44,7 @@ final class BrowserAsyncClipboard(window: dom.Window) extends AsyncClipboardPort
       case Some(found)                          => items(found)
     asked
       .map(formats =>
-        if formats.isEmpty then Left(ClipboardError("Kein Text in der Zwischenablage."))
+        if formats.isEmpty then Left(ClipboardError("There is no text on the clipboard."))
         else Right(ClipboardData(formats))
       )
       .recover { case NonFatal(error) => Left(failed(error)) }
@@ -74,7 +74,7 @@ final class BrowserAsyncClipboard(window: dom.Window) extends AsyncClipboardPort
   /** Writes HTML and plain text; the browser takes no format of the editor's own. */
   def write(data: ClipboardData): Future[Either[ClipboardError, Unit]] =
     given ExecutionContext = ExecutionContext.parasitic
-    if !canWrite then Future.successful(Left(ClipboardError("Der Browser schreibt hier nicht.")))
+    if !canWrite then Future.successful(Left(ClipboardError("The browser does not write here.")))
     else
       val formats = Vector(ClipboardMime.Html, ClipboardMime.Text)
         .flatMap(mime => data.get(mime).map(mime -> _))

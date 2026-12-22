@@ -17,13 +17,13 @@ final class PendingCut private[clipboard] (
 ):
   private var completed                                                            = false
   def confirm(written: Either[ClipboardError, Unit]): Either[ClipboardError, Unit] =
-    if completed then Left(ClipboardError("Cut wurde bereits abgeschlossen."))
+    if completed then Left(ClipboardError("The cut is already finished."))
     else
       completed = true
       written.flatMap { _ =>
         if session.isDisposed || session.state.documentRevision != documentRevision then
           Left(
-            ClipboardError("Das Dokument wurde während des Schreibens geändert; nichts gelöscht.")
+            ClipboardError("The document changed during the write; nothing was deleted.")
           )
         else
           val checked: Either[ClipboardError, Selection] = selection match
@@ -39,7 +39,7 @@ final class PendingCut private[clipboard] (
               .update(ClipboardCommands.meta("cut")) { tx =>
                 tx.select(selected): Unit
                 if tx.dispatch(ClipboardCommands.DeleteSelection) != CommandResult.Handled then
-                  tx.reject(ClipboardError("ClipboardExtension ist nicht installiert.")): Unit
+                  tx.reject(ClipboardError("ClipboardExtension is not installed.")): Unit
               }
               .left
               .map(error => ClipboardError(error.render))

@@ -96,7 +96,7 @@ final class ClipboardCodec(
     val formats = Map(ClipboardMime.Text -> plain) ++
       internal.map(ClipboardMime.Internal -> _) ++ written.map(ClipboardMime.Html -> _)
     if formats.values.exists(_.length > maxSourceChars) then
-      Left(ClipboardError("Clipboard-Inhalt überschreitet das Größenlimit."))
+      Left(ClipboardError("The clipboard content is over the size limit."))
     else Right(ClipboardData(formats))
 
   def decode(data: ClipboardData): Either[ClipboardError, ClipboardDecoded] =
@@ -106,7 +106,7 @@ final class ClipboardCodec(
       if chosen.isEmpty then
         data.get(mime).foreach { source =>
           val result = if source.length > maxSourceChars then
-            Left(ClipboardError("Clipboard-Inhalt überschreitet das Größenlimit."))
+            Left(ClipboardError("The clipboard content is over the size limit."))
           else
             mime match
               case ClipboardMime.Internal => decodeInternal(source).map(_ -> Vector.empty[String])
@@ -122,7 +122,7 @@ final class ClipboardCodec(
             case Left(error) => diagnostics :+= s"$mime: ${error.message}"
         }
     }
-    chosen.toRight(ClipboardError(if diagnostics.isEmpty then "Kein unterstütztes Clipboard-Format."
+    chosen.toRight(ClipboardError(if diagnostics.isEmpty then "No supported clipboard format."
     else diagnostics.mkString("; ")))
 
   // The internal format the HTML carries, if it carries one this profile reads (XT-RB2).
@@ -165,7 +165,7 @@ final class ClipboardCodec(
     envelope.left.map(error => ClipboardError(error.render)).flatMap {
       (format, version, givenProfile, start, end, document) =>
         if format != "ember-fragment" || version != 1 || givenProfile != profile then
-          Left(ClipboardError("Inkompatibles internes Fragmentformat oder Profil."))
+          Left(ClipboardError("Incompatible internal fragment format or profile."))
         else
           DocumentJson
             .decode(document, schema, json, DecodeConfig(limits = limits))
@@ -177,7 +177,7 @@ final class ClipboardCodec(
   private def plain(source: String): Either[ClipboardError, DocumentFragment] =
     val normalized = source.replace("\r\n", "\n").replace('\r', '\n')
     if 1L + 2L * (normalized.count(_ == '\n') + 1L) > limits.maxNodes then
-      return Left(ClipboardError("Clipboard-Inhalt überschreitet das Knotenlimit."))
+      return Left(ClipboardError("The clipboard content is over the node limit."))
     val generator = NodeIdGenerator.sequential("plain")
     val root      = generator.next(_ => false)
     val blocks    = normalized.split("\n", -1).toVector.map { line =>

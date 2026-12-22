@@ -337,7 +337,7 @@ final class MarkdownDocumentSpec extends AnyFlatSpec with Matchers {
     encode(document, LossPolicy.AllowLossy) match
       case Right(written) =>
         written.source should include("![Alt](/b.png)")
-        written.losses.map(_.message).exists(_.contains("Bildmasse")) shouldBe true
+        written.losses.map(_.message).exists(_.contains("image size")) shouldBe true
       case Left(error) => fail(s"nicht kodierbar: ${error.render}")
   }
 

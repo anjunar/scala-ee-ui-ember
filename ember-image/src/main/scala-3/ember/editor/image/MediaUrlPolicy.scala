@@ -49,7 +49,7 @@ final case class MediaUrlPolicy(
           Left(MediaError.ForbiddenScheme(scheme, at))
         case Some(_)               => checkHost(value, at)
         case None if allowRelative => Right(MediaUrl.trusted(value))
-        case None                  => Left(MediaError.ForbiddenScheme("(relativ)", at))
+        case None                  => Left(MediaError.ForbiddenScheme("(relative)", at))
 
   private def checkHost(value: String, at: DiagnosticPath): Either[MediaError, MediaUrl] =
     hosts match
@@ -59,7 +59,7 @@ final case class MediaUrlPolicy(
           case Some(host) if allowed.map(_.toLowerCase).contains(host) =>
             Right(MediaUrl.trusted(value))
           case Some(host) => Left(MediaError.ForbiddenHost(host, at))
-          case None       => Left(MediaError.ForbiddenHost("(unbekannt)", at))
+          case None       => Left(MediaError.ForbiddenHost("(unknown)", at))
 
   /** Like [[parse]], but throws. For sources that stand in the code. */
   def unsafe(raw: String): MediaUrl =

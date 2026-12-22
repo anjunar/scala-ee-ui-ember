@@ -53,9 +53,9 @@ object WordFile:
   ): Future[Either[String, Array[Byte]]] =
     DocxExport.write(document, store).map(_.map(_.bytes).left.map(said))
 
-  private def said(error: DocxError): String = s"Keine lesbare DOCX-Datei (${error.kind})."
+  private def said(error: DocxError): String = s"Not a readable DOCX file (${error.kind})."
 
-  /** The tab, first in the ribbon: "Öffnen", "Speichern" and the editor's "Drucken". */
+  /** The tab, first in the ribbon: "Open DOCX", "Save as DOCX" and the editor's "Print". */
   def addition(open: () => Unit, save: () => Unit): EditorAddition & RibbonAddition =
     new EditorAddition with RibbonAddition:
 
@@ -70,13 +70,13 @@ object WordFile:
               Right(())
           )
         Vector(
-          item("open-docx", "DOCX öffnen", open),
-          item("save-docx", "Als DOCX speichern", save)
+          item("open-docx", "Open DOCX", open),
+          item("save-docx", "Save as DOCX", save)
         )
 
       override def ribbonTexts(language: String): Map[String, String] = Map(
-        "tip.open-docx" -> "Öffnet ein Word-Dokument vom eigenen Rechner. Nichts wird hochgeladen.",
-        "tip.save-docx" -> "Schreibt das Dokument als Word-Datei: Formatvorlagen, Tabellen, Fußnoten, Kommentare und Änderungen."
+        "tip.open-docx" -> "Opens a Word document from your computer. Nothing is uploaded.",
+        "tip.save-docx" -> "Writes the document as a Word file: styles, tables, footnotes, comments and changes."
       )
 
       def ribbon(parts: EditorParts): RibbonFragment =
@@ -85,17 +85,17 @@ object WordFile:
           .withTabs(
             new RibbonTab(
               "file",
-              "Datei",
+              "File",
               Vector(
                 new RibbonGroup(
                   "document",
-                  "Dokument",
+                  "Document",
                   Vector(GroupLayout.of(large("open-docx"), large("save-docx"))),
                   icon = Some("description")
                 ),
                 new RibbonGroup(
                   "output",
-                  "Ausgabe",
+                  "Output",
                   Vector(GroupLayout.of(large("print"))),
                   icon = Some("print")
                 )
