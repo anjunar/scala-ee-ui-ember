@@ -20,7 +20,7 @@ import scala.collection.mutable
   * damit keine Absprache zwischen zwei Implementierungen. Die Browserseite -- DOM-Identitaet und
   * Schreibzugriffe -- prueft `projection.spec.mjs` im Harness.
   */
-final class ProjectionSpec extends AnyFlatSpec with Matchers {
+final class ProjectionSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val root = NodeId("root")
 

@@ -1,7 +1,5 @@
 package ember.editor.control
 
-import scala.scalajs.js
-
 /** Internal URL contract for the single public [[Editor]] component. */
 private[control] object EditorModeUrl {
 
@@ -59,9 +57,9 @@ private[control] object EditorModeUrl {
   }
 
   private def decode(value: String): String =
-    try js.URIUtils.decodeURIComponent(value.replace("+", " "))
+    try UrlText.decode(value.replace("+", " "))
     catch case _: Throwable => value
 
   private def encode(value: String): String =
-    js.URIUtils.encodeURIComponent(value)
+    UrlText.encode(value)
 }

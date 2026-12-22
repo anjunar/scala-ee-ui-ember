@@ -23,6 +23,16 @@ value contnt is not a member of BlogPost
 An editor's value is Markdown text: it edits a member that holds String or Option[String], not Long.
 ```
 
+**A server on the JVM renders the editor.** The ten modules of the browser's view (`ember-ui`, `ember-browser`,
+`ember-browser-decoration`, `ember-browser-support`, `ember-code-highlighting`, `ember-clipboard`, `ember-forms`,
+`ember-standard`, `ember-toolbar` and `ember-control`) have a JVM row, on Scala EE UI 1.2. A page with an editor, read-only
+or not, is rendered by a server on the JVM or in a native image with the markup Node.js writes, and the browser takes it
+over. The page's sources are the same; the page's module gets a JVM row in the build:
+
+```scala
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "3.8.0"   // on both rows
+```
+
 ## 2. What to change
 
 Nothing has to change. `editor("content")` still binds by name, and stays for a form whose fields are not known at

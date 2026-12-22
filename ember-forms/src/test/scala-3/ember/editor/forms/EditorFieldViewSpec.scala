@@ -22,7 +22,7 @@ import com.anjunar.scalaee.ui.ssr.UiServer
   * whether a leading newline makes it through the parser's textarea rule. Those need a real engine
   * and belong to the browser gate.
   */
-final class EditorFieldViewSpec extends AnyFlatSpec with Matchers {
+final class EditorFieldViewSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val root = NodeId("root")
 

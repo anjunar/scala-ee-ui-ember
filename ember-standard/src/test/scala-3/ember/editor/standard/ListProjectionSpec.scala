@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Lists as HTML, and as a projection that moves items instead of rebuilding them (P13). */
-final class ListProjectionSpec extends AnyFlatSpec with Matchers {
+final class ListProjectionSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val root = NodeId("root")
 

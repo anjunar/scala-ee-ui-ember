@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * The JSON, Markdown and HTML import tests moved with the formats to `TableFormatsSpec` in
   * `ember-standard-formats` (FX2a), where they run on Scala.js and the JVM.
   */
-final class TableFormatSpec extends AnyFlatSpec with Matchers {
+final class TableFormatSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val generator = NodeIdGenerator.sequential("g")
   private val resolved  = ExtensionResolver

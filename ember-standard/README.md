@@ -8,7 +8,7 @@ other. Individually selectable, never registered as one bundle.
 | sbt ID | `ember-standard` |
 | Artifact | `com.anjunar:scala-ee-ui-ember-standard` |
 | Scala package | `ember.editor.standard` |
-| Platforms | Scala.js only (the views need `ember-ui`) |
+| Platforms | Scala.js; from 3.8 also the JVM, for a server's rendering |
 | Production dependencies | `scala-ee-ui-ember-standard-formats`, `scala-ee-ui-ember-core`, `scala-ee-ui-ember-rich-text`, `scala-ee-ui-ember-list`, `scala-ee-ui-ember-link`, `scala-ee-ui-ember-code`, `scala-ee-ui-ember-image`, `scala-ee-ui-ember-table`, `scala-ee-ui-ember-markdown`, `scala-ee-ui-ember-json`, `scala-ee-ui-ember-html`, `scala-ee-ui-ember-ui` |
 
 ## Overview

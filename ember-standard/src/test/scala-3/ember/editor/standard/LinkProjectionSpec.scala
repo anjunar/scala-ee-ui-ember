@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Semantic anchor rendering, and a link that moves rather than rebuilds (P14). */
-final class LinkProjectionSpec extends AnyFlatSpec with Matchers {
+final class LinkProjectionSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val root   = NodeId("root")
   private val policy = LinkUrlPolicy.default

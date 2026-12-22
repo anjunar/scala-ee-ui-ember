@@ -7,7 +7,7 @@ inline decorations through the CSS Custom Highlight API, node decorations throug
 | --- | --- |
 | sbt ID | `ember-browser-decoration` |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-decoration` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 also the JVM (`_3`), for a server's rendering |
 | Scala package | `ember.editor.browserdecoration` |
 | Production dependencies | `scala-ee-ui-ember-core`, `-decoration`, `-ui` |
 

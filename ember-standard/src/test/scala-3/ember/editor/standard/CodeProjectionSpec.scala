@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** `pre`/`code` rendering, and what a type change costs the projection (P15). */
-final class CodeProjectionSpec extends AnyFlatSpec with Matchers {
+final class CodeProjectionSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   private val root = NodeId("root")
 

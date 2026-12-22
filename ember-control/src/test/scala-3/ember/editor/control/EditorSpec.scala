@@ -10,6 +10,7 @@ import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.SubForm.subForm
 import ember.editor.control.Editor.*
 import ember.editor.control.plugins.*
+import ember.editor.ui.UiTurns
 import com.anjunar.scalaee.property.Property
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.compiletime.testing.typeCheckErrors
 
-final class EditorSpec extends AnyFlatSpec with Matchers {
+final class EditorSpec extends AnyFlatSpec with UiTurns with Matchers {
 
   "Editor SSR" should "keep Markdown as its public value and render semantic HTML" in {
     val document =

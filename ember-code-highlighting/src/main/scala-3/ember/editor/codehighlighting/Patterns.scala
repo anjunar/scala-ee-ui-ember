@@ -12,4 +12,5 @@ import scala.collection.mutable
 private[codehighlighting] object Patterns:
   private val compiled = mutable.HashMap.empty[String, Pattern]
 
-  def of(regex: String): Pattern = compiled.getOrElseUpdate(regex, Pattern.compile(regex))
+  def of(regex: String): Pattern =
+    compiled.synchronized(compiled.getOrElseUpdate(regex, Pattern.compile(regex)))

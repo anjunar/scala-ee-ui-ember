@@ -8,8 +8,9 @@ import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.property.Property
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ember.editor.ui.UiTurns
 
-final class EditorI18nSpec extends AnyFlatSpec with Matchers {
+final class EditorI18nSpec extends AnyFlatSpec with UiTurns with Matchers {
   private def runtime(): I18nRuntime = I18nRuntime(
     Property(I18nLocale.En),
     I18nResolver(

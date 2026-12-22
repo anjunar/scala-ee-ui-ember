@@ -6,6 +6,8 @@ import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
 import ember.editor.core.*
 import org.scalajs.dom
 
+import java.util.concurrent.atomic.AtomicInteger
+
 /** A field of the toolbar beside its buttons: a box to type a value in, or a list to pick from.
   * Each is a Tab stop of its own, and the arrow keys stay inside it, as in Word's ribbon.
   */
@@ -15,11 +17,10 @@ private[toolbar] sealed trait ToolbarField:
 
 private[toolbar] object ToolbarField:
 
-  private var counter = 0
+  private val counter = new AtomicInteger()
 
   def nextId(prefix: String): String =
-    counter += 1
-    s"$prefix-$counter"
+    s"$prefix-${counter.incrementAndGet()}"
 
   def element[A <: dom.Element](component: ElementComponent): Option[A] =
     DomNodes.option(component.host).map(_.asInstanceOf[A])

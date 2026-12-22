@@ -32,8 +32,9 @@ exportJars := false
 //
 // core, rich-text, list, link, image, code, table, history, html, markdown, json and
 // standard-formats are built from one source tree for both platforms with sbt 2's project
-// matrix, as Scala EE UI builds its core. Every other module needs the browser and stays a
-// plain Scala.js project that depends on the Scala.js rows (`emberCoreJS` and so on, below).
+// matrix, as Scala EE UI builds its core. The modules that render with Scala EE UI have a JVM row
+// as well, on which a server renders the editor (3.8, `viewRows`). What is left is a plain
+// Scala.js project that depends on the Scala.js rows (`emberCoreJS` and so on, below).
 //
 // The Scala.js row is the matrix's default row, its sbt ID the plain one (`ember-core`); it
 // publishes `scala-ee-ui-ember-core_sjs1_3`. The JVM row is `ember-coreJVM` and publishes
@@ -98,6 +99,39 @@ def crossRows(
         allowedModules = allowedModules
       )
     )
+
+/** The two rows of a module that renders with Scala EE UI. Its JVM row renders the editor for a server that runs on a JVM
+  * (docs/ARCHITECTURE.md of Scala EE UI, 12.5): the same sources, where whatever touches the DOM runs in a browser only,
+  * as on Node.js. scalajs-dom comes with Scala EE UI there, as the types alone.
+  *
+  * Scala EE UI has such rows since 1.2. With an earlier version the module is built for Scala.js alone.
+  */
+def viewRows(
+    allowedProjects: Seq[String],
+    forbiddenImports: Seq[String],
+    allowedModules: Seq[String]
+)(matrix: ProjectMatrix): ProjectMatrix = {
+  val browserRow = matrix
+    .defaultAxes(scalaJsFirst*)
+    .jsPlatform(
+      scalaVersions = Seq(scalaV),
+      settings = domSettings ++ commonJsSettings ++ platformSources("js") ++ boundarySettings(
+        allowedProjects = allowedProjects,
+        forbiddenImports = forbiddenImports,
+        allowedModules = allowedModules
+      )
+    )
+  if (!viewsOnJvm) browserRow
+  else
+    browserRow.jvmPlatform(
+      scalaVersions = Seq(scalaV),
+      settings = platformSources("jvm") ++ boundarySettings(
+        allowedProjects = allowedProjects.map(_ + "JVM"),
+        forbiddenImports = forbiddenImports,
+        allowedModules = allowedModules
+      )
+    )
+}
 
 lazy val commonJsSettings = Seq(
   scalaJSLinkerConfig := scalaJSLinkerConfig.value
@@ -194,6 +228,9 @@ lazy val publishSettings = Seq(
 // Scala EE UI (UI8, the port of scalajs-ui 1.1.x): the browser module for the components and the DOM, and the server
 // module for a render without a browser, which 1.x had in ui-core as `SsrCursor`. Scala EE Property comes with them.
 lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.1.0")
+
+/** Whether that version renders on the JVM (see `viewRows`): 1.2 and later. */
+lazy val viewsOnJvm = !scalaEeUiV.startsWith("1.0.") && !scalaEeUiV.startsWith("1.1.")
 
 lazy val uiCoreSettings = Seq(
   libraryDependencies ++= Seq(
@@ -876,64 +913,60 @@ lazy val emberTable = projectMatrix
 // WL4: the browser's painters of `ember-decoration` (docs/WORD-LEVEL-PLAN.md, 5.8): inline decorations through the CSS
 // Custom Highlight API, node decorations through a scoped stylesheet. On `ui` because it finds a run's text nodes, and on
 // nothing above it.
-lazy val emberBrowserDecoration =
-  Project(id = "ember-browser-decoration", base = file("ember-browser-decoration"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberCoreJS, emberDecorationJS, emberUi)
-    .settings(
-      name        := "scala-ee-ui-ember-browser-decoration",
-      moduleName  := "scala-ee-ui-ember-browser-decoration",
-      description := "Paints Ember decorations in the browser: the CSS Custom Highlight API and scoped stylesheets."
+lazy val emberBrowserDecoration = projectMatrix
+  .in(file("ember-browser-decoration"))
+  .withId("ember-browser-decoration")
+  .dependsOn(emberCore, emberDecoration, emberUi)
+  .settings(
+    name        := "scala-ee-ui-ember-browser-decoration",
+    moduleName  := "scala-ee-ui-ember-browser-decoration",
+    description := "Paints Ember decorations in the browser: the CSS Custom Highlight API and scoped stylesheets."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq("ember-core", "ember-decoration", "ember-ui"),
+      forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui") ++
+        Seq(
+          "ember.editor.html",
+          "ember.editor.markdown",
+          "ember.editor.json",
+          "ember.editor.standard"
+        ),
+      allowedModules = uiModules
     )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq("ember-core", "ember-decoration", "ember-ui"),
-        forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui") ++
-          Seq(
-            "ember.editor.html",
-            "ember.editor.markdown",
-            "ember.editor.json",
-            "ember.editor.standard"
-          ),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // X02: syntax highlighting as a view extension. The lexers and the scheduler are plain Scala and
 // run anywhere; `CodeDecorations` paints the result with the CSS Custom Highlight API and never
 // writes the document DOM. It sits on `ui` because it has to find a run's text node, and on
 // nothing above it -- the browser controller, forms and the toolbar do not know it exists.
-lazy val emberCodeHighlighting =
-  Project(id = "ember-code-highlighting", base = file("ember-code-highlighting"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberCoreJS, emberCodeJS, emberUi, emberDecorationJS, emberBrowserDecoration)
-    .settings(
-      name        := "scala-ee-ui-ember-code-highlighting",
-      moduleName  := "scala-ee-ui-ember-code-highlighting",
-      description := "Syntax highlighting for Ember code blocks as derived view decorations."
+lazy val emberCodeHighlighting = projectMatrix
+  .in(file("ember-code-highlighting"))
+  .withId("ember-code-highlighting")
+  .dependsOn(emberCore, emberCode, emberUi, emberDecoration, emberBrowserDecoration)
+  .settings(
+    name        := "scala-ee-ui-ember-code-highlighting",
+    moduleName  := "scala-ee-ui-ember-code-highlighting",
+    description := "Syntax highlighting for Ember code blocks as derived view decorations."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects =
+        Seq("ember-core", "ember-code", "ember-ui", "ember-decoration", "ember-browser-decoration"),
+      forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui") ++
+        Seq(
+          "ember.editor.html",
+          "ember.editor.markdown",
+          "ember.editor.json",
+          "ember.editor.standard"
+        ),
+      allowedModules = uiModules
     )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects =
-          Seq("ember-core", "ember-code", "ember-ui", "ember-decoration", "ember-browser-decoration"),
-        forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui") ++
-          Seq(
-            "ember.editor.html",
-            "ember.editor.markdown",
-            "ember.editor.json",
-            "ember.editor.standard"
-          ),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // §6: LinkNode, Link-Commands und Link-URL-Policy. Wie `list` auf dem Rich-Text-Profil, weil
 // ein Link Inline-Inhalte enthaelt (§8.2) -- Textlaeufe, spaeter auch Inline-Atome.
@@ -1029,37 +1062,35 @@ lazy val emberMarkdown = projectMatrix
 // FX2: since 2.1 the parts that need no browser are in `input`, in the same package; this module
 // keeps what touches the DOM, the browser scope or the view, and the types whose subject is the
 // DOM (the `inputType` table, selection reads and writes, mutations, hydration and repair).
-lazy val emberBrowser =
-  Project(id = "ember-browser", base = file("ember-browser"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberCoreJS, emberRichTextJS, emberHtmlJS, emberInputJS, emberUi)
-    .settings(
-      name        := "scala-ee-ui-ember-browser",
-      moduleName  := "scala-ee-ui-ember-browser",
-      description := "Hydration activation, input and selection for the Ember editor."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-html",
-          "ember-input",
-          "ember-ui"
+lazy val emberBrowser = projectMatrix
+  .in(file("ember-browser"))
+  .withId("ember-browser")
+  .dependsOn(emberCore, emberRichText, emberHtml, emberInput, emberUi)
+  .settings(
+    name        := "scala-ee-ui-ember-browser",
+    moduleName  := "scala-ee-ui-ember-browser",
+    description := "Hydration activation, input and selection for the Ember editor."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-html",
+        "ember-input",
+        "ember-ui"
+      ),
+      // Der Browser ist hier der Sinn der Sache, die Projektion ebenfalls. Verboten bleiben
+      // `forms` und `ui` -- die liegen darueber (§6).
+      forbiddenImports = forbiddenUpwardImports
+        .filterNot(name =>
+          Set("ember.editor.ui", "ember.editor.browser", "ember.editor.input")(name)
         ),
-        // Der Browser ist hier der Sinn der Sache, die Projektion ebenfalls. Verboten bleiben
-        // `forms` und `ui` -- die liegen darueber (§6).
-        forbiddenImports = forbiddenUpwardImports
-          .filterNot(name =>
-            Set("ember.editor.ui", "ember.editor.browser", "ember.editor.input")(name)
-          ),
-        allowedModules = uiModules
-      )
+      allowedModules = uiModules
     )
+  )
 
 // §6: Die konkrete Verdrahtung der Features an die Browsereingabe. P22.
 //
@@ -1067,136 +1098,132 @@ lazy val emberBrowser =
 // Eingabeabsicht ist Browservokabular, welches Command daraus wird, weiss erst dieses Modul.
 // Damit bleibt `browser` in einem Profil ohne Listen genauso brauchbar -- es gibt dann einfach
 // keine Bindung fuer `insertUnorderedList`, und das Ereignis bleibt nativ.
-lazy val emberBrowserSupport =
-  Project(id = "ember-browser-support", base = file("ember-browser-support"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberCoreJS,
-      emberRichTextJS,
-      emberListJS,
-      emberLinkJS,
-      emberCodeJS,
-      emberTableJS,
-      emberHistoryJS,
-      emberInputSupportJS,
-      emberUi,
-      emberBrowser,
-      emberDecorationJS,
-      emberBrowserDecoration
-    )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-support",
-      moduleName  := "scala-ee-ui-ember-browser-support",
-      description := "Concrete input and keyboard bindings for the Ember editor features."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    // Wie bei `standard`: dieses Modul liegt *ueber* `browser` und ist genau der Ort, an dem
-    // Browserabsichten auf Feature-Commands treffen. `forms` und `ui` bleiben verboten.
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-list",
-          "ember-link",
-          "ember-code",
-          "ember-table",
-          "ember-history",
-          "ember-input-support",
-          "ember-ui",
-          "ember-browser",
-          "ember-decoration",
-          "ember-browser-decoration"
+lazy val emberBrowserSupport = projectMatrix
+  .in(file("ember-browser-support"))
+  .withId("ember-browser-support")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberList,
+    emberLink,
+    emberCode,
+    emberTable,
+    emberHistory,
+    emberInputSupport,
+    emberUi,
+    emberBrowser,
+    emberDecoration,
+    emberBrowserDecoration
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-support",
+    moduleName  := "scala-ee-ui-ember-browser-support",
+    description := "Concrete input and keyboard bindings for the Ember editor features."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  // Wie bei `standard`: dieses Modul liegt *ueber* `browser` und ist genau der Ort, an dem
+  // Browserabsichten auf Feature-Commands treffen. `forms` und `ui` bleiben verboten.
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-list",
+        "ember-link",
+        "ember-code",
+        "ember-table",
+        "ember-history",
+        "ember-input-support",
+        "ember-ui",
+        "ember-browser",
+        "ember-decoration",
+        "ember-browser-decoration"
+      ),
+      forbiddenImports = forbiddenUpwardImports
+        .filterNot(name =>
+          Set("ember.editor.ui", "ember.editor.browser", "ember.editor.input")(name)
         ),
-        forbiddenImports = forbiddenUpwardImports
-          .filterNot(name =>
-            Set("ember.editor.ui", "ember.editor.browser", "ember.editor.input")(name)
-          ),
-        allowedModules = uiModules
-      )
+      allowedModules = uiModules
     )
+  )
 
 // §6: Clipboard consumes browser ownership and injected format adapters.
 // Standard profiles are exercised through test-only dependencies below.
-lazy val emberClipboard =
-  Project(id = "ember-clipboard", base = file("ember-clipboard"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberCoreJS, emberRichTextJS, emberJsonJS, emberHtmlJS, emberClipboardCoreJS, emberBrowser)
-    .settings(
-      name       := "scala-ee-ui-ember-clipboard",
-      moduleName := "scala-ee-ui-ember-clipboard",
-      description := "Validated document fragments, clipboard event adapters and structured drag/drop."
+lazy val emberClipboard = projectMatrix
+  .in(file("ember-clipboard"))
+  .withId("ember-clipboard")
+  .dependsOn(emberCore, emberRichText, emberJson, emberHtml, emberClipboardCore, emberBrowser)
+  .settings(
+    name       := "scala-ee-ui-ember-clipboard",
+    moduleName := "scala-ee-ui-ember-clipboard",
+    description := "Validated document fragments, clipboard event adapters and structured drag/drop."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-json",
+        "ember-html",
+        "ember-clipboard-core",
+        "ember-browser"
+      ),
+      forbiddenImports =
+        Seq("ember.editor.forms", "ember.editor.standard", "ember.editor.toolbar"),
+      allowedModules = uiModules
     )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-json",
-          "ember-html",
-          "ember-clipboard-core",
-          "ember-browser"
-        ),
-        forbiddenImports =
-          Seq("ember.editor.forms", "ember.editor.standard", "ember.editor.toolbar"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // §6: Markdown-/JSON-Feld, Textarea-Fallback, Submit/Reset, Media-Service-Port und
 // Multipart-Vertrag. P19b baut davon den Feldteil; der Media-Service ist P26.
-lazy val emberForms =
-  Project(id = "ember-forms", base = file("ember-forms"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberCoreJS,
-      emberMarkdownJS,
-      emberJsonJS,
-      emberHtmlJS,
-      emberUi,
-      emberBrowser,
-      emberImageJS,
-      emberClipboard,
-      // FX5: the DOM-free half; its test fixtures (the test profile and rules) serve the view's suite too.
-      emberFormsCoreJS % "compile->compile;test->test",
-      emberHistoryJS   % "test->compile"
+lazy val emberForms = projectMatrix
+  .in(file("ember-forms"))
+  .withId("ember-forms")
+  .dependsOn(
+    emberCore,
+    emberMarkdown,
+    emberJson,
+    emberHtml,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test",
+    emberBrowser,
+    emberImage,
+    emberClipboard,
+    // FX5: the DOM-free half; its test fixtures (the test profile and rules) serve the view's suite too.
+    emberFormsCore % "compile->compile;test->test",
+    emberHistory   % "test->compile"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-forms",
+    moduleName  := "scala-ee-ui-ember-forms",
+    description := "Form fields, source drafts and the no-JavaScript fallback for Ember."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-markdown",
+        "ember-json",
+        "ember-html",
+        "ember-ui",
+        "ember-browser",
+        "ember-image",
+        "ember-clipboard",
+        "ember-history",
+        "ember-forms-core"
+      ),
+      // `ui` und `browser` fehlen hier mit Absicht: ein Formularfeld traegt eine Vorschau
+      // (eine DocumentView) und aktiviert sie per Hydration (P20). `ui` bleibt verboten.
+      forbiddenImports = forbiddenUpwardImports
+        .filterNot(name => name == "ember.editor.ui" || name == "ember.editor.browser"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-forms",
-      moduleName  := "scala-ee-ui-ember-forms",
-      description := "Form fields, source drafts and the no-JavaScript fallback for Ember."
-    )
-    .settings(testSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-markdown",
-          "ember-json",
-          "ember-html",
-          "ember-ui",
-          "ember-browser",
-          "ember-image",
-          "ember-clipboard",
-          "ember-history",
-          "ember-forms-core"
-        ),
-        // `ui` und `browser` fehlen hier mit Absicht: ein Formularfeld traegt eine Vorschau
-        // (eine DocumentView) und aktiviert sie per Hydration (P20). `ui` bleibt verboten.
-        forbiddenImports = forbiddenUpwardImports
-          .filterNot(name => name == "ember.editor.ui" || name == "ember.editor.browser"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // §6: Wire-ADT, Node-Codecs, Schema-/Dokumentversionen, Validierung. Haengt nur am Kern --
 // Persistenz ist keine Frage des Renderers, und ein Server, der Dokumente speichert, soll
@@ -2141,6 +2168,31 @@ lazy val emberPageActionsJS     = emberPageActions.js(scalaV)
 lazy val emberHandlesJS         = emberHandles.js(scalaV)
 lazy val emberControlCoreJS     = emberControlCore.js(scalaV)
 
+// The modules that render with Scala EE UI (`viewRows`).
+lazy val emberUiJS                = emberUi.js(scalaV)
+lazy val emberBrowserJS           = emberBrowser.js(scalaV)
+lazy val emberBrowserDecorationJS = emberBrowserDecoration.js(scalaV)
+lazy val emberCodeHighlightingJS  = emberCodeHighlighting.js(scalaV)
+lazy val emberBrowserSupportJS    = emberBrowserSupport.js(scalaV)
+lazy val emberClipboardJS         = emberClipboard.js(scalaV)
+lazy val emberFormsJS             = emberForms.js(scalaV)
+lazy val emberStandardJS          = emberStandard.js(scalaV)
+lazy val emberToolbarJS           = emberToolbar.js(scalaV)
+lazy val emberControlJS           = emberControl.js(scalaV)
+
+lazy val viewModules = Seq(
+  emberUi,
+  emberBrowser,
+  emberBrowserDecoration,
+  emberCodeHighlighting,
+  emberBrowserSupport,
+  emberClipboard,
+  emberForms,
+  emberStandard,
+  emberToolbar,
+  emberControl
+)
+
 /** Every cross module; their rows are aggregated by the root and named by `jvmRows`. */
 lazy val crossModules = Seq(
   emberCore,
@@ -2191,34 +2243,33 @@ lazy val crossModules = Seq(
 )
 
 /** The sbt IDs of the JVM rows, for the `testJVM` and `publishLocalJVM` aliases. */
-lazy val jvmRows = crossModules.map(_.jvm(scalaV).id)
+lazy val jvmRows = (crossModules ++ (if (viewsOnJvm) viewModules else Nil)).map(_.jvm(scalaV).id)
 
 // Das einzige publizierte Modul, das UI kennt. Es haengt an `ui-core` -- einem auf Maven
 // Central veroeffentlichten Artefakt --, die Publish-Regel aus §6 ist damit gewahrt: der POM
 // zeigt auf `com.anjunar:scalajs-ui-core`, nicht auf ein Verzeichnis.
-lazy val emberUi =
-  Project(id = "ember-ui", base = file("ember-ui"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberCoreJS, emberHtmlJS, emberViewJS)
-    .settings(
-      name        := "scala-ee-ui-ember-ui",
-      moduleName  := "scala-ee-ui-ember-ui",
-      description := "Keyed document projection onto the UI runtime for the Ember editor."
+lazy val emberUi = projectMatrix
+  .in(file("ember-ui"))
+  .withId("ember-ui")
+  .dependsOn(emberCore, emberHtml, emberView)
+  .settings(
+    name        := "scala-ee-ui-ember-ui",
+    moduleName  := "scala-ee-ui-ember-ui",
+    description := "Keyed document projection onto the UI runtime for the Ember editor."
+  )
+  .settings(testSettings)
+  .settings(uiCoreSettings)
+  .settings(publishSettings)
+  // UI ist hier der Sinn der Sache -- aber nur der Kern. §7 gibt dieser Schicht `ui-core`
+  // und sonst nichts; `ui-forms`, `ui-viewport` und der Rest bleiben verboten. Solange
+  // ui-core eine Quell-Abhaengigkeit war, sagte das der Projektgraph; jetzt sagt es der Lint.
+  .pipe(
+    viewRows(
+      allowedProjects = Seq("ember-core", "ember-html", "ember-view"),
+      forbiddenImports = forbiddenUpwardImports,
+      allowedModules = uiModules
     )
-    .settings(testSettings)
-    .settings(uiCoreSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    // UI ist hier der Sinn der Sache -- aber nur der Kern. §7 gibt dieser Schicht `ui-core`
-    // und sonst nichts; `ui-forms`, `ui-viewport` und der Rest bleiben verboten. Solange
-    // ui-core eine Quell-Abhaengigkeit war, sagte das der Projektgraph; jetzt sagt es der Lint.
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq("ember-core", "ember-html", "ember-view"),
-        forbiddenImports = forbiddenUpwardImports,
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // Das Integrationsmodul aus §6: einzeln waehlbare Standardadapter. Es ist der einzige Ort, an
 // dem Feature-Nodes und Renderer einander kennen -- deshalb kennen die Node-Module weder UI
@@ -2226,60 +2277,60 @@ lazy val emberUi =
 //
 // FX0: the format half (HTML import, JSON codecs, Markdown rules) is `standard-formats`, built for
 // both platforms; this module keeps the views and depends on it, so its users see no change.
-lazy val emberStandard =
-  Project(id = "ember-standard", base = file("ember-standard"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberClipboard % "test->compile",
-      emberHistoryJS % "test->compile",
-      emberCoreJS,
-      emberRichTextJS,
-      emberListJS,
-      emberLinkJS,
-      emberCodeJS,
-      emberImageJS,
-      emberTableJS,
-      emberMarkdownJS,
-      emberJsonJS,
-      emberHtmlJS,
-      emberStandardFormatsJS,
-      emberUi
+lazy val emberStandard = projectMatrix
+  .in(file("ember-standard"))
+  .withId("ember-standard")
+  .dependsOn(
+    emberClipboard % "test->compile",
+    emberHistory % "test->compile",
+    emberCore,
+    emberRichText,
+    emberList,
+    emberLink,
+    emberCode,
+    emberImage,
+    emberTable,
+    emberMarkdown,
+    emberJson,
+    emberHtml,
+    emberStandardFormats,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-standard",
+    moduleName  := "scala-ee-ui-ember-standard",
+    description := "Selectable standard adapters wiring Ember node types to renderers."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  // UI ist hier zwangslaeufig sichtbar: `standard` liefert NodeViews, und deren
+  // `create` gibt eine UI-Komponente zurueck -- die API von `ember-ui` besteht aus
+  // ui-core-Typen. §6 fuehrt `ui` deshalb als Abhaengigkeit von `standard`.
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-clipboard",
+        "ember-history",
+        "ember-core",
+        "ember-rich-text",
+        "ember-list",
+        "ember-link",
+        "ember-code",
+        "ember-image",
+        "ember-table",
+        "ember-markdown",
+        "ember-json",
+        "ember-html",
+        "ember-standard-formats",
+        "ember-ui"
+      ),
+      // `ember.editor.ui` fehlt hier mit Absicht: `standard` liegt in §6 *ueber* dem
+      // UI-Modul und ist gerade der Ort, an dem NodeViews entstehen.
+      forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-standard",
-      moduleName  := "scala-ee-ui-ember-standard",
-      description := "Selectable standard adapters wiring Ember node types to renderers."
-    )
-    .settings(testSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    // UI ist hier zwangslaeufig sichtbar: `standard` liefert NodeViews, und deren
-    // `create` gibt eine UI-Komponente zurueck -- die API von `ember-ui` besteht aus
-    // ui-core-Typen. §6 fuehrt `ui` deshalb als Abhaengigkeit von `standard`.
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-clipboard",
-          "ember-history",
-          "ember-core",
-          "ember-rich-text",
-          "ember-list",
-          "ember-link",
-          "ember-code",
-          "ember-image",
-          "ember-table",
-          "ember-markdown",
-          "ember-json",
-          "ember-html",
-          "ember-standard-formats",
-          "ember-ui"
-        ),
-        // `ember.editor.ui` fehlt hier mit Absicht: `standard` liegt in §6 *ueber* dem
-        // UI-Modul und ist gerade der Ort, an dem NodeViews entstehen.
-        forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // WL2 of docs/WORD-LEVEL-PLAN.md: the Word profile in the browser, the twin of `ember-fx-document`: the views of
 // `ember-document-formats`' shapes, formatted text with its resolved formatting as typed CSS.
@@ -2290,7 +2341,7 @@ lazy val emberDocument =
       emberCoreJS,
       emberFormatJS,
       emberDocumentFormatsJS,
-      emberUi
+      emberUiJS
     )
     .settings(
       name        := "scala-ee-ui-ember-document",
@@ -2339,7 +2390,7 @@ lazy val emberPage =
       emberLayoutJS,
       emberDocumentFormatsJS,
       emberDocument,
-      emberUi,
+      emberUiJS,
       emberListJS  % "test->compile",
       emberTableJS % "test->compile"
     )
@@ -2390,12 +2441,12 @@ lazy val emberDocumentControl =
     .dependsOn(
       emberDocument,
       emberActionsJS,
-      emberToolbar,
-      emberBrowserSupport,
-      emberClipboard,
+      emberToolbarJS,
+      emberBrowserSupportJS,
+      emberClipboardJS,
       emberHistoryJS,
       emberDecorationJS,
-      emberBrowserDecoration,
+      emberBrowserDecorationJS,
       emberSearchJS
     )
     .settings(
@@ -2451,8 +2502,8 @@ lazy val emberBrowserReview =
       emberDocumentControl,
       emberReviewJS,
       emberReviewActionsJS,
-      emberBrowser,
-      emberBrowserDecoration,
+      emberBrowserJS,
+      emberBrowserDecorationJS,
       emberDecorationJS,
       emberActionsJS
     )
@@ -2496,7 +2547,7 @@ lazy val emberBrowserHandles =
       emberHandlesJS,
       emberDocumentControl,
       emberPage,
-      emberBrowser,
+      emberBrowserJS,
       emberActionsJS,
       emberToolbarCoreJS,
       emberTableJS,
@@ -2541,9 +2592,9 @@ lazy val emberBrowserAddin =
       emberDocumentControl,
       emberDocument,
       emberPage,
-      emberBrowser,
-      emberUi,
-      emberToolbar,
+      emberBrowserJS,
+      emberUiJS,
+      emberToolbarJS,
       emberActionsJS,
       emberRibbonCoreJS,
       emberToolbarCoreJS,
@@ -2835,7 +2886,7 @@ lazy val emberRibbon =
       emberRibbonCoreJS,
       emberActionsJS,
       emberToolbarCoreJS,
-      emberBrowser,
+      emberBrowserJS,
       emberInputJS,
       emberCoreJS
     )
@@ -2888,7 +2939,7 @@ lazy val emberBrowserInspector =
       emberRibbonCoreJS,
       emberActionsJS,
       emberToolbarCoreJS,
-      emberBrowser,
+      emberBrowserJS,
       emberInputJS,
       emberCoreJS
     )
@@ -2931,106 +2982,103 @@ lazy val emberBrowserInspector =
     )
 
 // Optional command UI. Native dialogs use ui-core; no forms service or viewport runtime.
-lazy val emberToolbar =
-  Project(id = "ember-toolbar", base = file("ember-toolbar"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberCoreJS,
-      emberRichTextJS,
-      emberHistoryJS,
-      emberLinkJS,
-      emberImageJS,
-      emberClipboard,
-      emberUi,
-      emberBrowser,
-      emberToolbarCoreJS
+lazy val emberToolbar = projectMatrix
+  .in(file("ember-toolbar"))
+  .withId("ember-toolbar")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberHistory,
+    emberLink,
+    emberImage,
+    emberClipboard,
+    emberUi,
+    emberBrowser,
+    emberToolbarCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-toolbar",
+    moduleName  := "scala-ee-ui-ember-toolbar",
+    description := "Optional accessible command toolbar and native editor dialogs."
+  )
+  .settings(testSettings)
+  .settings(uiCoreSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-history",
+        "ember-link",
+        "ember-image",
+        "ember-clipboard",
+        "ember-ui",
+        "ember-browser",
+        "ember-toolbar-core"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ui.forms", "ui.control", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-toolbar",
-      moduleName  := "scala-ee-ui-ember-toolbar",
-      description := "Optional accessible command toolbar and native editor dialogs."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(uiCoreSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-history",
-          "ember-link",
-          "ember-image",
-          "ember-clipboard",
-          "ember-ui",
-          "ember-browser",
-          "ember-toolbar-core"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ui.forms", "ui.control", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // The editor as a form control of Scala EE UI: scalajs-ui 1.1.7's `scalajs-ui-editor` (`ui.editor`), which moved here
 // as scalajs-ui 2.0 decided (its Q-U5, ADR-U09), as the module that adapts ember to the framework's forms. Its value is
 // Markdown; the server renders it read-only as Markdown's HTML, or editable as a textarea the browser enhances.
-lazy val emberControl =
-  Project(id = "ember-control", base = file("ember-control"))
-    .enablePlugins(ScalaJSPlugin)
-    // The suites' form model is marked @reflect; the plug-in lists the described classes of the test program.
-    .enablePlugins(ScalaEeReflectionPlugin)
-    .dependsOn(
-      emberBrowserSupport,
-      emberStandard,
-      emberToolbar,
-      emberForms,
-      emberTableJS,
-      emberCodeHighlighting,
-      // FX5: the Markdown dialect and the messages, shared with the JavaFX control.
-      emberControlCoreJS
+lazy val emberControl = projectMatrix
+  .in(file("ember-control"))
+  .withId("ember-control")
+  // The suites' form model is marked @reflect; the plug-in lists the described classes of the test program.
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .dependsOn(
+    emberBrowserSupport,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberStandard % "compile->compile;test->test",
+    emberToolbar,
+    emberForms,
+    emberTable,
+    emberCodeHighlighting,
+    // FX5: the Markdown dialect and the messages, shared with the JavaFX control.
+    emberControlCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-control",
+    moduleName  := "scala-ee-ui-ember-control",
+    reflectionScope := ReflectionScope.Annotated,
+    description := "The Ember editor as a form control of Scala EE UI, with Markdown as its value.",
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-ui-browser-forms"    % scalaEeUiV,
+      "com.anjunar" %% "scala-ee-ui-browser-viewport" % scalaEeUiV,
+      // Test nodes and a test root on Node.js: a render root of its own cannot be written outside the framework.
+      "com.anjunar" %% "scala-ee-ui-browser-testkit"  % scalaEeUiV % Test
     )
-    .settings(
-      name        := "scala-ee-ui-ember-control",
-      moduleName  := "scala-ee-ui-ember-control",
-      reflectionScope := ReflectionScope.Annotated,
-      description := "The Ember editor as a form control of Scala EE UI, with Markdown as its value.",
-      libraryDependencies ++= Seq(
-        "com.anjunar" %% "scala-ee-ui-browser-forms"    % scalaEeUiV,
-        "com.anjunar" %% "scala-ee-ui-browser-viewport" % scalaEeUiV,
-        // Test nodes and a test root on Node.js: a render root of its own cannot be written outside the framework.
-        "com.anjunar" %% "scala-ee-ui-browser-testkit"  % scalaEeUiV % Test
+  )
+  .settings(testSettings)
+  .settings(uiCoreSettings)
+  .settings(publishSettings)
+  // The topmost library: it may import every module below it, and the framework's forms and viewport.
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-browser-support",
+        "ember-standard",
+        "ember-toolbar",
+        "ember-forms",
+        "ember-table",
+        "ember-code-highlighting",
+        "ember-control-core"
+      ),
+      forbiddenImports = Seq.empty,
+      allowedModules = uiModules ++ Seq(
+        "scala-ee-ui-forms_",
+        "scala-ee-ui-browser-forms_",
+        "scala-ee-ui-browser-controls_",
+        "scala-ee-ui-browser-viewport_",
+        // Its suites only.
+        "scala-ee-ui-browser-testkit_"
       )
     )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(uiCoreSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    // The topmost library: it may import every module below it, and the framework's forms and viewport.
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-browser-support",
-          "ember-standard",
-          "ember-toolbar",
-          "ember-forms",
-          "ember-table",
-          "ember-code-highlighting",
-          "ember-control-core"
-        ),
-        forbiddenImports = Seq.empty,
-        allowedModules = uiModules ++ Seq(
-          "scala-ee-ui-forms_",
-          "scala-ee-ui-browser-forms_",
-          "scala-ee-ui-browser-controls_",
-          "scala-ee-ui-browser-viewport_",
-          // Its suites only.
-          "scala-ee-ui-browser-testkit_"
-        )
-      )
-    )
+  )
 
 // Unpublished browser test application with its own linked output.
 lazy val emberIntegration =
@@ -3039,22 +3087,22 @@ lazy val emberIntegration =
     .dependsOn(
       emberDocument,
       emberDocumentControl,
-      emberClipboard,
+      emberClipboardJS,
       emberPage,
       emberPageActionsJS,
       emberCoreJS,
       emberRichTextJS,
       emberMarkdownJS,
       emberHtmlJS,
-      emberUi,
-      emberBrowser,
-      emberBrowserSupport,
-      emberForms,
-      emberToolbar,
-      emberStandard,
-      emberCodeHighlighting,
+      emberUiJS,
+      emberBrowserJS,
+      emberBrowserSupportJS,
+      emberFormsJS,
+      emberToolbarJS,
+      emberStandardJS,
+      emberCodeHighlightingJS,
       emberTableJS,
-      emberControl,
+      emberControlJS,
       emberDecorationJS,
       emberDocxJS,
       emberOdtJS,
@@ -3194,13 +3242,13 @@ lazy val emberDemo =
       emberJsonJS,
       emberHistoryJS,
       emberHtmlJS,
-      emberUi,
-      emberBrowser,
-      emberBrowserSupport,
-      emberClipboard,
-      emberToolbar,
-      emberStandard,
-      emberCodeHighlighting,
+      emberUiJS,
+      emberBrowserJS,
+      emberBrowserSupportJS,
+      emberClipboardJS,
+      emberToolbarJS,
+      emberStandardJS,
+      emberCodeHighlightingJS,
       emberTableJS,
       // The Word editor's page (D-WL123), with the review (WL8).
       emberDocumentControl,
@@ -3300,10 +3348,10 @@ def editorProfile(profile: String): Project =
       emberCoreJS,
       emberRichTextJS,
       emberHistoryJS,
-      emberStandard,
-      emberUi,
-      emberBrowser,
-      emberBrowserSupport
+      emberStandardJS,
+      emberUiJS,
+      emberBrowserJS,
+      emberBrowserSupportJS
     )
     .settings(commonJsSettings)
     .settings(uiCoreSettings)
@@ -4197,22 +4245,12 @@ lazy val fxModules =
 // `publishLocal` from here cover both platforms.
 lazy val root = Project(id = "ember-root", base = file("."))
   .aggregate(
-    (crossModules.flatMap(_.projectRefs) ++ Seq[ProjectReference](
-      emberClipboard,
-      emberCodeHighlighting,
-      emberBrowserDecoration,
-      emberUi,
-      emberBrowser,
-      emberBrowserSupport,
-      emberForms,
-      emberToolbar,
-      emberControl,
+    ((crossModules ++ viewModules).flatMap(_.projectRefs) ++ Seq[ProjectReference](
       editorTextProfile,
       editorMarkdownProfile,
       editorStandardProfile,
       editorDisplayProfile,
       editorDocumentProfile,
-      emberStandard,
       emberDocument,
       emberDocumentControl,
       emberBrowserReview,

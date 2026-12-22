@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
   * The semantics here stand for what WL2's format resolver will hand over: a paragraph whose format
   * says "centred" is presented with `text-align`, a strong run in colour.
   */
-final class PresentationProjectionSpec extends AnyFlatSpec with Matchers:
+final class PresentationProjectionSpec extends AnyFlatSpec with UiTurns with Matchers:
 
   private final case class Centred(on: Boolean) extends FormatProperty:
     def propertyId: PropertyId = PropertyId("test.centred/1")
