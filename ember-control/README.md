@@ -16,7 +16,7 @@ This is `scalajs-ui` 1.1.7's editor (`scalajs-ui-editor`, package `ui.editor`), 
 DSL stays; its package is `ember.editor.control`. Markdown is the public value in every environment: on the server
 the read-only editor renders Markdown's HTML and the editable one a textarea; in the browser both are enhanced to the
 Ember surface after compose. The editor is a `FieldControl[String]` of Scala EE UI's forms, so it binds to a model's
-`String` property like any other field.
+`String` or `Option[String]` property like any other field, by a typed selector or by name.
 
 From 2.1 the Markdown dialect, the messages and the media references are in
 [`ember-control-core`](../ember-control-core/README.md), same package, together with the session, toolbar and
@@ -36,6 +36,35 @@ A form over a model binds through the model's description, so an application wit
 `sbt-scala-ee-reflection` and marks its models.
 
 ## Usage
+
+In a form over a model the editor names its member as Scala EE UI's own fields do, by a selector (from 3.8):
+
+```scala
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.reflection.annotation.reflect
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.forms.Form.form
+import ember.editor.control.Editor.*
+import ember.editor.control.plugins.{basePlugin, headingPlugin}
+
+@reflect
+final class Article(val body: Property[String] = Property(""))
+
+def render(article: Article)(using AbstractComponent): Unit =
+  form(article) {
+    editor(_.body) {
+      basePlugin()
+      headingPlugin()
+    }
+  }
+```
+
+`editor(_.bodi)` does not compile, and neither does a member that holds no text: the value is Markdown, so the member
+is a `String`, or an `Option[String]` whose `None` is the empty editor. The control's name is the member's. A selector
+names one member of the form's own model; the editor of a nested model stands in a `subForm`.
+
+By name, `editor("body")`, it is for a form whose fields are not known at compile time, and for an editor without a
+form:
 
 ```scala
 import com.anjunar.scalaee.ui.component.AbstractComponent

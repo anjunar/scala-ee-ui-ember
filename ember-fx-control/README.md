@@ -18,13 +18,14 @@ This is part of phase FX5 of [the JavaFX plan](../docs/JAVAFX-PLAN.md).
 
 | Type | Role |
 | --- | --- |
-| `FxEditor`, `FxEditor.editor(name, standalone)` | The control: a `FieldControl[String]`, a toolbar over the editable document view and a status line |
+| `FxEditor`, `FxEditor.editor(_.member)`, `FxEditor.editor(name, standalone)` | The control: a `FieldControl[String]`, a toolbar over the editable document view and a status line |
 | `FxForm`, `FxForm.fxForm(model)`, `FxForm.FormContext` | A form of `scala-ee-ui-forms` on JavaFX, for the editor to register with |
 
 The value is the Markdown `ember-control` reads and writes: CommonMark with tables, `{width=N}` on images, internal
 image addresses (`/media/…`) under the default `MediaUrlPolicy`. Inside an `FxForm` the editor binds to the model's
-`String` property of its name, as any field does; an edit writes Markdown and marks the field dirty, a value from
-the model is shown without either. The form's checks are the browser control's: an image outside the policy is a
+property its selector names (from 3.8), `editor(_.body)`, a `String` or an `Option[String]`; another member, or one
+that does not exist, does not compile. `editor("body")` binds by name, for a form whose fields are not known at
+compile time. An edit writes Markdown and marks the field dirty, a value from the model is shown without either. The form's checks are the browser control's: an image outside the policy is a
 message of the field.
 
 The toolbar has the browser control's commands, chosen by the same plug-ins (`basePlugin`, `headingPlugin`,
@@ -60,7 +61,7 @@ final class Article(var body: Property[String] = Property(""))
 final class ArticleView(article: Article) extends VBox {
   override def compose(): Unit = DslLayer.render(this) {
     fxForm(article) {
-      editor("body") {
+      editor(_.body) {
         basePlugin(); headingPlugin(); listPlugin(); linkPlugin(); imagePlugin()
       }
     }
@@ -89,10 +90,10 @@ address. No menu or floating toolbar layout, no icons, no mode links; no placeho
 
 ## Tests
 
-`FxEditorSpec` (14), on the JavaFX application thread in a shown window: a form edits Markdown through the toolbar
+`FxEditorSpec` (16), on the JavaFX application thread in a shown window: a form edits Markdown through the toolbar
 and the keyboard and submits it; the toolbar's commands and labels; plug-ins; the link and image dialogs; a value
 from the model; the source view and its fallback; validation; read-only; another
-theme; unmount; standalone. Cancelled where there
+theme; unmount; by name and by selector, and what a selector refuses to compile; standalone. Cancelled where there
 is no display.
 
 ## Related modules

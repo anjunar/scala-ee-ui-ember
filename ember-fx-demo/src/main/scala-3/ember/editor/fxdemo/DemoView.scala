@@ -44,7 +44,7 @@ final class DemoView(val article: Article) extends VBox {
     )()
 
     form = fxForm(article) {
-      editor = FxEditor.editor("body") {
+      editor = FxEditor.editor(_.body) {
         basePlugin(); headingPlugin(); listPlugin(); linkPlugin(); imagePlugin(); codePlugin();
         tablePlugin()
         horizontalRulePlugin()

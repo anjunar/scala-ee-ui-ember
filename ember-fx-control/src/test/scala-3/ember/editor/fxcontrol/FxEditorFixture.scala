@@ -21,7 +21,11 @@ import scala.jdk.CollectionConverters.*
 
 // A form over a model binds through the model's description: Reflection's plug-in describes the classes marked so.
 @reflect
-final class Article(var body: Property[String] = Property(""))
+final class Article(
+    var body: Property[String] = Property(""),
+    val teaser: Property[Option[String]] = Property(None),
+    val rank: Property[Int] = Property(0)
+)
 
 /** A shown window with an [[FxForm]] over an [[Article]] and an [[FxEditor]] for its body.
   * Everything that touches JavaFX runs through [[fx]], on the JavaFX application thread.
@@ -42,7 +46,7 @@ final class FxEditorFixture(markdown: String, configure: FxEditor ?=> Unit = ())
     box = root.children.head.asInstanceOf[SceneComponent].children.head.asInstanceOf[VBox]
     DslLayer.renderInto(box) {
       form = FxForm.fxForm(article) {
-        editor = FxEditor.editor("body")(configure)
+        editor = FxEditor.editor(_.body)(configure)
       }
     }
   }

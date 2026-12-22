@@ -1,10 +1,11 @@
 package ember.editor.fxcontrol
 
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, Subscription as PropertySubscription}
+import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.forms.{Check, Editable, FieldControl}
+import com.anjunar.scalaee.ui.forms.{Check, Editable, FieldBinding, FieldControl, Formular}
 import com.anjunar.scalaee.ui.javafx.control.text.{Label, TextArea}
 import com.anjunar.scalaee.ui.javafx.layout.VBox
 import ember.editor.input.{EditorMode, TabPolicy}
@@ -42,7 +43,7 @@ import scala.util.control.NonFatal
   *
   * {{{
   * fxForm(article) {
-  *   editor("body") {
+  *   editor(_.body) {
   *     basePlugin(); headingPlugin(); listPlugin(); linkPlugin(); imagePlugin()
   *   }
   * }
@@ -473,11 +474,44 @@ object FxEditor {
     "table-delete"        -> "✕Table"
   )
 
-  /** The editor as a field of the enclosing [[FxForm]], or alone with `standalone = true`. */
+  /** The editor of the member that `selector` names, a field of the enclosing [[FxForm]]:
+    * `editor(_.body) { … }`. A member the model does not have, or one that holds no text, is a
+    * compile error. The control's name is the member's.
+    */
+  inline def editor[M, V](using
+      form: Formular[M]
+  )(inline selector: M => ReadOnlyProperty[V])(
+      body: FxEditor ?=> Unit
+  )(using parent: AbstractComponent, member: MarkdownMember[V]): FxEditor =
+    bound(PropertyPath[M](selector)(using modelToken(form)))(body)
+
+  /** The editor by name: alone with `standalone = true`, or for a form whose fields are not known
+    * at compile time, bound to the model's member of that name.
+    */
   def editor(name: String, standalone: Boolean = false)(body: FxEditor ?=> Unit = ())(using
       AbstractComponent
   ): FxEditor =
     DslLayer.child(new FxEditor(name, standalone, body)) {}
+
+  /** `path` is one member of the form's model, whose type the selector has checked: the form finds
+    * it by its name.
+    */
+  private[fxcontrol] def bound(path: PropertyPath[?, ?])(body: FxEditor ?=> Unit)(using
+      AbstractComponent
+  ): FxEditor = {
+    require(
+      path.steps.size == 1,
+      s"${path.render}: an editor's selector names one member of the form's model"
+    )
+    DslLayer.child(new FxEditor(FieldBinding.memberName(path), standalone = false, body)) {}
+  }
+
+  private[fxcontrol] def modelToken[M](form: Formular[M]): TypeToken[M] =
+    form.modelToken.getOrElse(
+      throw new IllegalStateException(
+        s"Form '${form.name}' has no model: an editor written as a selector needs one"
+      )
+    )
 
   def value(using editor: FxEditor): String = editor.value.get
 

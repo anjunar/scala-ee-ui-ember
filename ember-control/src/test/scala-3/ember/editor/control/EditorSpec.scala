@@ -7,12 +7,15 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.forms.Form
 import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.SubForm.subForm
 import ember.editor.control.Editor.*
 import ember.editor.control.plugins.*
+import com.anjunar.scalaee.property.Property
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.compiletime.testing.typeCheckErrors
 
 final class EditorSpec extends AnyFlatSpec with Matchers {
 
@@ -411,5 +414,107 @@ final class EditorSpec extends AnyFlatSpec with Matchers {
     article.body.set("After unmount")
     control.valueProperty.get shouldBe "From editor"
   }
+
+  "A typed selector" should "bind the member it names, as the editor by name does" in {
+    val article         = new ArticleBody()
+    var control: Editor = null
+    article.body.set("Initial Markdown")
+
+    val root = mounted {
+      form(article) {
+        control = editor(_.body) { basePlugin() }
+      }
+    }
+
+    control.name shouldBe "body"
+    control.valueProperty.get shouldBe "Initial Markdown"
+    article.body.set("From model")
+    control.valueProperty.get shouldBe "From model"
+    control.valueProperty.set("From editor")
+    article.body.get shouldBe "From editor"
+
+    Runtime.unmount(root)
+    article.body.set("After unmount")
+    control.valueProperty.get shouldBe "From editor"
+  }
+
+  it should "bind text the model may lack, whose None is the empty editor" in {
+    val article         = new ArticleBody()
+    var control: Editor = null
+
+    val root = mounted {
+      form(article) {
+        control = editor(_.teaser) {}
+      }
+    }
+
+    control.name shouldBe "teaser"
+    control.valueProperty.get shouldBe ""
+    control.valueProperty.set("*Short*")
+    article.teaser.get shouldBe Some("*Short*")
+    article.teaser.set(Some("From model"))
+    control.valueProperty.get shouldBe "From model"
+    control.valueProperty.set("")
+    article.teaser.get shouldBe None
+    Runtime.unmount(root)
+  }
+
+  it should "refuse a member the model does not have where it is written" in {
+    val errors = typeCheckErrors(
+      "def view(a: ArticleBody)(using AbstractComponent) = form(a) { editor(_.bodi) {} }"
+    )
+    errors.map(_.message) should have size 1
+    errors.head.message should include("value bodi is not a member of")
+  }
+
+  it should "refuse a member that holds no text where it is written" in {
+    val errors = typeCheckErrors(
+      "def view(a: ArticleBody)(using AbstractComponent) = form(a) { editor(_.rank) {} }"
+    )
+    errors.map(_.message) should have size 1
+    errors.head.message should include(
+      "it edits a member that holds String or Option[String], not Int"
+    )
+  }
+
+  it should "refuse a member of a nested model, which needs a form of its own" in {
+    val article = new ArticleBody(original = Property(new ArticleBody()))
+    val error   = the[IllegalArgumentException] thrownBy mounted {
+      form(article) { editor(_.original.get.body) {} }
+    }
+    error.getMessage should include(
+      "ArticleBody.original.body: an editor's selector names one member"
+    )
+  }
+
+  it should "name the member of the nested model in a sub-form" in {
+    val article               = new ArticleBody(original = Property(new ArticleBody()))
+    var outer, nested: Editor = null
+    article.body.set("Outer")
+    article.original.get.body.set("Nested")
+
+    val root = mounted {
+      form(article) {
+        outer = editor(_.body) {}
+        subForm(_.original) { nested = editor(_.body) {} }
+      }
+    }
+
+    outer.valueProperty.get shouldBe "Outer"
+    nested.valueProperty.get shouldBe "Nested"
+    nested.valueProperty.set("Changed")
+    article.original.get.body.get shouldBe "Changed"
+    article.body.get shouldBe "Outer"
+    Runtime.unmount(root)
+  }
+
+  private def mounted(view: AbstractComponent ?=> Unit): AbstractComponent =
+    Runtime.mountRoot(
+      new EditorRoot {
+        override protected def content(using AbstractComponent): Unit = view
+      },
+      new SsrRoot(),
+      UiServer.environment()
+    )
 
 }

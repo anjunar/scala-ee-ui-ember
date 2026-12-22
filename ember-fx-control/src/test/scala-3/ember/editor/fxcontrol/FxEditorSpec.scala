@@ -1,11 +1,13 @@
 package ember.editor.fxcontrol
 
-import com.anjunar.scalaee.ui.component.Runtime
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import ember.editor.fx.FxTheme
 import ember.editor.input.EditorMode
 import javafx.scene.paint.Color
 import org.scalatest.funsuite.AnyFunSuite
+
+import scala.compiletime.testing.typeCheckErrors
 
 /** The Ember editor as a form control of Scala EE UI on JavaFX, with Markdown as its value. */
 final class FxEditorSpec extends AnyFunSuite:
@@ -233,6 +235,40 @@ final class FxEditorSpec extends AnyFunSuite:
       f.fx(f.article.body.set("After"))
       assert(f.fx(f.editor.value.get) == "Hello world")
     finally f.dispose()
+  }
+
+  test("in a form it is written by name as well, and a selector binds text the model may lack") {
+    val f = new FxEditorFixture("Hello world")
+    try
+      var byName, teaser: FxEditor = null
+      f.fx(DslLayer.renderInto(f.box) {
+        FxForm.fxForm(f.article) {
+          byName = FxEditor.editor("body") {}
+          teaser = FxEditor.editor(_.teaser) {}
+        }
+      })
+      assert(f.fx(byName.value.get) == "Hello world")
+      assert(f.fx((teaser.name, teaser.value.get)) == ("teaser", ""))
+      f.fx(teaser.value.set("*Short*"))
+      assert(f.article.teaser.get.contains("*Short*"))
+      f.fx(teaser.value.set(""))
+      assert(f.article.teaser.get.isEmpty)
+    finally f.dispose()
+  }
+
+  test("a selector of no member, or of one that holds no text, does not compile") {
+    val missing = typeCheckErrors(
+      "def view(a: Article)(using AbstractComponent) = FxForm.fxForm(a) { FxEditor.editor(_.bodi) {} }"
+    )
+    assert(missing.exists(_.message.contains("value bodi is not a member of")))
+    val number = typeCheckErrors(
+      "def view(a: Article)(using AbstractComponent) = FxForm.fxForm(a) { FxEditor.editor(_.rank) {} }"
+    )
+    assert(
+      number.exists(
+        _.message.contains("it edits a member that holds String or Option[String], not Int")
+      )
+    )
   }
 
   test("outside a form it needs standalone") {

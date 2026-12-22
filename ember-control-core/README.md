@@ -22,6 +22,7 @@ Until 2.0 these files were part of `ember-control`. 2.1 moved the 11 that need n
 | Area | Types |
 | --- | --- |
 | The value's dialect | `UiMarkdownCodec` (CommonMark with tables, `{width=N}` on images, refused raw HTML), `MarkdownImages` (image checks, embedded images), `MediaUrlPolicy`, `InternalImageUrl`, `ImageReference` |
+| The model's member | `MarkdownMember` (3.8): what a member may hold to be edited by `editor(_.body)`, `String` or `Option[String]` |
 | Media | `MediaReference`, `UploadedMediaReference`, `MediaUploadStatus` |
 | Messages | `EditorMessages` (the control's translatable texts), `EditorText` |
 
