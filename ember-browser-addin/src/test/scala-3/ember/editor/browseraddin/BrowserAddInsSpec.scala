@@ -11,14 +11,14 @@ import ember.editor.html.{HtmlExport, RenderProfile}
 import ember.editor.json.JsonValue
 import ember.editor.richtext.ParagraphNode
 import ember.editor.toolbar.*
-import ember.editor.ui.{DocumentView, ViewPlace}
+import ember.editor.ui.{DocumentView, UiTurns, ViewPlace}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Parts as components without a browser: what a server writes for a reader and what an editor
   * shows. The clicks, the dialog and the panes are `ember-integration`'s (`addins.spec.mjs`).
   */
-final class BrowserAddInsSpec extends AnyFlatSpec with Matchers:
+final class BrowserAddInsSpec extends AnyFlatSpec with Matchers with UiTurns:
 
   private val addIns  = BrowserAddIns(new CardAddIn)
   private val unknown =

@@ -6,14 +6,14 @@ import ember.editor.document.{DocumentProfile, DocumentViews, ProfileAddition}
 import ember.editor.field.*
 import ember.editor.html.RenderProfile
 import ember.editor.richtext.{ParagraphNode, RichText, StandardMarks}
-import ember.editor.ui.DocumentView
+import ember.editor.ui.{DocumentView, UiTurns}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Fields in an editor without pages, whose profile has them without this module's views: the
   * author sees a field's value as one unit of the line, and a reader gets it as text.
   */
-final class FieldsInFlowSpec extends AnyFlatSpec with Matchers:
+final class FieldsInFlowSpec extends AnyFlatSpec with Matchers with UiTurns:
 
   private val profile = new DocumentProfile(additions =
     Vector(

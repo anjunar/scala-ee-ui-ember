@@ -18,7 +18,10 @@ import scala.concurrent.{ExecutionContext, Future, Promise}
 /** A page whose parts have what they show before anybody sees it. */
 final class LoadedPartsSpec extends AsyncFlatSpec with Matchers:
 
-  given ExecutionContext = executionContext
+  // One tree's environment for the suite: what a form or a page of it goes on with runs in the turns
+  // of that tree, as a page on a server has it.
+  private val environment                                  = UiServer.environment()
+  implicit override def executionContext: ExecutionContext = environment.executionContext
 
   private final class Words(content: String) extends ElementComponent:
     val tagName                  = "i"
@@ -76,11 +79,11 @@ final class LoadedPartsSpec extends AsyncFlatSpec with Matchers:
       Vector(FormSection("", Vector(FormField.Text("shop", "Shop", names.mkString(" or ")))))
     )(values => Right(values("shop")))
     val root = new SsrRoot()
-    Runtime.mountRoot(form.component, root, UiServer.environment())
+    Runtime.mountRoot(form.component, root, environment)
     form.settings shouldBe Right("Tea")
     root.collectHtml() should not include "<input"
     shops.success(Vector("Books", "Merch"))
-    shops.future.map(_ => ()).map { _ =>
+    shops.future.map { _ =>
       root.collectHtml() should include("<input")
       form.settings shouldBe Right("Books or Merch")
       asked shouldBe 1

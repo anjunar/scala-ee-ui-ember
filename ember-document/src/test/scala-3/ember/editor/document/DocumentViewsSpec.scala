@@ -5,7 +5,7 @@ import ember.editor.format.*
 import ember.editor.html.RenderProfile
 import ember.editor.list.NumberingCommands
 import ember.editor.richtext.{Flow, RichText}
-import ember.editor.ui.DocumentView
+import ember.editor.ui.{DocumentView, UiTurns}
 import com.anjunar.scalaee.ui.ssr.SsrRoot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * a change of a style reaches every paragraph that shows it. The browser suite of
   * `ember-integration` checks the computed styles in three engines (`document.spec.mjs`).
   */
-final class DocumentViewsSpec extends AnyFlatSpec with Matchers:
+final class DocumentViewsSpec extends AnyFlatSpec with Matchers with UiTurns:
 
   private val profile = new DocumentProfile()
 

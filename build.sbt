@@ -103,15 +103,13 @@ def crossRows(
 /** The two rows of a module that renders with Scala EE UI. Its JVM row renders the editor for a server that runs on a JVM
   * (docs/ARCHITECTURE.md of Scala EE UI, 12.5): the same sources, where whatever touches the DOM runs in a browser only,
   * as on Node.js. scalajs-dom comes with Scala EE UI there, as the types alone.
-  *
-  * Scala EE UI has such rows since 1.2. With an earlier version the module is built for Scala.js alone.
   */
 def viewRows(
     allowedProjects: Seq[String],
     forbiddenImports: Seq[String],
     allowedModules: Seq[String]
-)(matrix: ProjectMatrix): ProjectMatrix = {
-  val browserRow = matrix
+)(matrix: ProjectMatrix): ProjectMatrix =
+  matrix
     .defaultAxes(scalaJsFirst*)
     .jsPlatform(
       scalaVersions = Seq(scalaV),
@@ -121,9 +119,7 @@ def viewRows(
         allowedModules = allowedModules
       )
     )
-  if (!viewsOnJvm) browserRow
-  else
-    browserRow.jvmPlatform(
+    .jvmPlatform(
       scalaVersions = Seq(scalaV),
       settings = platformSources("jvm") ++ boundarySettings(
         allowedProjects = allowedProjects.map(_ + "JVM"),
@@ -131,7 +127,6 @@ def viewRows(
         allowedModules = allowedModules
       )
     )
-}
 
 lazy val commonJsSettings = Seq(
   scalaJSLinkerConfig := scalaJSLinkerConfig.value
@@ -227,10 +222,13 @@ lazy val publishSettings = Seq(
 // jetzt ist sie es ohne Fussnote. `ember-core` und `ember-rich-text` bleiben headless (§7).
 // Scala EE UI (UI8, the port of scalajs-ui 1.1.x): the browser module for the components and the DOM, and the server
 // module for a render without a browser, which 1.x had in ui-core as `SsrCursor`. Scala EE Property comes with them.
-lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.1.0")
+//
+// 1.2 or later: the JVM rows of `viewRows` need its JVM rows. `-Dember.scalaEeUi.version=...` builds against another
+// one, a snapshot for example.
+lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.2.0")
 
-/** Whether that version renders on the JVM (see `viewRows`): 1.2 and later. */
-lazy val viewsOnJvm = !scalaEeUiV.startsWith("1.0.") && !scalaEeUiV.startsWith("1.1.")
+// Scala EE CDI, for `ember-addin-cdi` alone. It has a line of its own beside Scala EE UI's.
+lazy val scalaEeCdiV = "1.1.0"
 
 lazy val uiCoreSettings = Seq(
   libraryDependencies ++= Seq(
@@ -2179,6 +2177,15 @@ lazy val emberFormsJS             = emberForms.js(scalaV)
 lazy val emberStandardJS          = emberStandard.js(scalaV)
 lazy val emberToolbarJS           = emberToolbar.js(scalaV)
 lazy val emberControlJS           = emberControl.js(scalaV)
+lazy val emberDocumentJS          = emberDocument.js(scalaV)
+lazy val emberPageJS              = emberPage.js(scalaV)
+lazy val emberDocumentControlJS   = emberDocumentControl.js(scalaV)
+lazy val emberBrowserReviewJS     = emberBrowserReview.js(scalaV)
+lazy val emberBrowserHandlesJS    = emberBrowserHandles.js(scalaV)
+lazy val emberBrowserAddinJS      = emberBrowserAddin.js(scalaV)
+lazy val emberBrowserSdtJS        = emberBrowserSdt.js(scalaV)
+lazy val emberRibbonJS            = emberRibbon.js(scalaV)
+lazy val emberBrowserInspectorJS  = emberBrowserInspector.js(scalaV)
 
 lazy val viewModules = Seq(
   emberUi,
@@ -2190,7 +2197,17 @@ lazy val viewModules = Seq(
   emberForms,
   emberStandard,
   emberToolbar,
-  emberControl
+  emberControl,
+  emberDocument,
+  emberPage,
+  emberDocumentControl,
+  emberBrowserReview,
+  emberBrowserHandles,
+  emberBrowserAddin,
+  emberBrowserSdt,
+  emberRibbon,
+  emberBrowserInspector,
+  emberAddinCdi
 )
 
 /** Every cross module; their rows are aggregated by the root and named by `jvmRows`. */
@@ -2201,7 +2218,6 @@ lazy val crossModules = Seq(
   emberSection,
   emberNote,
   emberAddin,
-  emberAddinCdi,
   emberSdt,
   emberWeb,
   emberWebActions,
@@ -2243,7 +2259,7 @@ lazy val crossModules = Seq(
 )
 
 /** The sbt IDs of the JVM rows, for the `testJVM` and `publishLocalJVM` aliases. */
-lazy val jvmRows = (crossModules ++ (if (viewsOnJvm) viewModules else Nil)).map(_.jvm(scalaV).id)
+lazy val jvmRows = (crossModules ++ viewModules).map(_.jvm(scalaV).id)
 
 // Das einzige publizierte Modul, das UI kennt. Es haengt an `ui-core` -- einem auf Maven
 // Central veroeffentlichten Artefakt --, die Publish-Regel aus §6 ist damit gewahrt: der POM
@@ -2334,309 +2350,301 @@ lazy val emberStandard = projectMatrix
 
 // WL2 of docs/WORD-LEVEL-PLAN.md: the Word profile in the browser, the twin of `ember-fx-document`: the views of
 // `ember-document-formats`' shapes, formatted text with its resolved formatting as typed CSS.
-lazy val emberDocument =
-  Project(id = "ember-document", base = file("ember-document"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberCoreJS,
-      emberFormatJS,
-      emberDocumentFormatsJS,
-      emberUiJS
+lazy val emberDocument = projectMatrix
+  .in(file("ember-document"))
+  .withId("ember-document")
+  .dependsOn(
+    emberCore,
+    emberFormat,
+    emberDocumentFormats,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-document",
+    moduleName  := "scala-ee-ui-ember-document",
+    description := "The views of Ember's Word profile in the browser."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-list",
+        "ember-link",
+        "ember-code",
+        "ember-image",
+        "ember-table",
+        "ember-markdown",
+        "ember-json",
+        "ember-html",
+        "ember-standard-formats",
+        "ember-document-formats",
+        "ember-ui"
+      ),
+      forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-document",
-      moduleName  := "scala-ee-ui-ember-document",
-      description := "The views of Ember's Word profile in the browser."
-    )
-    .settings(testSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-format",
-          "ember-list",
-          "ember-link",
-          "ember-code",
-          "ember-image",
-          "ember-table",
-          "ember-markdown",
-          "ember-json",
-          "ember-html",
-          "ember-standard-formats",
-          "ember-document-formats",
-          "ember-ui"
-        ),
-        forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // WL5: the page view of the Word profile in the browser (docs/WORD-LEVEL-PLAN.md, 5.7.4): page boxes in the one
 // editable host, a paragraph across a page edge in two elements with its text divided between them, laid out by
 // `ember-layout`'s composer. An application hands it to the editor; the mail profile does without it.
-lazy val emberPage =
-  Project(id = "ember-page", base = file("ember-page"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberCoreJS,
-      emberRichTextJS,
-      emberFormatJS,
-      emberSectionJS,
-      emberNoteJS,
-      emberFieldJS,
-      emberLayoutJS,
-      emberDocumentFormatsJS,
-      emberDocument,
-      emberUiJS,
-      emberListJS  % "test->compile",
-      emberTableJS % "test->compile"
+lazy val emberPage = projectMatrix
+  .in(file("ember-page"))
+  .withId("ember-page")
+  .dependsOn(
+    emberCore,
+    emberRichText,
+    emberFormat,
+    emberSection,
+    emberNote,
+    emberField,
+    emberLayout,
+    emberDocumentFormats,
+    emberDocument,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test",
+    emberList  % "test->compile",
+    emberTable % "test->compile"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-page",
+    moduleName  := "scala-ee-ui-ember-page",
+    description := "The page view of Ember's Word profile in the browser: pages, page edges across paragraphs, print."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-section",
+        "ember-note",
+        "ember-field",
+        "ember-layout",
+        "ember-list",
+        "ember-link",
+        "ember-code",
+        "ember-image",
+        "ember-table",
+        "ember-markdown",
+        "ember-json",
+        "ember-html",
+        "ember-standard-formats",
+        "ember-document-formats",
+        "ember-document",
+        "ember-ui"
+      ),
+      forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-page",
-      moduleName  := "scala-ee-ui-ember-page",
-      description := "The page view of Ember's Word profile in the browser: pages, page edges across paragraphs, print."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-format",
-          "ember-section",
-          "ember-note",
-          "ember-field",
-          "ember-layout",
-          "ember-list",
-          "ember-link",
-          "ember-code",
-          "ember-image",
-          "ember-table",
-          "ember-markdown",
-          "ember-json",
-          "ember-html",
-          "ember-standard-formats",
-          "ember-document-formats",
-          "ember-document",
-          "ember-ui"
-        ),
-        forbiddenImports = forbiddenUpwardImports.filterNot(_ == "ember.editor.ui"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // WL2: the editor of the Word profile in the browser (docs/WORD-LEVEL-PLAN.md, 5.12): the toolbar of `ember-actions`
 // over the views of `ember-document`, with input, clipboard and history. Its value is Ember JSON. It does not depend
 // on a page module: pages are an addition an application hands it (FlowOnly costs nothing).
-lazy val emberDocumentControl =
-  Project(id = "ember-document-control", base = file("ember-document-control"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberDocument,
-      emberActionsJS,
-      emberToolbarJS,
-      emberBrowserSupportJS,
-      emberClipboardJS,
-      emberHistoryJS,
-      emberDecorationJS,
-      emberBrowserDecorationJS,
-      emberSearchJS
+lazy val emberDocumentControl = projectMatrix
+  .in(file("ember-document-control"))
+  .withId("ember-document-control")
+  .dependsOn(
+    emberDocument,
+    emberActions,
+    emberToolbar,
+    emberBrowserSupport,
+    emberClipboard,
+    emberHistory,
+    emberDecoration,
+    emberBrowserDecoration,
+    emberSearch
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-document-control",
+    moduleName  := "scala-ee-ui-ember-document-control",
+    description := "The editor of Ember's Word profile in the browser, with Ember JSON as its value."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-rich-text",
+        "ember-format",
+        "ember-list",
+        "ember-link",
+        "ember-code",
+        "ember-image",
+        "ember-table",
+        "ember-history",
+        "ember-html",
+        "ember-json",
+        "ember-input",
+        "ember-clipboard",
+        "ember-clipboard-core",
+        "ember-ui",
+        "ember-browser",
+        "ember-browser-support",
+        "ember-toolbar",
+        "ember-toolbar-core",
+        "ember-actions",
+        "ember-document-formats",
+        "ember-document",
+        "ember-decoration",
+        "ember-browser-decoration",
+        "ember-search"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-document-control",
-      moduleName  := "scala-ee-ui-ember-document-control",
-      description := "The editor of Ember's Word profile in the browser, with Ember JSON as its value."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-rich-text",
-          "ember-format",
-          "ember-list",
-          "ember-link",
-          "ember-code",
-          "ember-image",
-          "ember-table",
-          "ember-history",
-          "ember-html",
-          "ember-json",
-          "ember-input",
-          "ember-clipboard",
-          "ember-clipboard-core",
-          "ember-ui",
-          "ember-browser",
-          "ember-browser-support",
-          "ember-toolbar",
-          "ember-toolbar-core",
-          "ember-actions",
-          "ember-document-formats",
-          "ember-document",
-          "ember-decoration",
-          "ember-browser-decoration",
-          "ember-search"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // WL8: the review in the browser's document editor: the display, the change bars and the reviewing pane
 // (docs/WORD-LEVEL-PLAN.md, 5.9; D-WL202). An application adds it to the editor; the editor does not depend on it.
-lazy val emberBrowserReview =
-  Project(id = "ember-browser-review", base = file("ember-browser-review"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberDocumentControl,
-      emberReviewJS,
-      emberReviewActionsJS,
-      emberBrowserJS,
-      emberBrowserDecorationJS,
-      emberDecorationJS,
-      emberActionsJS
+lazy val emberBrowserReview = projectMatrix
+  .in(file("ember-browser-review"))
+  .withId("ember-browser-review")
+  .dependsOn(
+    emberDocumentControl,
+    emberReview,
+    emberReviewActions,
+    emberBrowser,
+    emberBrowserDecoration,
+    emberDecoration,
+    emberActions
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-review",
+    moduleName  := "scala-ee-ui-ember-browser-review",
+    description := "Comments and tracked changes in the browser's document editor: the display, change bars, the reviewing pane."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-review",
+        "ember-review-actions",
+        "ember-document-control",
+        "ember-browser",
+        "ember-browser-decoration",
+        "ember-decoration",
+        "ember-actions",
+        "ember-toolbar-core",
+        "ember-ui"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-review",
-      moduleName  := "scala-ee-ui-ember-browser-review",
-      description := "Comments and tracked changes in the browser's document editor: the display, change bars, the reviewing pane."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-review",
-          "ember-review-actions",
-          "ember-document-control",
-          "ember-browser",
-          "ember-browser-decoration",
-          "ember-decoration",
-          "ember-actions",
-          "ember-toolbar-core",
-          "ember-ui"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // WL11: the handles of pictures and tables in the browser's document editor (docs/WORD-LEVEL-PLAN.md, appendix X):
 // the frame, gestures and keys of `ember-handles` drawn in a layer over the editor, and the context menus behind a
 // seam of their own (`MenuHost`). An application names `BrowserHandles` among the editor's additions; the mail
 // profile does not.
-lazy val emberBrowserHandles =
-  Project(id = "ember-browser-handles", base = file("ember-browser-handles"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberHandlesJS,
-      emberDocumentControl,
-      emberPage,
-      emberBrowserJS,
-      emberActionsJS,
-      emberToolbarCoreJS,
-      emberTableJS,
-      emberImageJS,
-      emberCoreJS
+lazy val emberBrowserHandles = projectMatrix
+  .in(file("ember-browser-handles"))
+  .withId("ember-browser-handles")
+  .dependsOn(
+    emberHandles,
+    emberDocumentControl,
+    emberPage,
+    emberBrowser,
+    emberActions,
+    emberToolbarCore,
+    emberTable,
+    emberImage,
+    emberCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-handles",
+    moduleName  := "scala-ee-ui-ember-browser-handles",
+    description := "The handles of pictures and tables in the browser's document editor, and their context menus."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-handles",
+        "ember-document-control",
+        "ember-page",
+        "ember-browser",
+        "ember-actions",
+        "ember-toolbar-core",
+        "ember-table",
+        "ember-image",
+        "ember-core"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-handles",
-      moduleName  := "scala-ee-ui-ember-browser-handles",
-      description := "The handles of pictures and tables in the browser's document editor, and their context menus."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-handles",
-          "ember-document-control",
-          "ember-page",
-          "ember-browser",
-          "ember-actions",
-          "ember-toolbar-core",
-          "ember-table",
-          "ember-image",
-          "ember-core"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // Add-ins in the browser: the parts of `ember-addin` as components of Scala EE UI in every view of a profile, and for
 // the document editor their catalogue, their settings, a frame around the selected one and their panes.
-lazy val emberBrowserAddin =
-  Project(id = "ember-browser-addin", base = file("ember-browser-addin"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberAddinJS,
-      emberDocumentControl,
-      emberDocument,
-      emberPage,
-      emberBrowserJS,
-      emberUiJS,
-      emberToolbarJS,
-      emberActionsJS,
-      emberRibbonCoreJS,
-      emberToolbarCoreJS,
-      emberDocumentFormatsJS,
-      emberInputJS,
-      emberHtmlJS,
-      emberRichTextJS,
-      emberCoreJS
+lazy val emberBrowserAddin = projectMatrix
+  .in(file("ember-browser-addin"))
+  .withId("ember-browser-addin")
+  .dependsOn(
+    emberAddin,
+    emberDocumentControl,
+    emberDocument,
+    emberPage,
+    emberBrowser,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test",
+    emberToolbar,
+    emberActions,
+    emberRibbonCore,
+    emberToolbarCore,
+    emberDocumentFormats,
+    emberInput,
+    emberHtml,
+    emberRichText,
+    emberCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-addin",
+    moduleName  := "scala-ee-ui-ember-browser-addin",
+    description := "Add-ins in the browser: their parts as components, and their catalogue, settings and panes in the document editor."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-addin",
+        "ember-document-control",
+        "ember-document",
+        "ember-page",
+        "ember-browser",
+        "ember-ui",
+        "ember-toolbar",
+        "ember-actions",
+        "ember-ribbon-core",
+        "ember-toolbar-core",
+        "ember-document-formats",
+        "ember-input",
+        "ember-html",
+        "ember-rich-text",
+        "ember-core"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-addin",
-      moduleName  := "scala-ee-ui-ember-browser-addin",
-      description := "Add-ins in the browser: their parts as components, and their catalogue, settings and panes in the document editor."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-addin",
-          "ember-document-control",
-          "ember-document",
-          "ember-page",
-          "ember-browser",
-          "ember-ui",
-          "ember-toolbar",
-          "ember-actions",
-          "ember-ribbon-core",
-          "ember-toolbar-core",
-          "ember-document-formats",
-          "ember-input",
-          "ember-html",
-          "ember-rich-text",
-          "ember-core"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
 // Regions: a page whose layout and content are apart (W1.4 of the add-ins' plan), with the two functions that put them
 // together and take them apart.
@@ -2787,55 +2795,51 @@ lazy val emberWebActions = projectMatrix
 
 // A page's regions in the browser's document editor (W2.1 of the add-ins' plan): the commands, the frames and the
 // question before a region goes for good.
-lazy val emberBrowserSdt =
-  Project(id = "ember-browser-sdt", base = file("ember-browser-sdt"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberSdtJS,
-      emberDocumentControl,
-      emberPage,
-      emberActionsJS,
-      emberRibbonCoreJS,
-      emberToolbarCoreJS,
-      emberDocumentFormatsJS,
-      emberRichTextJS,
-      emberCoreJS
+lazy val emberBrowserSdt = projectMatrix
+  .in(file("ember-browser-sdt"))
+  .withId("ember-browser-sdt")
+  .dependsOn(
+    emberSdt,
+    emberDocumentControl,
+    emberPage,
+    emberActions,
+    emberRibbonCore,
+    emberToolbarCore,
+    emberDocumentFormats,
+    emberRichText,
+    emberCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-sdt",
+    moduleName  := "scala-ee-ui-ember-browser-sdt",
+    description := "A page's regions in the document editor: commands, frames, and the question before one is deleted."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-sdt",
+        "ember-document-control",
+        "ember-page",
+        "ember-actions",
+        "ember-ribbon-core",
+        "ember-toolbar-core",
+        "ember-document-formats",
+        "ember-rich-text",
+        "ember-core"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-sdt",
-      moduleName  := "scala-ee-ui-ember-browser-sdt",
-      description := "A page's regions in the document editor: commands, frames, and the question before one is deleted."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-sdt",
-          "ember-document-control",
-          "ember-page",
-          "ember-actions",
-          "ember-ribbon-core",
-          "ember-toolbar-core",
-          "ember-document-formats",
-          "ember-rich-text",
-          "ember-core"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
-      )
-    )
+  )
 
-// The add-ins of an application as beans (W1.3 of the add-ins' plan): the one module that knows a container. Its rows
-// differ: the JVM has the registry of `ember-addin`, Scala.js also the add-ins of `ember-browser-addin` with their
-// views, so each row has its own boundary instead of `crossRows`.
+// The add-ins of an application as beans (W1.3 of the add-ins' plan): the one module that knows a container.
 lazy val emberAddinCdi = projectMatrix
   .in(file("ember-addin-cdi"))
   .withId("ember-addin-cdi")
-  .dependsOn(emberCore, emberJson, emberAddin)
+  .dependsOn(emberCore, emberJson, emberAddin, emberBrowserAddin)
   .enablePlugins(ScalaEeCdiPlugin)
   .settings(
     name        := "scala-ee-ui-ember-addin-cdi",
@@ -2844,142 +2848,123 @@ lazy val emberAddinCdi = projectMatrix
     reflectionScope               := ReflectionScope.Annotated,
     ReflectTest / reflectionScope := ReflectionScope.Annotated,
     libraryDependencies ++= Seq(
-      "com.anjunar" %% "scala-ee-cdi-api"     % scalaEeUiV,
+      "com.anjunar" %% "scala-ee-cdi-api"     % scalaEeCdiV,
       // The suites start a container.
-      "com.anjunar" %% "scala-ee-cdi-runtime" % scalaEeUiV % Test
+      "com.anjunar" %% "scala-ee-cdi-runtime" % scalaEeCdiV % Test
     )
   )
   .settings(testSettings)
+  .settings(uiCoreSettings)
   .settings(publishSettings)
-  .defaultAxes(scalaJsFirst*)
-  .jsPlatform(
-    scalaVersions = Seq(scalaV),
-    axisValues = Nil,
-    configure = (_: Project)
-      .dependsOn(emberBrowserAddin)
-      .settings(commonJsSettings ++ domSettings ++ uiCoreSettings ++ platformSources("js"))
-      .settings(
-        boundarySettings(
-          allowedProjects = Seq("ember-core", "ember-json", "ember-addin", "ember-browser-addin"),
-          forbiddenImports = Seq("org.scalajs.dom", "ember.editor.documentcontrol"),
-          allowedModules = uiModules
-        )
-      )
-  )
-  .jvmPlatform(
-    scalaVersions = Seq(scalaV),
-    settings = platformSources("jvm") ++ boundarySettings(
-      allowedProjects = Seq("ember-coreJVM", "ember-jsonJVM", "ember-addinJVM"),
-      forbiddenImports = forbiddenJfxImports ++ forbiddenUpwardImports ++ crossForbiddenImports :+ "scala.scalajs",
-      forbiddenModules = forbiddenArtifacts ++ crossForbiddenModules ++ Seq("scalajs-dom", "org.scala-js:")
+  .pipe(
+    viewRows(
+      allowedProjects = Seq("ember-core", "ember-json", "ember-addin", "ember-browser-addin"),
+      forbiddenImports = Seq("org.scalajs.dom", "ember.editor.documentcontrol"),
+      allowedModules = uiModules
     )
   )
 
 // RB3: the ribbon in the browser (docs/RIBBON-PLAN.md, section 13): the renderer of `ember-ribbon-core`'s model in
 // the place of the document editor's toolbar. The document control does not know it: an application that wants a
 // ribbon names `EditorRibbon.addition`, and one that does not links none of it.
-lazy val emberRibbon =
-  Project(id = "ember-ribbon", base = file("ember-ribbon"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberDocumentControl,
-      emberRibbonCoreJS,
-      emberActionsJS,
-      emberToolbarCoreJS,
-      emberBrowserJS,
-      emberInputJS,
-      emberCoreJS
-    )
-    .settings(
-      name        := "scala-ee-ui-ember-ribbon",
-      moduleName  := "scala-ee-ui-ember-ribbon",
-      description := "The ribbon of Ember's document editor in the browser: tabs, groups that shrink by the width, popups, key tips."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    // The stylesheet is a file of the jar and a string of the code; the file is the source of both.
-    .settings(
-      Compile / sourceGenerators += Def.task {
-        StylesheetText.generate(
-          css = (Compile / resourceDirectory).value / "ember-ribbon.css",
-          target = (Compile / sourceManaged).value,
-          in = "ribbon",
-          name = "RibbonCss"
-        )
-      }.taskValue
-    )
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-ribbon-core",
-          "ember-toolbar-core",
-          "ember-actions",
-          "ember-document-control",
-          "ember-browser",
-          "ember-input",
-          "ember-ui"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
+lazy val emberRibbon = projectMatrix
+  .in(file("ember-ribbon"))
+  .withId("ember-ribbon")
+  .dependsOn(
+    emberDocumentControl,
+    emberRibbonCore,
+    emberActions,
+    emberToolbarCore,
+    emberBrowser,
+    emberInput,
+    emberCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-ribbon",
+    moduleName  := "scala-ee-ui-ember-ribbon",
+    description := "The ribbon of Ember's document editor in the browser: tabs, groups that shrink by the width, popups, key tips."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  // The stylesheet is a file of the jar and a string of the code; the file is the source of both.
+  .settings(
+    Compile / sourceGenerators += Def.task {
+      StylesheetText.generate(
+        css = projectMatrixBaseDirectory.value / "src" / "main" / "resources" / "ember-ribbon.css",
+        target = (Compile / sourceManaged).value,
+        in = "ribbon",
+        name = "RibbonCss"
       )
+    }.taskValue
+  )
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-ribbon-core",
+        "ember-toolbar-core",
+        "ember-actions",
+        "ember-document-control",
+        "ember-browser",
+        "ember-input",
+        "ember-ui"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
+  )
 
 // The inspector: a pane beside the document with everything there is to set about the selection, drawn over
 // `ember-actions`' model of it. The document control does not know it: an application names `BrowserInspector` among
 // the editor's additions, and one that does not links none of it.
-lazy val emberBrowserInspector =
-  Project(id = "ember-browser-inspector", base = file("ember-browser-inspector"))
-    .enablePlugins(ScalaJSPlugin)
-    .dependsOn(
-      emberDocumentControl,
-      emberRibbonCoreJS,
-      emberActionsJS,
-      emberToolbarCoreJS,
-      emberBrowserJS,
-      emberInputJS,
-      emberCoreJS
-    )
-    .settings(
-      name        := "scala-ee-ui-ember-browser-inspector",
-      moduleName  := "scala-ee-ui-ember-browser-inspector",
-      description := "The inspector of Ember's document editor in the browser: the fields and commands of what is selected, beside the document or as a sheet from below."
-    )
-    .settings(testSettings)
-    .settings(domSettings)
-    .settings(commonJsSettings)
-    .settings(publishSettings)
-    .settings(uiCoreSettings)
-    // As the ribbon's: the file is the source of the string.
-    .settings(
-      Compile / sourceGenerators += Def.task {
-        StylesheetText.generate(
-          css = (Compile / resourceDirectory).value / "ember-inspector.css",
-          target = (Compile / sourceManaged).value,
-          in = "browserinspector",
-          name = "InspectorCss"
-        )
-      }.taskValue
-    )
-    .settings(
-      boundarySettings(
-        allowedProjects = Seq(
-          "ember-core",
-          "ember-ribbon-core",
-          "ember-toolbar-core",
-          "ember-actions",
-          "ember-document-control",
-          "ember-browser",
-          "ember-input",
-          "ember-ui"
-        ),
-        forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
-        allowedModules = uiModules
+lazy val emberBrowserInspector = projectMatrix
+  .in(file("ember-browser-inspector"))
+  .withId("ember-browser-inspector")
+  .dependsOn(
+    emberDocumentControl,
+    emberRibbonCore,
+    emberActions,
+    emberToolbarCore,
+    emberBrowser,
+    emberInput,
+    emberCore
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-browser-inspector",
+    moduleName  := "scala-ee-ui-ember-browser-inspector",
+    description := "The inspector of Ember's document editor in the browser: the fields and commands of what is selected, beside the document or as a sheet from below."
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  // As the ribbon's: the file is the source of the string.
+  .settings(
+    Compile / sourceGenerators += Def.task {
+      StylesheetText.generate(
+        css = projectMatrixBaseDirectory.value / "src" / "main" / "resources" / "ember-inspector.css",
+        target = (Compile / sourceManaged).value,
+        in = "browserinspector",
+        name = "InspectorCss"
       )
+    }.taskValue
+  )
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-ribbon-core",
+        "ember-toolbar-core",
+        "ember-actions",
+        "ember-document-control",
+        "ember-browser",
+        "ember-input",
+        "ember-ui"
+      ),
+      forbiddenImports = Seq("ember.editor.forms", "ember.editor.control", "ui.forms", "ui.viewport"),
+      allowedModules = uiModules
     )
+  )
 
 // Optional command UI. Native dialogs use ui-core; no forms service or viewport runtime.
 lazy val emberToolbar = projectMatrix
@@ -3085,10 +3070,10 @@ lazy val emberIntegration =
   Project(id = "ember-integration", base = file("ember-integration"))
     .enablePlugins(ScalaJSPlugin)
     .dependsOn(
-      emberDocument,
-      emberDocumentControl,
+      emberDocumentJS,
+      emberDocumentControlJS,
       emberClipboardJS,
-      emberPage,
+      emberPageJS,
       emberPageActionsJS,
       emberCoreJS,
       emberRichTextJS,
@@ -3108,22 +3093,22 @@ lazy val emberIntegration =
       emberOdtJS,
       emberReviewJS,
       emberReviewActionsJS,
-      emberBrowserReview,
-      emberRibbon,
+      emberBrowserReviewJS,
+      emberRibbonJS,
       emberIconsJS,
       // The ribbon's fixture has every addition of the demos (WL10's among them).
       emberAutocorrectJS,
       emberTemplatesJS,
       // The handles of pictures and tables (WL11).
-      emberBrowserHandles,
+      emberBrowserHandlesJS,
       // The inspector beside the document.
-      emberBrowserInspector,
+      emberBrowserInspectorJS,
       // Add-ins and their parts as components.
       emberAddinJS,
-      emberBrowserAddin,
+      emberBrowserAddinJS,
       // A page's regions.
       emberSdtJS,
-      emberBrowserSdt,
+      emberBrowserSdtJS,
       // A document as a web page, and its Layout tab.
       emberWebJS,
       emberWebActionsJS
@@ -3251,17 +3236,17 @@ lazy val emberDemo =
       emberCodeHighlightingJS,
       emberTableJS,
       // The Word editor's page (D-WL123), with the review (WL8).
-      emberDocumentControl,
-      emberPage,
+      emberDocumentControlJS,
+      emberPageJS,
       emberPageActionsJS,
       emberReviewJS,
       emberReviewActionsJS,
-      emberBrowserReview,
+      emberBrowserReviewJS,
       // The handles of pictures and tables (WL11), and the inspector beside the document.
-      emberBrowserHandles,
-      emberBrowserInspector,
+      emberBrowserHandlesJS,
+      emberBrowserInspectorJS,
       // The ribbon over the Word page, with a File tab that opens and saves DOCX (docs/RIBBON-PLAN.md, 6.5).
-      emberRibbon,
+      emberRibbonJS,
       emberIconsJS,
       emberDocxJS,
       // Autocorrect and its options (WL10).
@@ -3270,7 +3255,7 @@ lazy val emberDemo =
       emberTemplatesJS,
       // An example add-in on the Word page.
       emberAddinJS,
-      emberBrowserAddin
+      emberBrowserAddinJS
     )
     .settings(
       name                                 := "scala-ee-ui-ember-demo",
@@ -3368,7 +3353,7 @@ def editorProfile(profile: String): Project =
 lazy val editorDisplayProfile =
   Project(id = "ember-profile-display", base = file("benchmarks/profiles/display"))
     .enablePlugins(ScalaJSPlugin)
-    .dependsOn(emberDocument, emberSectionJS, emberNoteJS, emberFieldJS)
+    .dependsOn(emberDocumentJS, emberSectionJS, emberNoteJS, emberFieldJS)
     .settings(commonJsSettings)
     .settings(uiCoreSettings)
     .settings(domSettings)
@@ -3384,14 +3369,14 @@ lazy val editorDocumentProfile =
   Project(id = "ember-profile-document", base = file("benchmarks/profiles/document"))
     .enablePlugins(ScalaJSPlugin)
     .dependsOn(
-      emberDocument,
+      emberDocumentJS,
       emberSectionJS,
       emberNoteJS,
       emberFieldJS,
-      emberDocumentControl,
-      emberRibbon,
-      emberBrowserHandles,
-      emberBrowserReview,
+      emberDocumentControlJS,
+      emberRibbonJS,
+      emberBrowserHandlesJS,
+      emberBrowserReviewJS,
       emberDocxJS
     )
     .settings(commonJsSettings)
@@ -4251,15 +4236,6 @@ lazy val root = Project(id = "ember-root", base = file("."))
       editorStandardProfile,
       editorDisplayProfile,
       editorDocumentProfile,
-      emberDocument,
-      emberDocumentControl,
-      emberBrowserReview,
-      emberBrowserHandles,
-      emberBrowserInspector,
-      emberBrowserAddin,
-      emberBrowserSdt,
-      emberRibbon,
-      emberPage,
       emberIntegration,
       emberDemo
     ) ++ fxModules.map(m => m: ProjectReference))*

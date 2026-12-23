@@ -11,15 +11,17 @@ import ember.editor.toolbar.{IconSet, IconShape}
   */
 object EmberIcons extends IconSet:
 
-  // Made once per name: a renderer asks for the same few again and again.
+  // Made once per name: a renderer asks for the same few again and again, on a server several at once.
   private val shapes = scala.collection.mutable.HashMap.empty[String, Option[IconShape]]
 
   def shape(name: String): Option[IconShape] =
-    shapes.getOrElseUpdate(
-      name,
-      EmberIconPaths.paths
-        .get(name)
-        .map(new IconShape(_, EmberIconPaths.MinX, EmberIconPaths.MinY, EmberIconPaths.Size))
+    shapes.synchronized(
+      shapes.getOrElseUpdate(
+        name,
+        EmberIconPaths.paths
+          .get(name)
+          .map(new IconShape(_, EmberIconPaths.MinX, EmberIconPaths.MinY, EmberIconPaths.Size))
+      )
     )
 
   /** The names of the set, in order. */
