@@ -194,8 +194,8 @@ object SequenceIndex extends DerivedIndex[SequenceValue]:
 /** Where the views find the numbers of the sequences, as [[NoteLabels]] finds the notes'. */
 final class SequenceLabels:
 
-  @volatile private var followed: Vector[EditorSession]                 = Vector.empty
-  @volatile private var computed: Option[(DocumentRead, SequenceValue)] = None
+  @volatile private var followed: Vector[EditorSession] = Vector.empty
+  private val computed                                  = DocumentAnswers[SequenceValue]()
 
   def follow(session: EditorSession): Unit = synchronized {
     if !followed.contains(session) then followed = followed :+ session
@@ -210,14 +210,7 @@ final class SequenceLabels:
       .filter(_.document eq document)
       .flatMap(_.state.fields.get(SequenceIndex))
       .nextOption()
-      .getOrElse(
-        computed match
-          case Some((known, value)) if known eq document => value
-          case _                                         =>
-            val value = SequenceIndex.compute(document)
-            computed = Some(document -> value)
-            value
-      )
+      .getOrElse(computed.of(document)(SequenceIndex.compute(document)))
 
 object SequenceLabels:
 

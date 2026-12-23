@@ -93,23 +93,16 @@ final case class Section(
   */
 object Sections:
 
-  // The last answer and the document it was read from: the toolbar, the ruler, the status bar and
-  // the page views ask about one document after each change, and are answered once (WL5.6). A
-  // document never changes, so the same one has the same sections.
-  @volatile private var last: (DocumentRead, Vector[Section]) | Null = null
+  // The toolbar, the ruler, the status bar and the page views ask about one document after each
+  // change, and are answered once (WL5.6).
+  private val answers = DocumentAnswers[Vector[Section]]()
 
   /** The sections of the body, the first always among them. */
-  def of(document: DocumentRead): Vector[Section] =
-    val known = last
-    if known != null && (known._1 eq document) then known._2
-    else
-      val read = this.read(document)
-      last = (document, read)
-      read
+  def of(document: DocumentRead): Vector[Section] = answers.of(document)(read(document))
 
   // The sections of a document that [[SectionIndex]] carried over from the one before.
   private[section] def remember(document: DocumentRead, sections: Vector[Section]): Unit =
-    last = (document, sections)
+    answers.keep(document, sections)
 
   // The sections read from the document itself, past every cache: what the tests hold the index to.
   private[section] def read(document: DocumentRead): Vector[Section] =

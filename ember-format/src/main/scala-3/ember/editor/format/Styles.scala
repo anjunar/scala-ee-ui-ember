@@ -348,26 +348,27 @@ object StyleSheet:
       styles: Vector[StyleNode] = Vector.empty
   ): StyleSheet = new StyleSheet(defaults, styles)
 
-  // The last sheet read, with the nodes it was read from: an edit of the body keeps them, and the
-  // same sheet comes back, its index of styles made once (WL5.6).
-  @volatile private var lastRead
-      : (DocumentRead, StyleSheetNode, Vector[StyleNode], StyleSheet) | Null =
-    null
+  // A sheet as it was read, with the nodes it was read from.
+  private final case class Read(node: StyleSheetNode, styles: Vector[StyleNode], sheet: StyleSheet)
+
+  // An edit of the body keeps the nodes of the sheet, and the same sheet comes back, its index of
+  // styles made once (WL5.6).
+  private val sheets = DocumentAnswers[Option[Read]]()
 
   /** The style sheet in a document's head, or [[empty]] without one. */
   def of(document: DocumentRead): StyleSheet =
-    val known = lastRead
-    if known != null && (known._1 eq document) then known._4
-    else
-      nodeOf(document).fold(empty) { sheet =>
-        val styles =
-          sheet.children.flatMap(document.node).collect { case style: StyleNode => style }
-        val same = known != null && (known._2 eq sheet) && known._3.length == styles.length &&
-          known._3.lazyZip(styles).forall(_ eq _)
-        val read = if same then known._4 else StyleSheet(sheet.defaults, styles)
-        lastRead = (document, sheet, styles, read)
-        read
-      }
+    sheets.of(document)(read(document, sheets.latest.flatten)).fold(empty)(_.sheet)
+
+  private def read(document: DocumentRead, before: Option[Read]): Option[Read] =
+    nodeOf(document).map { node =>
+      val styles = node.children.flatMap(document.node).collect { case style: StyleNode => style }
+      before
+        .filter(known => (known.node eq node) && sameNodes(known.styles, styles))
+        .getOrElse(Read(node, styles, StyleSheet(node.defaults, styles)))
+    }
+
+  private def sameNodes(before: Vector[StyleNode], after: Vector[StyleNode]): Boolean =
+    before.length == after.length && before.lazyZip(after).forall(_ eq _)
 
   /** The style sheet node of a document's head. */
   def nodeOf(document: DocumentRead): Option[StyleSheetNode] =

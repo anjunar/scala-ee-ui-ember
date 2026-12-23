@@ -170,8 +170,8 @@ object NoteIndex extends DerivedIndex[NoteValue]:
   */
 final class NoteLabels:
 
-  @volatile private var followed: Vector[EditorSession]             = Vector.empty
-  @volatile private var computed: Option[(DocumentRead, NoteValue)] = None
+  @volatile private var followed: Vector[EditorSession] = Vector.empty
+  private val computed                                  = DocumentAnswers[NoteValue]()
 
   /** Reads the numbers of this session's documents from its index. */
   def follow(session: EditorSession): Unit = synchronized {
@@ -189,14 +189,7 @@ final class NoteLabels:
       .filter(_.document eq document)
       .flatMap(_.state.fields.get(NoteIndex))
       .nextOption()
-      .getOrElse(
-        computed match
-          case Some((known, value)) if known eq document => value
-          case _                                         =>
-            val value = NoteIndex.compute(document)
-            computed = Some(document -> value)
-            value
-      )
+      .getOrElse(computed.of(document)(NoteIndex.compute(document)))
 
   /** The number a note of a document shows; `*` for a note the document does not number. */
   def labelOf(document: DocumentRead, note: NodeId): String =

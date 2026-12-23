@@ -66,18 +66,16 @@ object LineNumbering extends FormatPropertyType[LineNumbering]("ember.section.li
   /** Word's automatic distance from the text: a quarter of an inch. */
   val AutomaticDistance: Length = Length.emu(Length.PerInch / 4)
 
-  // The last answer and the document it was read from, as `Sections.of` keeps its own.
-  @volatile private var last: (DocumentRead, Vector[LineNumbering]) | Null = null
+  // The answers for the documents asked about last, as `Sections.of` keeps its own.
+  private val answers = DocumentAnswers[Vector[LineNumbering]]()
 
   /** The line numbers of each section of the body, in the order of [[Sections.of]]: a section that
     * says nothing of them has the section before's, the first section none.
     */
   def of(document: DocumentRead): Vector[LineNumbering] =
-    val known = last
-    if known != null && (known._1 eq document) then known._2
-    else
+    answers.of(document) {
       var current = LineNumbering.off
-      val read    = Sections.of(document).map { section =>
+      Sections.of(document).map { section =>
         val own = section.node.flatMap(document.node).flatMap {
           case marker: SectionNode     => marker.setup.get(LineNumbering)
           case first: FirstSectionNode => first.setup.get(LineNumbering)
@@ -86,8 +84,7 @@ object LineNumbering extends FormatPropertyType[LineNumbering]("ember.section.li
         own.foreach(value => current = value)
         current
       }
-      last = (document, read)
-      read
+    }
 
   /** Whether any section of the body numbers its lines. */
   def any(document: DocumentRead): Boolean = of(document).exists(_.on)
