@@ -1,5 +1,6 @@
 package ember.editor.markdown
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.util.matching.Regex
 import java.lang.{Integer as JavaInteger}
@@ -60,6 +61,9 @@ private[markdown] final class InlineParser(
 
   private val slots = mutable.ArrayBuffer.empty[InlineSlot]
 
+  // Wo im Absatz zuletzt etwas schliesst, je Schreibweise: gesucht wird das nur einmal.
+  private val lastClosings = mutable.Map.empty[String, Int]
+
   /** Parses one block's inline content.
     *
     * `content` is the block's accumulated text; `offsetOf` maps a position inside it back to an
@@ -76,6 +80,7 @@ private[markdown] final class InlineParser(
     delimiters = null
     brackets = null
     slots.clear()
+    lastClosings.clear()
 
     var running = true
     while running do
@@ -158,11 +163,14 @@ private[markdown] final class InlineParser(
     if pos < subject.length then subject.charAt(pos).toInt else -1
 
   private def matchAt(regex: Regex): Option[String] =
-    regex.findPrefixOf(subject.substring(math.min(pos, subject.length))) match
-      case Some(found) =>
-        pos += found.length
-        Some(found)
-      case None => None
+    // Ein Bereich und kein Teilstring: der kopierte je Aufruf den ganzen Rest des Absatzes.
+    val matcher = regex.pattern.matcher(subject)
+    matcher.region(math.min(pos, subject.length), subject.length)
+    if matcher.lookingAt() then
+      val found = matcher.group()
+      pos += found.length
+      Some(found)
+    else None
 
   private def spnl(): Boolean =
     matchAt(SpaceNewline): Unit
@@ -212,7 +220,7 @@ private[markdown] final class InlineParser(
     val hard = last.flatMap(slot => Option(slot.text)) match
       case Some(text) if text.literal.endsWith(" ") =>
         val isHard = text.literal.endsWith("  ")
-        text.literal = FinalSpaces.replaceFirstIn(text.literal, "")
+        text.literal = text.literal.substring(0, text.literal.lastIndexWhere(_ != ' ') + 1)
         if text.literal.isEmpty then last.foreach(_.removed = true)
         isHard
       case _ => false
@@ -304,11 +312,19 @@ private[markdown] final class InlineParser(
   /** A raw inline tag, kept as literal source (§18.1). */
   private def parseHtmlTag(): Boolean =
     val start = pos
-    matchAt(HtmlTag) match
-      case Some(found) =>
-        append(new InlineSlot(SlotKind.Html(found), start, pos)): Unit
-        true
-      case None => false
+    // Ein Absatz aus lauter `<!--` ohne ein `-->` wuerde sonst von jedem aus bis ans Ende gelesen.
+    val closing =
+      if subject.startsWith("<!--", pos) then "-->"
+      else if subject.startsWith("<![CDATA[", pos) then "]]>"
+      else if subject.startsWith("<?", pos) then "?>"
+      else ">"
+    if lastClosings.getOrElseUpdate(closing, subject.lastIndexOf(closing)) <= pos then false
+    else
+      matchAt(HtmlTag) match
+        case Some(found) =>
+          append(new InlineSlot(SlotKind.Html(found), start, pos)): Unit
+          true
+        case None => false
 
   /** A character reference. Numeric ones are complete; named ones come from the profile. */
   private def parseEntity(): Boolean =
@@ -495,14 +511,33 @@ private[markdown] final class InlineParser(
     * hand-written test does not.
     */
   private def locate(text: PendingText): Option[(mutable.ArrayBuffer[InlineSlot], Int)] =
+    // Ein Puffer ist nach `start` geordnet, und was in einem Knoten steht, beginnt nicht vor ihm.
+    @tailrec
+    def seek(
+        buffer: mutable.ArrayBuffer[InlineSlot]
+    ): Option[(mutable.ArrayBuffer[InlineSlot], Int)] =
+      var low  = 0
+      var high = buffer.length
+      while low < high do
+        val middle = (low + high) >>> 1
+        if buffer(middle).start <= text.start then low = middle + 1 else high = middle
+      var index = low - 1
+      while index > 0 && (buffer(index).text ne text) && buffer(index - 1).start == text.start do
+        index -= 1
+      if index < 0 then None
+      else if buffer(index).text eq text then Option.when(!buffer(index).removed)((buffer, index))
+      else seek(buffer(low - 1).children)
+
     def search(
         buffer: mutable.ArrayBuffer[InlineSlot]
     ): Option[(mutable.ArrayBuffer[InlineSlot], Int)] =
       val index = buffer.indexWhere(slot => (slot.text eq text) && !slot.removed)
+      // Die Suche waechst mit dem Absatz und geschieht je Paar einmal: das zahlt das Budget.
+      spend((if index < 0 then buffer.length else index) / 64): Unit
       if index >= 0 then Some((buffer, index))
       else buffer.iterator.map(slot => search(slot.children)).collectFirst { case Some(hit) => hit }
 
-    search(slots)
+    seek(slots).orElse(search(slots))
 
   private def markRemoved(text: PendingText): Unit =
     locate(text).foreach((buffer, index) => buffer(index).removed = true)
@@ -522,8 +557,12 @@ private[markdown] final class InlineParser(
         // Aus dem Puffer '''entfernen''', nicht markieren. `removed` heisst "gehoert nicht mehr
         // hierher", und dieselben Objekte stehen jetzt in `wrapper.children` -- eine Markierung
         // wuerde sie dort ebenso ausblenden, und `*foo*` ergaebe ein leeres `<em>`.
-        buffer.remove(from + 1, to - from - 1)
-        buffer.insert(from + 1, wrapper)
+        // Der neue Knoten nimmt den Platz des ersten ein: was dahinter steht, rueckt nur auf, wenn
+        // es mehrere waren.
+        if to - from > 1 then
+          buffer(from + 1) = wrapper
+          buffer.remove(from + 2, to - from - 2)
+        else buffer.insert(from + 1, wrapper)
 
       case _ => ()
 
@@ -668,6 +707,8 @@ private[markdown] final class InlineParser(
           else if c == '('.toInt then
             pos += 1
             openParens += 1
+            // Ein Ziel ist das nicht mehr, und die Suche ginge von jedem `[a](` aus bis ans Ende.
+            if openParens > MaxOpenParens then running = false
           else if c == ')'.toInt then
             if openParens < 1 then running = false
             else
@@ -765,40 +806,46 @@ private[markdown] final class InlineParser(
 
 private[markdown] object InlineParser:
 
-  // Die Muster der Vorlage. Wie im Blockparser unveraendert uebernommen und einzeln geprueft.
-  val Main: Regex             = raw"""[^\n`\[\]\\!<&*_'"]+""".r
-  val TicksHere: Regex        = raw"""`+""".r
-  val EntityHere: Regex       = raw"""(?i)&(?:#x[a-f0-9]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});""".r
-  val FinalSpaces: Regex      = raw""" *$$""".r
-  val InitialSpaces: Regex    = raw"""^ *""".r
-  val SpaceNewline: Regex     = raw""" *(?:\n *)?""".r
-  val SpaceAtEndOfLine: Regex = raw""" *(?:\n|$$)""".r
+  /** How many parentheses may be open in a destination without angle brackets. The specification
+    * leaves that to the parser and asks for three; `cmark` has the same number.
+    */
+  private val MaxOpenParens = 32
+
+  // Die Muster der Vorlage, einzeln geprueft. Wie im Blockparser ist possessiv, was eine Gruppe
+  // wiederholt, und jedes sagt mit `^`, dass es an der Stelle passen muss, an der der Parser steht.
+  val Main: Regex          = raw"""^[^\n`\[\]\\!<&*_'"]+""".r
+  val TicksHere: Regex     = raw"""^`+""".r
+  val EntityHere: Regex    = raw"""(?i)^&(?:#x[a-f0-9]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});""".r
+  val InitialSpaces: Regex = raw"""^ *""".r
+  val SpaceNewline: Regex  = raw"""^ *(?:\n *)?""".r
+  val SpaceAtEndOfLine: Regex = raw"""^ *(?:\n|$$)""".r
 
   val LinkTitle: Regex =
-    (raw"""(?:"(?:\\.|[^"\x00])*"|'(?:\\.|[^'\x00])*'|\((?:\\.|[^()\x00])*\))""").r
+    (raw"""^(?:"(?:[^"\\\x00]++|\\[^\x00])*+"|'(?:[^'\\\x00]++|\\[^\x00])*+'""" +
+      raw"""|\((?:[^()\\\x00]++|\\[^\x00])*+\))""").r
 
-  val LinkDestinationBraces: Regex = raw"""(?:<(?:[^<>\n\\\x00]|\\.)*>)""".r
+  val LinkDestinationBraces: Regex = raw"""^(?:<(?:[^<>\n\\\x00]++|\\.)*+>)""".r
 
   /** At most 1000 characters between the brackets, per the specification. `(?s)` because a label
     * may span lines.
     */
-  val LinkLabel: Regex = raw"""(?s)\[(?:[^\\\[\]]|\\.){0,1000}\]""".r
+  val LinkLabel: Regex = raw"""(?s)^\[(?:[^\\\[\]]|\\.){0,1000}+\]""".r
 
   val EmailAutolink: Regex =
-    (raw"""<([a-zA-Z0-9.!#$$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?""" +
-      raw"""(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>""").r
+    (raw"""^<([a-zA-Z0-9.!#$$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?""" +
+      raw"""(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*+)>""").r
 
-  val Autolink: Regex = raw"""(?i)<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>""".r
+  val Autolink: Regex = raw"""(?i)^<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>""".r
 
-  private val TagName        = raw"""[A-Za-z][A-Za-z0-9-]*"""
-  private val AttributeName  = raw"""[a-zA-Z_:][a-zA-Z0-9:._-]*"""
+  private val TagName        = raw"""[A-Za-z][A-Za-z0-9-]*+"""
+  private val AttributeName  = raw"""[a-zA-Z_:][a-zA-Z0-9:._-]*+"""
   private val AttributeValue =
-    raw"""(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*")"""
+    raw"""(?:[^"'=<>`\x00-\x20]++|'[^']*+'|"[^"]*+")"""
   private val Attribute =
-    raw"""(?:\s+$AttributeName(?:\s*=\s*$AttributeValue)?)"""
+    raw"""(?:\s++$AttributeName(?:\s*+=\s*+$AttributeValue)?+)"""
 
   val HtmlTag: Regex =
-    (raw"""(?:<$TagName$Attribute*\s*/?>""" +
+    (raw"""^(?:<$TagName$Attribute*+\s*+/?>""" +
       raw"""|</$TagName\s*>""" +
       raw"""|<!-->|<!--->|<!--[\s\S]*?-->""" +
       raw"""|<[?][\s\S]*?[?]>""" +

@@ -51,14 +51,15 @@ trait FieldsForm[S] extends PartForm[S]:
 
 object PartForm:
 
-  /** A form of plain fields, drawn as the editor's dialogs are.
+  /** A form of plain fields, drawn as the editor's dialogs are: a [[FieldsForm]], though the result
+    * type stays the one that 3.7 had.
     *
     * @param read
     *   the settings from the fields' values by key, as `DialogForm.submit` gets them
     */
   def fields[S](sections: FormSection*)(
       read: Map[String, String] => Either[PartProblem, S]
-  ): FieldsForm[S] =
+  ): PartForm[S] =
     val (plain, understood) = (sections.toVector, read)
     new FieldsForm[S]:
 
@@ -84,7 +85,7 @@ object PartForm:
     */
   def loading[A, S](before: S)(offered: => Future[A])(sections: A => Vector[FormSection])(
       read: Map[String, String] => Either[PartProblem, S]
-  )(using ExecutionContext): FieldsForm[S] =
+  )(using ExecutionContext): PartForm[S] =
     val (made, understood) = (sections, read)
     new FieldsForm[S]:
 

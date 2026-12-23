@@ -16,6 +16,10 @@ import com.anjunar.scalaee.ui.html.ElementComponent
   * It deliberately creates UI nodes instead of injecting an HTML string. Text is therefore escaped
   * by the normal renderer and Markdown cannot smuggle executable markup into SSR output. It covers
   * the complete public Markdown contract documented by the editor module.
+  *
+  * A visitor may have written the text to see whether the page survives it. So the work grows with
+  * its length and not faster, and what is nested deeper than anybody means is shown as it is
+  * written.
   */
 private[control] final class MarkdownRenderer(
     source: String,
@@ -25,18 +29,18 @@ private[control] final class MarkdownRenderer(
     render(this) {
       given MediaUrlPolicy = policy
       MarkdownRenderer
-        .parseBlocks(MarkdownImages.expandReferences(source))
+        .parseBlocks(MarkdownImages.expandReferences(source), depth = 0)
         .foreach(MarkdownRenderer.renderBlock)
     }
 }
 
 private object MarkdownRenderer {
   private sealed trait Block
-  private final case class Heading(level: Int, value: String)              extends Block
-  private final case class Paragraph(value: String)                        extends Block
-  private final case class Quote(blocks: Seq[Block])                       extends Block
-  private final case class ListBlock(ordered: Boolean, items: Seq[String]) extends Block
-  private final case class CodeBlock(language: String, value: String)      extends Block
+  private final case class Heading(level: Int, value: String)                extends Block
+  private final case class Paragraph(value: String)                          extends Block
+  private final case class Quote(blocks: Seq[Block])                         extends Block
+  private final case class ListBlock(ordered: Boolean, items: Seq[ListItem]) extends Block
+  private final case class CodeBlock(language: String, value: String)        extends Block
   private final case class TableBlock(
       header: Seq[String],
       alignments: Seq[Option[String]],
@@ -44,16 +48,21 @@ private object MarkdownRenderer {
   ) extends Block
   private case object HorizontalRule extends Block
 
+  /** An entry of a list, and what stands under it: another list, more text. */
+  private final case class ListItem(value: String, blocks: Seq[Block])
+
   private final class Element(tag: String) extends ElementComponent {
     override val tagName: String = tag
   }
 
-  private val headingPattern: Regex        = "^ {0,3}(#{1,6})[ \\t]+(.+?)\\s*#*\\s*$".r
-  private val unorderedPattern: Regex      = "^\\s*[-+*][ \\t]+(.+)$".r
-  private val orderedPattern: Regex        = "^\\s*\\d+[.)][ \\t]+(.+)$".r
-  private val fencePattern: Regex          = "^\\s*(`{3,})([A-Za-z0-9_+.-]*)\\s*$".r
-  private val horizontalRulePattern: Regex = "^\\s{0,3}((\\*\\s*){3,}|(-\\s*){3,}|(_\\s*){3,})$".r
-  private val tableSeparatorCell: Regex    = "^:?-{3,}:?$".r
+  /** How deep lists and quotes may be in each other. */
+  private val MaxDepth = 32
+
+  private val headingPattern: Regex     = "^ {0,3}(#{1,6})[ \\t]+(\\S.*)$".r
+  private val unorderedPattern: Regex   = "^\\s*[-+*][ \\t]+(.+)$".r
+  private val orderedPattern: Regex     = "^\\s*\\d+[.)][ \\t]+(.+)$".r
+  private val fencePattern: Regex       = "^\\s*(`{3,})([A-Za-z0-9_+.-]*)\\s*$".r
+  private val tableSeparatorCell: Regex = "^:?-{3,}:?$".r
 
   /** `left`/`center`/`right` from a separator cell's colons, or `None` for plain `---`. */
   private def alignmentOf(separator: String): Option[String] = {
@@ -66,23 +75,29 @@ private object MarkdownRenderer {
     }
   }
 
-  private val inlineTokens: Seq[(String, Regex)] = Seq(
-    "image"               -> MarkdownImages.regex,
-    "link"                -> "\\[([^\\]]+)\\]\\(([^) ]+)(?:\\s+\"[^\"]*\")?\\)".r,
-    "code"                -> "`([^`\\n]+)`".r,
-    "strong-star"         -> "\\*\\*(.+?)\\*\\*".r,
-    "strong-underscore"   -> "__(.+?)__".r,
-    "strike"              -> "~~(.+?)~~".r,
-    "highlight"           -> "==(.+?)==".r,
-    "underline"           -> "\\+\\+(.+?)\\+\\+".r,
-    "emphasis-star"       -> "\\*([^*\\n]+)\\*".r,
-    "emphasis-underscore" -> "_([^_\\n]+)_".r
-  )
+  /** What can stand in a line, tried in this order at every character. The first is a character
+    * that means itself. Each is found or given up before the next of its kind could begin.
+    */
+  private val inline: Regex = Seq(
+    """\\([!-/:-@\[-`{-~])""",
+    MarkdownImages.pattern,
+    s"""\\[((?:[^\\[\\]\\\\]++|\\\\.)++)\\]\\((${MarkdownImages.destination})(?:\\s++${MarkdownImages.title})?\\)""",
+    "`([^`\\n]+)`",
+    """\*\*(.+?)\*\*""",
+    "__(.+?)__",
+    "~~(.+?)~~",
+    "==(.+?)==",
+    """\+\+(.+?)\+\+""",
+    """\*([^*\n]+)\*""",
+    "_([^_\\n]+)_"
+  ).mkString("|").r
 
   private def element(tag: String)(body: Element ?=> Unit = {})(using AbstractComponent): Element =
     DslLayer.child(new Element(tag))(body)
 
-  private def parseBlocks(markdown: String): Seq[Block] = {
+  private def parseBlocks(markdown: String, depth: Int): Seq[Block] = if (depth > MaxDepth)
+    Seq(Paragraph(markdown.trim))
+  else {
     val lines = Option(markdown)
       .getOrElse("")
       .replace("\r\n", "\n")
@@ -109,7 +124,7 @@ private object MarkdownRenderer {
             result += CodeBlock(language, content.mkString("\n"))
 
           case headingPattern(markers, value) =>
-            result += Heading(markers.length, value)
+            result += Heading(markers.length, withoutClosing(value))
             index += 1
 
           case value if isHorizontalRule(value) =>
@@ -122,35 +137,17 @@ private object MarkdownRenderer {
               quoted += lines(index).trim.stripPrefix(">").stripPrefix(" ")
               index += 1
             }
-            result += Quote(parseBlocks(quoted.mkString("\n")))
+            result += Quote(parseBlocks(quoted.mkString("\n"), depth + 1))
 
           case unorderedPattern(_) =>
-            val items = mutable.ArrayBuffer.empty[String]
-            while (index < lines.length) {
-              lines(index) match {
-                case unorderedPattern(item) =>
-                  items += item
-                  index += 1
-                case _ =>
-                  result += ListBlock(ordered = false, items.toSeq)
-                  return result.toSeq ++ parseBlocks(lines.drop(index).mkString("\n"))
-              }
-            }
-            result += ListBlock(ordered = false, items.toSeq)
+            val (list, next) = parseList(lines, index, ordered = false, depth)
+            result += list
+            index = next
 
           case orderedPattern(_) =>
-            val items = mutable.ArrayBuffer.empty[String]
-            while (index < lines.length) {
-              lines(index) match {
-                case orderedPattern(item) =>
-                  items += item
-                  index += 1
-                case _ =>
-                  result += ListBlock(ordered = true, items.toSeq)
-                  return result.toSeq ++ parseBlocks(lines.drop(index).mkString("\n"))
-              }
-            }
-            result += ListBlock(ordered = true, items.toSeq)
+            val (list, next) = parseList(lines, index, ordered = true, depth)
+            result += list
+            index = next
 
           case _ if isTableStart(lines, index) =>
             val header     = splitTableRow(lines(index))
@@ -181,6 +178,52 @@ private object MarkdownRenderer {
     result.toSeq
   }
 
+  /** The list that begins at `start`, and the line behind it. What is written further in than its
+    * entries belongs to the entry above; an empty line within the list is none of its own.
+    */
+  private def parseList(
+      lines: IndexedSeq[String],
+      start: Int,
+      ordered: Boolean,
+      depth: Int
+  ): (Block, Int) = {
+    val marker                = if (ordered) orderedPattern else unorderedPattern
+    val margin                = indentation(lines(start)) + 2
+    def isBelow(line: String) = indentation(line) >= margin
+    val items                 = mutable.ArrayBuffer.empty[ListItem]
+    var index                 = start
+    var isOpen                = true
+    while (isOpen) {
+      val marker(value) = lines(index): @unchecked
+      index += 1
+      val below = mutable.ArrayBuffer.empty[String]
+      var next  = nextText(lines, index)
+      while (next < lines.length && isBelow(lines(next))) {
+        below ++= lines.slice(index, next + 1)
+        index = next + 1
+        next = nextText(lines, index)
+      }
+      val inner = below.filter(_.trim.nonEmpty).map(indentation).minOption.getOrElse(0)
+      items += ListItem(value, parseBlocks(below.map(outdent(_, inner)).mkString("\n"), depth + 1))
+      isOpen = next < lines.length && marker.matches(lines(next)) && !isHorizontalRule(lines(next))
+      if (isOpen) index = next
+    }
+    (ListBlock(ordered, items.toSeq), index)
+  }
+
+  private def nextText(lines: IndexedSeq[String], from: Int): Int = {
+    val next = lines.indexWhere(_.trim.nonEmpty, from)
+    if (next < 0) lines.length else next
+  }
+
+  private def indentation(line: String): Int =
+    line.takeWhile(_.isWhitespace).map(char => if (char == '\t') 4 else 1).sum
+
+  private def outdent(line: String, by: Int): String = {
+    val left = indentation(line)
+    if (left < by) "" else " " * (left - by) + line.dropWhile(_.isWhitespace)
+  }
+
   private def startsBlock(lines: IndexedSeq[String], index: Int): Boolean = {
     val line = lines(index)
     line match {
@@ -192,8 +235,18 @@ private object MarkdownRenderer {
     }
   }
 
-  private def isHorizontalRule(line: String): Boolean =
-    horizontalRulePattern.matches(line)
+  private def isHorizontalRule(line: String): Boolean = {
+    val marks = line.filterNot(_.isWhitespace)
+    marks.length >= 3 && "*-_".contains(marks.head) && marks.forall(_ == marks.head) &&
+    indentation(line) <= 3
+  }
+
+  /** A heading without the `#` that may close it, as `## Heading ##`. */
+  private def withoutClosing(heading: String): String = {
+    val value = heading.reverse.dropWhile(_.isWhitespace)
+    val text  = value.dropWhile(_ == '#')
+    (if (text.headOption.forall(_.isWhitespace)) text.dropWhile(_.isWhitespace) else value).reverse
+  }
 
   private def isTableStart(lines: IndexedSeq[String], index: Int): Boolean =
     index + 1 < lines.length && lines(index).contains("|") && {
@@ -247,7 +300,8 @@ private object MarkdownRenderer {
           items.foreach { item =>
             element("li") {
               classes = Seq(EditorStyles.listItem)
-              renderInline(item)
+              renderInline(item.value)
+              item.blocks.foreach(renderBlock)
             }
           }
         }
@@ -288,45 +342,50 @@ private object MarkdownRenderer {
     }
 
   private def renderInline(value: String)(using AbstractComponent, MediaUrlPolicy): Unit = {
-    var remaining = value
-    while (remaining.nonEmpty) {
-      val next = inlineTokens
-        .flatMap { case (kind, pattern) => pattern.findFirstMatchIn(remaining).map(kind -> _) }
-        .minByOption { case (_, matched) => matched.start }
+    val plain         = new StringBuilder
+    def flush(): Unit = if (plain.nonEmpty) {
+      text(plain.result()) {}
+      plain.clear()
+    }
+    def mark(tag: String, inner: String): Unit = element(tag) { renderInline(inner) }
 
-      next match {
-        case None =>
-          text(remaining) {}
-          remaining = ""
-        case Some((kind, matched)) =>
-          if (matched.start > 0) text(remaining.substring(0, matched.start)) {}
-          kind match {
-            case "image" =>
-              MarkdownImages.parse(matched.matched, summon[MediaUrlPolicy]).foreach { image =>
-                element("img") {
-                  setAttribute("src", image.src)
-                  setAttribute("alt", image.alt)
-                  image.title.foreach(setAttribute("title", _))
-                  image.widthPx.foreach(value => setAttribute("width", value.toString))
-                }
+    var index = 0
+    inline.findAllMatchIn(value).foreach { matched =>
+      plain ++= value.substring(index, matched.start)
+      index = matched.end
+      def group(number: Int): Option[String] = Option(matched.group(number))
+      group(1) match {
+        case Some(character) => plain ++= character
+        case None            =>
+          flush()
+          if (group(3).nonEmpty)
+            MarkdownImages.parse(matched.matched, summon[MediaUrlPolicy]).foreach { image =>
+              element("img") {
+                setAttribute("src", image.src)
+                setAttribute("alt", image.alt)
+                image.title.foreach(setAttribute("title", _))
+                image.widthPx.foreach(value => setAttribute("width", value.toString))
               }
-            case "link" =>
-              element("a") {
-                setAttribute("href", MarkdownSecurity.safeLinkUrl(matched.group(2)))
-                renderInline(matched.group(1))
-              }
-            case "code" => element("code") { text(matched.group(1)) {} }
-            case "strong-star" | "strong-underscore" =>
-              element("strong") { renderInline(matched.group(1)) }
-            case "strike"    => element("s") { renderInline(matched.group(1)) }
-            case "highlight" => element("mark") { renderInline(matched.group(1)) }
-            case "underline" => element("u") { renderInline(matched.group(1)) }
-            case "emphasis-star" | "emphasis-underscore" =>
-              element("em") { renderInline(matched.group(1)) }
+            }
+          group(6).foreach { inner =>
+            element("a") {
+              setAttribute(
+                "href",
+                MarkdownSecurity.safeLinkUrl(MarkdownImages.address(matched.group(7)))
+              )
+              renderInline(inner)
+            }
           }
-          remaining = remaining.substring(matched.end)
+          group(9).foreach(code => element("code") { text(code) {} })
+          group(10).orElse(group(11)).foreach(mark("strong", _))
+          group(12).foreach(mark("s", _))
+          group(13).foreach(mark("mark", _))
+          group(14).foreach(mark("u", _))
+          group(15).orElse(group(16)).foreach(mark("em", _))
       }
     }
+    plain ++= value.substring(index)
+    flush()
   }
 
 }

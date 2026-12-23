@@ -33,8 +33,9 @@ npm run verify
 | `test:server` | The module loads in a server process without touching `window` or `document` — a prerequisite for SSR. |
 | `test:browser` | The full chain, in three real engines. |
 
-The link makes two programs: the harness's, and that of the editor as an island
-([`ember-island-client`](../ember-island-client/README.md)), which the page `/island` loads as an application does.
+The link makes three programs: the harness's, and those of the two editors as islands
+([`ember-island-client`](../ember-island-client/README.md), [`ember-control-client`](../ember-control-client/README.md)),
+which the pages `/island` and `/markdown` load as an application does.
 
 Both abort loudly without a prior link, rather than running against a stale build. **The link must
 be `fullLinkJS`.** The server reads from `target/ember-browser-tests/`; `fastLinkJS` writes to
@@ -75,6 +76,7 @@ CI runs under Linux against the bundled build, which stays the canonical target 
 | `toolbar-a11y.spec.mjs` | Toolbar/dialog accessibility: mouse, keyboard, focus management, Forced Colors, Reduced Motion. |
 | `nojs-form.spec.mjs` / `source-form.spec.mjs` | The form field with JavaScript disabled, and in source mode. |
 | `island.spec.mjs` | The big editor as an island ([docs/ISLAND.md](../docs/ISLAND.md)) at `/island`: the page and the program in its element know nothing of each other but the element. Parts as the page shows them, what an author writes, settings in the inspector and in a window of the page's, the catalogue, the page's own commands and sections, orders of the page, merge fields, pictures, an editor made again where it was, a page that may only be read, the site's colours, an author who only writes. |
+| `markdown-island.spec.mjs` | The Markdown control as an island ([docs/MARKDOWN-ISLAND.md](../docs/MARKDOWN-ISLAND.md)) at `/markdown`: what an author writes as the page gets it, dialogs that send no form, what the page sets and locks, the views, the page's words and another language, pictures by the page's address, the text area before the program and without it, an editor made again where it was, a page that allows no styles and no programs of others, a narrow window. |
 | `profiles.spec.mjs` | Three independently linked profile applications (text, markdown, standard) under `/profile?name=...`. |
 | `document.spec.mjs` | The Word profile (WL2): `DocumentSample` in `ember-document`'s views, every block's and run's computed style against `DocumentLook`, margins that add up, and a style change that reaches every paragraph and neighbour. |
 | `page-view.spec.mjs` | The page view of `ember-page` (WL5) at `/pages`: the seeded documents of the JavaFX page view's tests over pages, typing, Enter, deleting and undo across a page edge, a list, a table with repeated header rows and a quote over pages, sections that start a new page, a style that lays all text out again reaching the skipped pages through the idle sweep, a font that arrives after the first layout seen by its probe (F-WL5P-15); every test ends with the pages equal to a fresh layout. |

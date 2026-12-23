@@ -20,6 +20,53 @@ import scala.compiletime.testing.typeCheckErrors
 
 final class EditorSpec extends AnyFlatSpec with UiTurns with Matchers {
 
+  /** What a server writes of an editor that nobody writes in. */
+  private def shown(source: String): String =
+    UiServer
+      .renderToString() {
+        new EditorRoot {
+          override protected def content(using AbstractComponent): Unit =
+            editor("article", standalone = true) {
+              Editor.value = source
+              editable = false
+              showModeActions = false
+            }
+        }
+      }
+      .replaceAll("<!--.*?-->| class=\"[^\"]*\"", "")
+
+  "Lists in the server's HTML" should "stand within the entry they belong to" in {
+    shown("- eins\n- zwei\n  - tiefer\n  - noch\n    1. unten\n- drei\n\nDanach") should include(
+      "<ul><li>eins</li><li>zwei<ul><li>tiefer</li><li>noch<ol><li>unten</li></ol></li></ul></li>" +
+        "<li>drei</li></ul><p>Danach</p>"
+    )
+  }
+
+  it should "be one list with empty lines in it, and two with another marker" in {
+    shown("1. eins\n\n   Mehr dazu.\n\n2. zwei\n\n- a\n- b\n") should include(
+      "<ol><li>eins<p>Mehr dazu.</p></li><li>zwei</li></ol><ul><li>a</li><li>b</li></ul>"
+    )
+    shown("- a\n* * *\nText") should include("<ul><li>a</li></ul><hr><p>Text</p>")
+    shown("-\ta\n\t- b") should include("<ul><li>a<ul><li>b</li></ul></li></ul>")
+  }
+
+  "A line in the server's HTML" should "have its marks, and the characters that are none" in {
+    shown("a **b *c* d** `e*f*` ~~g~~ ==h== ++i++ _j_") should include(
+      "<p>a <strong>b <em>c</em> d</strong> <code>e*f*</code> <s>g</s> <mark>h</mark> <u>i</u> <em>j</em></p>"
+    )
+    shown("1\\. a \\*b\\* \\[c\\](d) C:\\Temp") should include("<p>1. a *b* [c](d) C:\\Temp</p>")
+    shown("[a](/b_(c)) ([d](https://e.org \"f\"))") should include(
+      "<p><a href=\"/b_(c)\">a</a> (<a href=\"https://e.org\">d</a>)</p>"
+    )
+    shown("## Zwei ##\n\n# C#\n\n#keine") should include("<h2>Zwei</h2><h1>C#</h1><p>#keine</p>")
+  }
+
+  "What a server hides" should "be hidden without a style, which a page's policy may refuse" in {
+    val html = shown("Text")
+    "<div[^>]*role=\"textbox\"[^>]*>".r.findFirstIn(html).get should include(" hidden")
+    "<div[^>]*role=\"status\"[^>]*aria-live[^>]*>".r.findFirstIn(html).get should include(" hidden")
+  }
+
   "Editor SSR" should "keep Markdown as its public value and render semantic HTML" in {
     val document =
       """## **Heading**

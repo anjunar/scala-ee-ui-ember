@@ -4,7 +4,7 @@ import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import ember.editor.addin.{PartPayload, PartProblem}
-import ember.editor.browseraddin.{PartForm, PartSettings, PartWindows}
+import ember.editor.browseraddin.{FieldsForm, PartForm, PartSettings, PartWindows}
 import ember.editor.core.NodeId
 import ember.editor.island.{Answered, AskedForm, Names, Protocol}
 import ember.editor.json.JsonValue
@@ -100,7 +100,10 @@ private[client] final class PageSettings(
         Runtime.mount(fields.component, this)
         // Read as soon as they are there, a step behind the component: the inspector does so later,
         // and would take what the author has entered by then for what they began with.
-        fields.sections.map(identity).foreach(_ => if !isDisposed then fields.settings: Unit)
+        fields match
+          case form: FieldsForm[JsonValue.Obj] =>
+            form.sections.map(identity).foreach(_ => if !isDisposed then form.settings: Unit)
+          case _ => ()
         own(offered.observe(text => Protocol.read(text).flatMap(AskedForm.read).foreach(take)))
 
       // That of other settings is one from before or for another part.

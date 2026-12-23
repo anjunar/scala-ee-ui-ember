@@ -48,22 +48,25 @@ object EditorMessages {
   val imageWidth          = i18n"Width in pixels (leave empty for original size)"
   val invalidWidth        = i18n"Enter an image width between 1 and 100000."
   val invalidImageAddress = i18n"The image address is not allowed."
-  val missingUploader     = i18n"No image uploader is configured."
-  val closeDialog         = i18n"Close the open dialog first."
-  val noLongerEditable    = i18n"The editor is no longer editable."
-  val apply               = i18n"Apply"
-  val cancel              = i18n"Cancel"
-  val edit                = i18n"Edit"
-  val readonly            = i18n"Readonly"
-  val visual              = i18n"Visual"
-  val markdown            = i18n"Markdown"
-  val view                = i18n"Editor view"
-  val toolbar             = i18n"Editor toolbar"
-  val formatting          = i18n"Formatting"
-  val moreTools           = i18n"More tools"
-  val closeTools          = i18n"Close tools"
-  val invalidImages = i18n"Images require an internal URL and an optional positive pixel width."
-  val unavailable   = i18n"The visual editor is unavailable."
+  val invalidLinkAddress  =
+    i18n"The address is not allowed. Use one such as https://example.org or /page."
+  val selectLinkText   = i18n"Select the text of the link first."
+  val missingUploader  = i18n"No image uploader is configured."
+  val closeDialog      = i18n"Close the open dialog first."
+  val noLongerEditable = i18n"The editor is no longer editable."
+  val apply            = i18n"Apply"
+  val cancel           = i18n"Cancel"
+  val edit             = i18n"Edit"
+  val readonly         = i18n"Readonly"
+  val visual           = i18n"Visual"
+  val markdown         = i18n"Markdown"
+  val view             = i18n"Editor view"
+  val toolbar          = i18n"Editor toolbar"
+  val formatting       = i18n"Formatting"
+  val moreTools        = i18n"More tools"
+  val closeTools       = i18n"Close tools"
+  val invalidImages    = i18n"Images require an internal URL and an optional positive pixel width."
+  val unavailable      = i18n"The visual editor is unavailable."
   val unsupportedMarkdown =
     i18n"HTML and additional text marks must be edited in Markdown source mode."
   val unsupportedImageWidth = i18n"The image width is outside the supported range."
@@ -71,6 +74,10 @@ object EditorMessages {
 
   def uploading(count: Int): RuntimeMessage =
     i18n"Uploading ${I18n.named("count", count)} image(s)…"
+
+  /** An image that the application has not taken. */
+  def imageRefused(name: String): RuntimeMessage =
+    i18n"The image “${I18n.named("name", name)}” could not be stored."
 
   def markdownFallback(reason: String): RuntimeMessage =
     i18n"Markdown view: ${I18n.named("reason", reason)}"

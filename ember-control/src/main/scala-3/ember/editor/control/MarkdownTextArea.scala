@@ -1,57 +1,44 @@
 package ember.editor.control
 
-import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.browser.UrlScope
-import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as setDslAttribute}
-import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
-import com.anjunar.scalaee.ui.html.Div.div
-import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
-import com.anjunar.scalaee.ui.statement.dynamic
-import org.scalajs.dom
-import org.scalajs.dom.HTMLTextAreaElement
-import com.anjunar.scalaee.ui.browser.Rendering
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.component.AbstractCustomComponent
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.forms.TextAreaInput
+import com.anjunar.scalaee.ui.html.AttributeDsl.{ariaLabel, ariaLabel_=, setAttribute as setDslAttribute}
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
 
-/** The editable SSR/no-JavaScript presentation owned by [[Editor]]. */
+/** The editable presentation without the surface, owned by [[Editor]]: Markdown as it is, in a text
+  * area. It is one of the framework's, which knows its text in a browser, while a page hydrates and
+  * in a page that runs on a server.
+  */
 private final class MarkdownTextArea(
     name: String,
-    valueProperty: Property[String],
+    markdown: ReadOnlyProperty[String],
     placeholderProperty: Property[String],
     onMarkdownChanged: String => Unit,
-    onFocusChanged: Boolean => Unit
-) extends ElementComponent {
-  override val tagName: String = "textarea"
+    onFocusChanged: Boolean => Unit,
+    accessibleName: ReadOnlyProperty[String]
+) extends AbstractCustomComponent {
 
   override def compose(): Unit =
     render(this) {
-      classes = Seq("scalajs-ui-editor__markdown-textarea")
-      setDslAttribute("name", name)
-      setDslAttribute("aria-label", name)
-      setDslAttribute("aria-multiline", "true")
-      setDslAttribute("spellcheck", "true")
-      Option(placeholderProperty.get).filter(_.nonEmpty).foreach(setDslAttribute("placeholder", _))
+      val area = new TextAreaInput(name, standalone = true)
+      // Before it is mounted: a page that hydrates finds what the server has written.
+      area.value.set(markdown.get)
+      child(area) {
+        classes = Seq("scalajs-ui-editor__markdown-textarea")
+        ariaLabel = accessibleName
+        setDslAttribute("aria-multiline", "true")
+        setDslAttribute("spellcheck", "true")
+        area.placeholder(placeholderProperty)
 
-      text(valueProperty) {}
-
-      on("input") { event =>
-        event.raw match {
-          case domEvent: dom.Event =>
-            domEvent.target match {
-              case textarea: HTMLTextAreaElement => onMarkdownChanged(textarea.value)
-              case _                             => ()
-            }
-          case _ => ()
-        }
+        // What the user has written while the page was not there yet.
+        if (area.value.get != markdown.get) onMarkdownChanged(area.value.get)
+        area.own(markdown.observe(area.value.set))
+        area.own(
+          area.value.onChange((_, text) => if (text != markdown.get) onMarkdownChanged(text))
+        )
+        area.own(area.focusedProperty.onChange((_, focused) => onFocusChanged(focused)))
       }
-      on("focus") { _ => onFocusChanged(true) }
-      on("blur") { _ => onFocusChanged(false) }
-
-      if (Rendering.isBrowser(using this))
-        // The text child already initializes the value. An eager property write would erase
-        // edits made to the server-rendered textarea before hydration.
-        own(valueProperty.onChange((_, value) => setProperty("value", value)))
     }
 }

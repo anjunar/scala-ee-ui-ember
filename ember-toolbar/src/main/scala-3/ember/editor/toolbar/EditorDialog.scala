@@ -68,6 +68,8 @@ private[toolbar] final class EditorDialog(
         button("Abbrechen", "button")(finish())
         onHandler("submit") { event =>
           event.preventDefault()
+          // The editor may stand in a form of the page's.
+          event.stopPropagation()
           applyResult(submit(values))
         }
     Runtime.mount(form, this)

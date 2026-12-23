@@ -23,7 +23,9 @@ private[editor] final class UiMarkdownCodec(
     // Tables are native (ember-table, X01) and decoded below like any other block.
     var unsupported = false
     MarkdownImages.mapProse(source) { prose =>
-      if ("(?im)</?[a-z][^>]*>|\\+\\+[^+]+\\+\\+|~~[^~]+~~|==[^=]+==".r.findFirstIn(prose).nonEmpty)
+      if (
+        "(?im)</?[a-z][^<>]*+>|\\+\\+[^+]+\\+\\+|~~[^~]+~~|==[^=]+==".r.findFirstIn(prose).nonEmpty
+      )
         unsupported = true
       prose
     }

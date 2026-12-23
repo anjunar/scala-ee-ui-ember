@@ -61,6 +61,8 @@ private[control] final class EditorDialogForm(
       }
       on("submit") { event =>
         event.preventDefault()
+        // The editor may stand in a form of the page's, which is not to be sent.
+        event.stopPropagation()
         complete(submit(values))
       }
       on("keydown") { event =>

@@ -36,6 +36,26 @@ final class MarkdownImagesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "be found where Markdown has one, and nowhere else" in {
+    def images(source: String): Seq[String] = {
+      val found = Seq.newBuilder[String]
+      MarkdownImages.images(source) { matched => found += matched.matched; "" }
+      found.result()
+    }
+    images("a ![b](/c) d ![e](/f \"g\"){width=3}") shouldBe Seq(
+      "![b](/c)",
+      "![e](/f \"g\"){width=3}"
+    )
+    images("![a [b](/c)") shouldBe Seq("![a [b](/c)")
+    images("![a \\] b](/c)") shouldBe Seq("![a \\] b](/c)")
+    images("![a! b!](/c(d)e)") shouldBe Seq("![a! b!](/c(d)e)")
+    images("![a](</c d>)") shouldBe Seq("![a](</c d>)")
+    images("\\\\![a](/b)") shouldBe Seq("![a](/b)")
+    images("\\![a](/b) `![c](/d)`") shouldBe empty
+    images("![a ![b](/c)") shouldBe Seq("![b](/c)")
+    images("![a](/b") shouldBe empty
+  }
+
   "Internal URLs" should "reject hosts, embedded bytes and encoded path ambiguity" in {
     Seq(
       "https://host/image.png",

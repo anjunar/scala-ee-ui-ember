@@ -42,11 +42,14 @@ import ember.editor.json.JsonSupport
   *   the policy [[LinkExtension]] was installed with; a link payload has to pass the same one.
   * @param history
   *   the adapter's history, for undo/redo availability.
+  * @param selection
+  *   where the browser's selection is read and written, and whether the focus is in the text.
   */
 private[editor] final class NativeEditorBinding(
     val session: EditorSession,
     val markdown: FieldCodec,
     val json: JsonSupport,
     val links: LinkUrlPolicy,
-    val history: History
+    val history: History,
+    val selection: SelectionPort
 )

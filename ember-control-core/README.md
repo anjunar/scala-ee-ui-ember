@@ -21,10 +21,10 @@ Until 2.0 these files were part of `ember-control`. 2.1 moved the 11 that need n
 
 | Area | Types |
 | --- | --- |
-| The value's dialect | `UiMarkdownCodec` (CommonMark with tables, `{width=N}` on images, refused raw HTML), `MarkdownImages` (image checks, embedded images), `MediaUrlPolicy`, `InternalImageUrl`, `ImageReference` |
+| The value's dialect | `UiMarkdownCodec` (CommonMark with tables, `{width=N}` on images, refused raw HTML), `MarkdownImages` (image checks, embedded images), `MediaUrlPolicy` (from 3.8 also by an expression, `MediaUrlPolicy.matching`), `InternalImageUrl`, `ImageReference` |
 | The model's member | `MarkdownMember` (3.8): what a member may hold to be edited by `editor(_.body)`, `String` or `Option[String]` |
 | Media | `MediaReference`, `UploadedMediaReference`, `MediaUploadStatus` |
-| Messages | `EditorMessages` (the control's translatable texts), `EditorText` |
+| Messages | `EditorMessages` (the control's translatable texts), `EditorText`, `EditorTranslations` (3.8: the texts in German, also as a catalog; [`ember-languages`](../ember-languages/README.md) has the other languages) |
 
 Shared by the two controls, `private[editor]`, so that they cannot drift apart: `ControlEditing` (the extensions,
 the history, the form field and the codec; the document of a Markdown value), `ControlToolbar` (the commands, their
@@ -41,7 +41,8 @@ libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control-core" % "3.7.
 
 ## Tests
 
-`UiMarkdownCodecSpec` and `MarkdownImagesSpec` (17 tests), on both rows.
+`UiMarkdownCodecSpec`, `MarkdownImagesSpec` and `EditorWordsSpec`, on both rows; `EditorTranslationsSpec` on the JVM, which
+finds a text without a German one.
 
 ## Related modules
 

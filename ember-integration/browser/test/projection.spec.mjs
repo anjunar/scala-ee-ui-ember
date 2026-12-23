@@ -53,7 +53,9 @@ test.describe('Die Dokumentansicht im echten Browser', () => {
       window.projection.ssrHtml(),
     ])
 
-    expect(dom).toBe(ssr)
+    // Der Browser schliesst jede Deklaration mit einem Semikolon ab, der Server schreibt nur das zwischen zweien. Der
+    // Browser bekommt sie einzeln und nicht als Attribut, weil eine strenge Content Security Policy das Attribut verwirft.
+    expect(dom.replace(/( style="[^"]*);"/g, '$1"')).toBe(ssr)
   })
 
   test('haelt Modell und Darstellung deckungsgleich', async ({ page }) => {

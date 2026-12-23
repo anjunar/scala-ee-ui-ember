@@ -415,6 +415,27 @@ test.describe('the editor', () => {
     expect(await call(page, 'value')).not.toContain('1a2b3c')
   })
 
+  test('sends no form of the page with one of its own', async ({ page }) => {
+    await open(page)
+    // As the form around the editor hears it.
+    await page.evaluate(() => {
+      window.sent = 0
+      document.querySelector('main').addEventListener('submit', () => window.sent++)
+    })
+    await click(page, text(page, 'Sehen Sie sich um.'))
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Home')
+    await tab(page, 'Einfügen').click()
+    await settle(page)
+    await command(page, 'link').click()
+    const window_ = page.locator('dialog[open]')
+    await window_.locator('input').first().fill('https://example.org/karte')
+    await page.keyboard.press('Enter')
+    await expect(window_).toHaveCount(0)
+    await expect(surface(page).locator('a[href="https://example.org/karte"]')).toHaveCount(1)
+    expect(await page.evaluate(() => window.sent)).toBe(0)
+  })
+
   test('looks as ever where the page lets nobody write styles into it', async ({ page }) => {
     await page.addInitScript(() => {
       window.refused = []

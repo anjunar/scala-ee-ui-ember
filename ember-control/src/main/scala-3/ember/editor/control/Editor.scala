@@ -2,6 +2,7 @@ package ember.editor.control
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.browser.UrlScope
+import com.anjunar.scalaee.ui.i18n.RuntimeMessage
 
 import com.anjunar.scalaee.ui.html.AttributeDsl.{ariaLabel, ariaLabel_=, setAttribute as setDslAttribute}
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classes}
@@ -17,6 +18,7 @@ import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, Subscription, c
 import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.ui.statement.dynamic
 import ember.editor.control.plugins.EditorPlugin
+import ember.editor.toolbar.IconSet
 import com.anjunar.scalaee.ui.forms.Form.FormContext
 import com.anjunar.scalaee.ui.forms.{Check, Editable, FieldBinding, FieldControl, Formular, Placeholder}
 import com.anjunar.scalaee.reflection.TypeToken
@@ -25,7 +27,6 @@ import org.scalajs.dom.{HTMLDivElement, HTMLElement}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
-import org.scalajs.dom.HTMLTextAreaElement
 import scala.util.control.NonFatal
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
@@ -55,7 +56,7 @@ final class Editor private[control] (
   private val placeholderProperty                      = Property("")
   private val presentationError                        = Property(Option.empty[String])
   private lazy val labels                              = EditorText(this)
-  private val markdownModeProperty                     = Property(false)
+  private[control] val markdownModeProperty            = Property(false)
   private val plugins                                  = mutable.ArrayBuffer.empty[EditorPlugin]
   var mediaUploader: Option[MediaUploader]             = None
   var mediaUrlPolicy: MediaUrlPolicy                   = MediaUrlPolicy.internal
@@ -68,6 +69,19 @@ final class Editor private[control] (
     */
   private[editor] var onNativeSession: Option[NativeEditorBinding => Unit] = None
 
+  /** The program that shows the editor in the browser, for a page that has none itself. */
+  private var program: Option[EditorProgram] = None
+
+  /** The drawings of the toolbar's icons; the page's icon font shows those that it does not have.
+    */
+  private[editor] var icons: IconSet = IconSet.empty
+
+  /** Where the dialogs open. */
+  private[editor] var windows: EditorWindows = EditorWindows.ofViewport
+
+  /** What a screen reader calls the text; its name, unless somebody has another. */
+  private[editor] val accessibleName: Property[String] = Property(name)
+
   private var toolbarModeValue: EditorToolbarMode       = EditorToolbarMode.Ribbon
   private var editUrlValue: Option[String]              = None
   private var editLabelValue: Option[String]            = None
@@ -79,7 +93,7 @@ final class Editor private[control] (
   private var surfaceHost: Div                          = uninitialized
   private var nativeAdapter: NativeEditorAdapter | Null = null
   private var browserRendering                          = false
-  private var configuredEditable: Option[Either[Boolean, Property[Boolean]]]     = None
+  private var saidEditable: Option[() => Boolean]       = None
   private var configuredMarkdownMode: Option[Either[Boolean, Property[Boolean]]] = None
 
   override def compose(): Unit = {
@@ -95,7 +109,7 @@ final class Editor private[control] (
       checks.add(Check[String](EditorMessages.invalidImages) { markdown =>
         MarkdownImages.validationError(markdown, mediaUrlPolicy).isDefined
       })
-      installConfiguredEditable()
+      saidEditable.foreach(said => editableProperty.set(said()))
       installConfiguredMarkdownMode()
       initializeUrlMode()
 
@@ -106,6 +120,20 @@ final class Editor private[control] (
       setAttribute("role", "group")
       setAttribute("data-scalajs-ui-editor-format", "markdown")
       setAttribute("data-scalajs-ui-editor-loading", Rendering.isBrowser(using this).toString)
+
+      program.foreach { program =>
+        addClass("scalajs-ui-editor-host--island")
+        DslLayer.child(
+          new EditorIsland(
+            this,
+            program,
+            pluginNames.toSeq,
+            placeholderProperty,
+            labels,
+            publishMarkdown
+          )
+        ) {}
+      }
 
       div {
         classes = Seq("scalajs-ui-editor")
@@ -118,11 +146,12 @@ final class Editor private[control] (
             setDslAttribute("role", "group")
             ariaLabel = labels.text(EditorMessages.toolbar)
             if (!showModeActionsValue) style { display = "contents" }
-            toolbarHost = div {
-              classes = Seq("scalajs-ui-editor__toolbar")
-              ariaLabel = labels.text(EditorMessages.toolbar)
-              style { display = "none" }
-            }
+            if (program.isEmpty)
+              toolbarHost = div {
+                classes = Seq("scalajs-ui-editor__toolbar")
+                ariaLabel = labels.text(EditorMessages.toolbar)
+                show(summon[Div], false)
+              }
             if (showModeActionsValue) {
               DslLayer.child(
                 new EditorViewSelector(
@@ -160,11 +189,12 @@ final class Editor private[control] (
             classes = Seq("scalajs-ui-editor__media-status")
             setDslAttribute("role", "status")
             setDslAttribute("aria-live", "polite")
-            style {
-              display = mediaStatusProperty.map(status =>
-                if (status.pending > 0 || status.error.nonEmpty) "" else "none"
-              )
-            }
+            val part = summon[Div]
+            own(
+              mediaStatusProperty
+                .map(status => status.pending > 0 || status.error.nonEmpty)
+                .observe(show(part, _))
+            )
             text(computed {
               val status = mediaStatusProperty()
               status.error.getOrElse(
@@ -202,37 +232,37 @@ final class Editor private[control] (
                     valueProperty,
                     placeholderProperty,
                     publishMarkdown,
-                    updateFocus
+                    updateFocus,
+                    accessibleName
                   )
                 else new MarkdownReadonly(valueProperty, mediaUrlPolicy)
               })
             }
 
-            surfaceHost = div {
-              classes = Seq(
-                "scalajs-ui-editor__surface",
-                "ember-editor-container",
-                "ember-editor-input"
-              )
-              setDslAttribute("role", "textbox")
-              setDslAttribute("aria-label", name)
-              setDslAttribute("aria-multiline", "true")
-              setDslAttribute("contenteditable", editableProperty.get.toString)
-              setDslAttribute("aria-readonly", (!editableProperty.get).toString)
-              setDslAttribute("spellcheck", "true")
-              style {
-                display = "none"
-                opacity = "0"
+            if (program.isEmpty)
+              surfaceHost = div {
+                classes = Seq(
+                  "scalajs-ui-editor__surface",
+                  "ember-editor-container",
+                  "ember-editor-input"
+                )
+                setDslAttribute("role", "textbox")
+                ariaLabel = accessibleName
+                setDslAttribute("aria-multiline", "true")
+                setDslAttribute("contenteditable", editableProperty.get.toString)
+                setDslAttribute("aria-readonly", (!editableProperty.get).toString)
+                setDslAttribute("spellcheck", "true")
+                show(summon[Div], false)
+                style { opacity = "0" }
               }
-            }
 
             div {
               classes = Seq("scalajs-ui-editor__placeholder")
-              style {
-                display = computed {
-                  if (value().trim.isEmpty && placeholderProperty().trim.nonEmpty) "" else "none"
-                }
-              }
+              val part = summon[Div]
+              own(
+                computed(value().trim.isEmpty && placeholderProperty().trim.nonEmpty)
+                  .observe(show(part, _))
+              )
               when(placeholderProperty.map(_.trim.nonEmpty)) {
                 text(placeholderProperty.map(_.trim)) {}
               }
@@ -245,11 +275,6 @@ final class Editor private[control] (
 
   override def afterCompose(): Unit =
     if (Rendering.isBrowser(using this)) {
-      domElement[HTMLElement](fallbackHost)
-        .flatMap(host => Option(host.querySelector("textarea")))
-        .collect { case input: HTMLTextAreaElement => input }
-        .filter(input => input.value != input.textContent)
-        .foreach(input => publishMarkdown(input.value))
       mountNative()
       // Composition is over whichever view is showing -- an editor that starts in Markdown mode
       // mounts no native editor and must not stay marked as loading.
@@ -288,18 +313,29 @@ final class Editor private[control] (
   private[control] def readonlyLabel_=(value: String): Unit =
     readonlyLabelValue = Option(value).map(_.trim).filter(_.nonEmpty)
 
+  /** What the page calls the views, where it has said so. */
+  private[control] def ownLabels: Seq[(RuntimeMessage, String)] =
+    editLabelValue.map(EditorMessages.edit -> _).toSeq ++
+      readonlyLabelValue.map(EditorMessages.readonly -> _)
+
   private[control] def showModeActions: Boolean = showModeActionsValue
 
   private[control] def showModeActions_=(value: Boolean): Unit = showModeActionsValue = value
 
-  private[editor] def configureEditable(value: Boolean): Unit = {
-    configuredEditable = Some(Left(value))
-    editableProperty.set(value)
+  private[control] def editorProgram: Option[EditorProgram] = program
+
+  private[control] def editorProgram_=(value: EditorProgram): Unit = program = Some(value)
+
+  // Inside of a form the control's block runs before the form takes the control, and the form then
+  // says whether it can be written in. What the block has said wins, as with every other field.
+  override def editable_=(value: Boolean): Unit = {
+    saidEditable = Some(() => value)
+    super.editable_=(value)
   }
 
-  private[editor] def configureEditable(value: Property[Boolean]): Unit = {
-    configuredEditable = Some(Right(value))
-    editableProperty.set(value.get)
+  override def editable_=(value: ReadOnlyProperty[Boolean]): Unit = {
+    saidEditable = Some(() => value.get)
+    super.editable_=(value)
   }
 
   private[editor] def configureMarkdownMode(value: Boolean): Unit = {
@@ -311,13 +347,6 @@ final class Editor private[control] (
     configuredMarkdownMode = Some(Right(value))
     markdownModeProperty.set(value.get)
   }
-
-  private def installConfiguredEditable(): Unit =
-    configuredEditable.foreach {
-      case Left(value)  => editableProperty.set(value)
-      case Right(value) =>
-        own(editableProperty.bindBidirectional(value))
-    }
 
   private def installConfiguredMarkdownMode(): Unit =
     configuredMarkdownMode.foreach {
@@ -365,8 +394,11 @@ final class Editor private[control] (
       own(Subscription.onClose(controller.unregister(this)))
     }
 
+  private def pluginNames: Set[String] =
+    if (plugins.isEmpty) ControlToolbar.defaultPlugins else plugins.map(_.name).toSet
+
   private def mountNative(): Unit =
-    if (nativeAdapter == null && !markdownModeProperty.get)
+    if (program.isEmpty && nativeAdapter == null && !markdownModeProperty.get)
       for {
         surface <- domElement[HTMLDivElement](surfaceHost)
         toolbar <- domElement[HTMLElement](toolbarHost)
@@ -377,13 +409,15 @@ final class Editor private[control] (
           labels = labels,
           surface = surface,
           toolbar = toolbar,
-          plugins = plugins.toSeq,
+          plugins = pluginNames,
           toolbarMode = toolbarModeValue,
           mediaUploader = mediaUploader,
           mediaUrlPolicy = mediaUrlPolicy,
           onMediaStatus = status => { mediaStatusProperty.set(status); onMediaStatus(status) },
           onMarkdownChanged = publishMarkdown,
-          onFocusChanged = updateFocus
+          onFocusChanged = updateFocus,
+          icons = icons,
+          windows = windows
         )
         try {
           adapter.mount(valueProperty.get, editableProperty.get)
@@ -421,12 +455,20 @@ final class Editor private[control] (
     // toolbar; falling back to MarkdownRenderer here would unnecessarily replace the DOM and
     // lose the hydrated Ember surface.
     val enhanced = browserRendering && nativeAdapter != null
-    Option(fallbackHost).foreach(_.setStyle("display", if (enhanced) "none" else ""))
+    Option(fallbackHost).foreach(show(_, !enhanced))
     Option(surfaceHost).foreach { surface =>
-      surface.setStyle("display", if (enhanced) "" else "none")
+      show(surface, enhanced)
       surface.setStyle("opacity", if (enhanced) "1" else "0")
     }
-    if (!enhanced) Option(toolbarHost).foreach(_.setStyle("display", "none"))
+    Option(toolbarHost).foreach(show(_, enhanced && editable))
+  }
+
+  /** Shows a part of the control or hides it. The style alone would not do: where a page's content
+    * security policy lets nobody write styles, a server's HTML has none.
+    */
+  private def show(part: ElementComponent, on: Boolean): Unit = {
+    part.setStyle("display", if (on) "" else "none")
+    if (on) part.removeAttribute("hidden") else part.setAttribute("hidden", "")
   }
 
   private def publishMarkdown(markdown: String): Unit = {
@@ -565,6 +607,22 @@ object Editor {
   def showModeActions(using editor: Editor): Boolean = editor.showModeActions
 
   def showModeActions_=(value: Boolean)(using editor: Editor): Unit = editor.showModeActions = value
+
+  /** Has the browser show this editor with a program of its own, in a page that runs on a server.
+    */
+  def editorProgram_=(program: EditorProgram)(using editor: Editor): Unit =
+    editor.editorProgram_=(program)
+
+  def editorProgram(using editor: Editor): Option[EditorProgram] = editor.editorProgram
+
+  /** What a screen reader calls the text: the control's name, as long as nobody says it better. */
+  def accessibleName(using editor: Editor): String = editor.accessibleName.get
+
+  def accessibleName_=(value: String)(using editor: Editor): Unit =
+    editor.accessibleName.set(value)
+
+  def accessibleName_=(value: ReadOnlyProperty[String])(using editor: Editor): Unit =
+    editor.own(value.observe(editor.accessibleName.set))
 
   def markdownMode(using editor: Editor): Boolean = editor.markdownModeProperty.get
 

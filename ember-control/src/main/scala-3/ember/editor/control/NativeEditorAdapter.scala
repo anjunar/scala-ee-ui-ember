@@ -20,8 +20,6 @@ import ember.editor.ui.DocumentView
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.i18n.RuntimeMessage
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.viewport.Viewport
-import ember.editor.control.plugins.EditorPlugin
 import org.scalajs.dom
 import scala.scalajs.js
 import scala.concurrent.{Future, ExecutionContext}
@@ -39,13 +37,15 @@ private[control] final class NativeEditorAdapter(
     labels: EditorText,
     surface: dom.HTMLDivElement,
     toolbar: dom.HTMLElement,
-    plugins: Seq[EditorPlugin],
+    plugins: Set[String],
     toolbarMode: EditorToolbarMode,
     mediaUploader: Option[MediaUploader],
     mediaUrlPolicy: MediaUrlPolicy,
     onMediaStatus: MediaUploadStatus => Unit,
     onMarkdownChanged: String => Unit,
-    onFocusChanged: Boolean => Unit
+    onFocusChanged: Boolean => Unit,
+    icons: IconSet,
+    windows: EditorWindows
 ) extends AutoCloseable {
   private given ExecutionContext = JSExecutionContext.queue
   private val holder             = new CompositionHolder()
@@ -60,23 +60,23 @@ private[control] final class NativeEditorAdapter(
   private val mediaPolicy   = editing.mediaPolicy
   private val markdownCodec = editing.codec
   private val resolved      = editing.resolved
-  private var session: EditorSession                    = null
-  private var view: DocumentView                        = null
-  private var selection: SelectionPort                  = null
-  private var input: BrowserInputController             = null
-  private var bar: NativeEditorToolbar                  = null
-  private var dialogWindow: Option[Viewport.WindowConf] = None
-  private var closeDialog: () => Unit                   = () => ()
-  private var dialogService: EditorDialogService        = null
-  private var dialogs: ControlDialogs                   = null
-  private var clipboard: BrowserClipboardController     = null
-  private var media: NativeMediaCoordinator[dom.File]   = null
-  private var picker: BrowserMediaPicker                = null
-  private val cleanups                                  = ArrayBuffer.empty[() => Unit]
-  private var applying                                  = false
-  private var lastMarkdown                              = ""
-  private var closed                                    = false
-  private val fileInput                                 =
+  private var session: EditorSession                  = null
+  private var view: DocumentView                      = null
+  private var selection: SelectionPort                = null
+  private var input: BrowserInputController           = null
+  private var bar: NativeEditorToolbar                = null
+  private var isDialogOpen                            = false
+  private var closeDialog: () => Unit                 = () => ()
+  private var dialogService: EditorDialogService      = null
+  private var dialogs: ControlDialogs                 = null
+  private var clipboard: BrowserClipboardController   = null
+  private var media: NativeMediaCoordinator[dom.File] = null
+  private var picker: BrowserMediaPicker              = null
+  private val cleanups                                = ArrayBuffer.empty[() => Unit]
+  private var applying                                = false
+  private var lastMarkdown                            = ""
+  private var closed                                  = false
+  private val fileInput                               =
     surface.ownerDocument.createElement("input").asInstanceOf[dom.HTMLInputElement]
 
   private def decode(source: String): Document = editing.decode(source)
@@ -197,7 +197,7 @@ private[control] final class NativeEditorAdapter(
     val toolbarModel = new ControlToolbar(
       session,
       history,
-      if (plugins.isEmpty) ControlToolbar.defaultPlugins else plugins.map(_.name).toSet,
+      plugins,
       labels,
       () => available
     )
@@ -209,7 +209,7 @@ private[control] final class NativeEditorAdapter(
     // Keep the native ribbon visually and semantically aligned with ember-demo's DemoRibbon.
     // EditorToolbar puts the full, localised action label in aria-label/title, so icon ligatures
     // retain an accessible name instead of falling back to abbreviated visible text.
-    val icons = Map(
+    val iconNames = Map(
       "undo"                -> "undo",
       "redo"                -> "redo",
       "bold"                -> "format_bold",
@@ -240,7 +240,7 @@ private[control] final class NativeEditorAdapter(
       "table-delete"        -> "delete"
     )
     def iconGroups =
-      groups.map(group => group.mapActions(action => action.copy(icon = icons.get(action.id))))
+      groups.map(group => group.mapActions(action => action.copy(icon = iconNames.get(action.id))))
     val ribbon = toolbarMode == EditorToolbarMode.Ribbon
     // Ember's labels are constructor values. Replace only the toolbar when the locale changes;
     // the document view, selection, composition controller, uploads and undo history stay alive.
@@ -255,7 +255,8 @@ private[control] final class NativeEditorAdapter(
         selection,
         translatedGroups,
         labels,
-        ribbon
+        ribbon,
+        icons
       )
       UiBrowser.render(toolbar)(bar)
       focusedCommand.foreach { id =>
@@ -325,7 +326,8 @@ private[control] final class NativeEditorAdapter(
       markdownCodec,
       StandardJsonSupport.everything(media = mediaPolicy) ++ TableSupport.json,
       LinkUrlPolicy.default,
-      history
+      history,
+      selection
     )
   }
 
@@ -348,19 +350,19 @@ private[control] final class NativeEditorAdapter(
       extra: Option[(RuntimeMessage, (DialogTarget, Vector[String]) => Either[EditorError, Unit])] =
         None
   ): Either[EditorError, Unit] = {
-    if (dialogWindow.nonEmpty)
+    if (isDialogOpen)
       return Left(ToolbarFailure(labels.now(EditorMessages.closeDialog)))
     if (selection.scope.focusWithin) selection.importPendingNative()
     dialogService.capture().map { target =>
-      var applied                   = false
-      var finished                  = false
-      var conf: Viewport.WindowConf = null
-      def finish(): Unit            = if (!finished) {
+      var applied        = false
+      var finished       = false
+      var takeAway       = () => ()
+      def finish(): Unit = if (!finished) {
         finished = true
         val mapped = dialogService.resolve(target).toOption
         dialogService.cancel(target)
-        dialogWindow = None
-        Viewport.closeWindow(conf)
+        isDialogOpen = false
+        takeAway()
         if (!closed) {
           selection.scope.focus()
           selection.write(
@@ -371,28 +373,21 @@ private[control] final class NativeEditorAdapter(
       }
       def applyResult(result: Either[EditorError, Unit]): Either[EditorError, Unit] =
         result.map { _ => applied = true }
-      conf = new Viewport.WindowConf(
-        body = {
-          DslLayer.child(
-            new EditorDialogForm(
-              labels,
-              fields,
-              values => applyResult(submit(target, values)),
-              extra.map((label, action) =>
-                label -> ((values: Vector[String]) => applyResult(action(target, values)))
-              ),
-              () => finish()
-            )
-          ) {}
-        },
-        widthPx = 520,
-        heightPx = if (fields.size > 2) 460 else 360,
-        onClose = Some(_ => finish())
-      )
-      conf.title = labels.text(title)
-      dialogWindow = Some(conf)
+      isDialogOpen = true
       closeDialog = () => finish()
-      Viewport.addWindow(conf)(using owner)
+      takeAway = windows.open(labels.text(title), fields.size, () => finish()) {
+        DslLayer.child(
+          new EditorDialogForm(
+            labels,
+            fields,
+            values => applyResult(submit(target, values)),
+            extra.map((label, action) =>
+              label -> ((values: Vector[String]) => applyResult(action(target, values)))
+            ),
+            () => finish()
+          )
+        ) {}
+      }(using owner)
     }
   }
 
@@ -419,7 +414,6 @@ private[control] final class NativeEditorAdapter(
     }
     surface.setAttribute("aria-readonly", (!editable).toString)
     surface.classList.toggle("ember-read-only", !editable)
-    toolbar.style.display = if (editable) "" else "none"
     bar.refresh()
   }
 

@@ -94,6 +94,12 @@ form dialog and `DocumentEditor`'s frame. The fields of every section stand in o
 label when it opens and sets it as `--ember-form-label`, the first column of each row; a section without a name has no
 `<legend>`, and a text of several lines has its label over it.
 
+## Icons
+
+An action's `icon` is a name. `EditorToolbar(…, icons = EmberIcons)` (from 3.8) draws it as an SVG path, with any `IconSet`
+such as the one of [`ember-icons`](../ember-icons/README.md). What the set does not have, and everything without a set, is
+written with the class `material-icons` for the icon font of the page.
+
 ## Dialog contract
 
 `EditorDialogService.capture()` creates a session-bound, single-use `DialogTarget`. Anchor and

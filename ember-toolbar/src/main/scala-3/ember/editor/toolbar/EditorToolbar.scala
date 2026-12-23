@@ -27,9 +27,22 @@ final class EditorToolbar(
     name: String = "Text bearbeiten",
     groups: Vector[ToolbarGroup] = Vector.empty,
     // Lets a caller distinguish an instance for its own CSS, e.g. FloatingToolbar's positioning.
-    extraClasses: Vector[String] = Vector.empty
+    extraClasses: Vector[String] = Vector.empty,
+    // The drawings of the icons; the page's icon font shows those that it does not have.
+    icons: IconSet = IconSet.empty
 ) extends ElementComponent:
   import EditorToolbar.RibbonMobileQuery
+
+  /** As it was up to 3.7, for what has been compiled with that. */
+  def this(
+      session: EditorSession,
+      selection: SelectionPort,
+      actions: Vector[ToolbarAction],
+      name: String,
+      groups: Vector[ToolbarGroup],
+      extraClasses: Vector[String]
+  ) = this(session, selection, actions, name, groups, extraClasses, IconSet.empty)
+
   val tagName         = "div"
   private val message = Property("")
   private var buttons = Vector.empty[CommandButton]
@@ -230,8 +243,9 @@ final class EditorToolbar(
       button.buttonType("button")
       action.icon match
         case Some(iconName) =>
-          button.label(iconName)
-          button.addClass("material-icons")
+          if !IconDrawing.draw(icons, iconName, button) then
+            button.label(iconName)
+            button.addClass("material-icons")
           button.addClass("ember-toolbar__icon")
         case None =>
           button.label(action.shortLabel.getOrElse(action.label))
@@ -319,10 +333,12 @@ final class EditorToolbar(
                 val chevron = new ElementComponent:
                   val tagName                  = "span"
                   override def compose(): Unit =
-                    addClass("material-icons")
                     addClass("ember-ribbon-group__chevron")
                     setAttribute("aria-hidden", "true")
-                    Runtime.mount(new TextComponent("expand_more"), this)
+                    // The set's name of the drawing, which the font has under both.
+                    if !IconDrawing.draw(icons, "keyboard_arrow_down", this) then
+                      addClass("material-icons")
+                      Runtime.mount(new TextComponent("expand_more"), this): Unit
                 Runtime.mount(chevron, this)
                 // Only a live disclosure below RibbonMobileQuery; a no-op above it, where every
                 // section stays open (see `applyRibbonCollapse`).

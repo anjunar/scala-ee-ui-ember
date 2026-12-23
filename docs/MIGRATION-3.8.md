@@ -1,7 +1,7 @@
 # Moving from scala-ee-ui-ember 3.7 to 3.8
 
 3.8 is not released yet; this guide grows with `master`. So far it breaks nothing an application calls: code that
-compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.2, and what it stores can be read by 3.7 (section 3).
+compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.3, and what it stores can be read by 3.7 (section 3).
 
 ## 1. What an application gets
 
@@ -45,8 +45,24 @@ libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "3.8.0"   
 `ember-island` is a field of the page's form, and the editor behind it a program of its own in the browser. The page has
 the add-ins, whose parts and forms need no Scala.js any more. [ISLAND.md](ISLAND.md) has the whole of it.
 
-**A form of plain fields says what it is made of.** `PartForm.fields` and `PartForm.loading` give a `FieldsForm`, whose
-sections and whose reading of values are data. `PartSettings.take` takes settings that were read in another way than from
+**The Markdown editor is an island, too.** `editor(_.content) { editorProgram = program; … }` has the browser show the control
+with a program of its own (1.9 MB, 0.52 MB with gzip) on a page that runs on a server. Everything else in the page's code
+stays, and without the program there is the text area. [MARKDOWN-ISLAND.md](MARKDOWN-ISLAND.md) has the whole of it.
+
+**A text for its readers needs no editor.** `markdownText(offer.description) {}` shows Markdown as plain HTML, on a server and
+in the browser, with the checks of the control.
+
+**A text cannot hold up the page that shows it.** Up to 3.7 a visitor could write Markdown whose reading took minutes, a
+heading with some thousand blanks in it for example, or on the JVM more stack than a thread has. Now the time grows with the
+length, for the control, for the view of its readers and for the parser (`ember-markdown`). How long a text may be is still
+the application's to say, with a check of its model.
+
+**The control's words are there in German** (`EditorTranslations`, in `ember-control-core`), its toolbar takes drawings in
+place of an icon font (`EditorToolbar(…, icons = EmberIcons)`), and a policy for pictures may be an expression
+(`MediaUrlPolicy.matching`).
+
+**A form of plain fields says what it is made of.** What `PartForm.fields` and `PartForm.loading` make is a `FieldsForm`
+(`case form: FieldsForm[?] =>`), whose sections and whose reading of values are data. `PartSettings.take` takes settings that were read in another way than from
 the form's component.
 
 **The editors run where nobody may write styles into a page.** Under a content security policy without `'unsafe-inline'`
@@ -65,13 +81,18 @@ island of a page has all of them in its one file.
 
 ## 2. What to change
 
-Scala EE UI has to be 1.2 or later. Nothing else has to change. `editor("content")` still binds by name, and stays for a form whose fields are not known at
+Scala EE UI has to be 1.3 or later. Nothing else has to change. `editor("content")` still binds by name, and stays for a form whose fields are not known at
 compile time and for an editor without a form (`standalone = true`). In a form over a model, write
 `editor(_.content)` instead: the name in the page, the binding and the server's messages for the field are the same.
 
 * The braces after a selector have to be there: `editor(_.content) {}`.
 * A selector names one member of the form's own model. The editor of a nested model stands in a `subForm`, whose model
   it then names.
+* `editable = …` in the block of an `editor` that stands in a form now holds. The form had overruled it before, unlike that
+  of any other field. An editor whose block says so and that could be written in all the same is read-only from 3.8 on.
+* A read-only text on a server has nested lists as nested lists, and the text area of a page that stays on a server gives
+  its text to the page. Before 3.8 the lists were flat, and the area was only for a form that is sent as it is.
+* A window of the editor's, such as the one for a link, does not send the form around the editor any more.
 * A member of a type of the application's own, with a `Converter` to `String`, cannot be edited: `input` finds such a
   converter, the editor does not. Before 3.8 it did not bind either.
 
