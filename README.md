@@ -186,7 +186,7 @@ that only one platform has lives in `src/main/scala-js` or `src/main/scala-jvm`;
 `org.scalajs` and `javafx` out of the shared sources, and `scala.scalajs` out of the JVM row.
 
 The modules marked "JS, render on JVM" have a JVM row from 3.8 on, with which a server on the JVM renders their pages
-([moving from 3.7](docs/MIGRATION-3.8.md)); editing stays in the browser. 3.8 needs Scala EE UI 1.2;
+([moving from 3.7](docs/MIGRATION-3.8.md)); editing stays in the browser. 3.8 needs Scala EE UI 1.3;
 `-Dember.scalaEeUi.version=...` builds against another version of it.
 
 | Module | Platforms | Package | Depends on | Responsibility |

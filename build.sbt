@@ -238,9 +238,9 @@ lazy val publishSettings = Seq(
 // Scala EE UI (UI8, the port of scalajs-ui 1.1.x): the browser module for the components and the DOM, and the server
 // module for a render without a browser, which 1.x had in ui-core as `SsrCursor`. Scala EE Property comes with them.
 //
-// 1.2 or later: the JVM rows of `viewRows` need its JVM rows. `-Dember.scalaEeUi.version=...` builds against another
-// one, a snapshot for example.
-lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.2.0")
+// 1.3 goes with Scala EE Remote 0.10; the JVM rows of `viewRows` need the JVM rows it has since 1.2.
+// `-Dember.scalaEeUi.version=...` builds against another one, a snapshot for example.
+lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.3.0")
 
 // Scala EE CDI, for `ember-addin-cdi` alone. It has a line of its own beside Scala EE UI's.
 lazy val scalaEeCdiV = "1.1.0"

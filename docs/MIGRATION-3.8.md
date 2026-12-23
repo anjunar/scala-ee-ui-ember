@@ -1,7 +1,7 @@
 # Moving from scala-ee-ui-ember 3.7 to 3.8
 
 3.8 is not released yet; this guide grows with `master`. So far it breaks nothing an application calls: code that
-compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.2, and what it stores can be read by 3.7 (section 3).
+compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.3, and what it stores can be read by 3.7 (section 3).
 
 ## 1. What an application gets
 
@@ -65,7 +65,7 @@ island of a page has all of them in its one file.
 
 ## 2. What to change
 
-Scala EE UI has to be 1.2 or later. Nothing else has to change. `editor("content")` still binds by name, and stays for a form whose fields are not known at
+Scala EE UI has to be 1.3 or later. Nothing else has to change. `editor("content")` still binds by name, and stays for a form whose fields are not known at
 compile time and for an editor without a form (`standalone = true`). In a form over a model, write
 `editor(_.content)` instead: the name in the page, the binding and the server's messages for the field are the same.
 
