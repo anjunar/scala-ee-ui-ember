@@ -226,6 +226,9 @@ object ForeignObjects:
             .toRight(DecodeError.InvalidValue(s"Not a size in pixels: $value", at.field(name)))
         }
 
+  // Not `format`, which says whose content the block carries.
+  private val blockFormat = "blockFormat"
+
   /** The codec of a foreign block, reading picture sources under `policy`. */
   def blockCodec(policy: MediaUrlPolicy): NodeJsonCodec[ForeignBlockNode] =
     new NodeJsonCodec[ForeignBlockNode]:
@@ -236,7 +239,7 @@ object ForeignObjects:
           context: EncodeContext
       ): Either[EncodeError, Vector[(String, JsonValue)]] =
         FormatJson
-          .format(node.format, context)
+          .formatAs(blockFormat, node.format, context)
           .map(format =>
             payloadFields(node.payload) ++ Vector(displayField(node.display)) ++ format
           )
@@ -249,7 +252,7 @@ object ForeignObjects:
         for
           carried <- readPayload(payload, context.path)
           display <- readDisplay(payload, policy, context.path)
-          format  <- FormatJson.readFormat(payload, context)
+          format  <- FormatJson.readFormatAs(blockFormat, payload, context)
         yield ForeignBlockNode(id, carried, display, format)
 
   /** The codec of a foreign inline object, reading picture sources under `policy`. */
