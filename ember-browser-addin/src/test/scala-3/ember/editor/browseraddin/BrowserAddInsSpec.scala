@@ -11,14 +11,14 @@ import ember.editor.html.{HtmlExport, RenderProfile}
 import ember.editor.json.JsonValue
 import ember.editor.richtext.ParagraphNode
 import ember.editor.toolbar.*
-import ember.editor.ui.{DocumentView, ViewPlace}
+import ember.editor.ui.{DocumentView, UiTurns, ViewPlace}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Parts as components without a browser: what a server writes for a reader and what an editor
   * shows. The clicks, the dialog and the panes are `ember-integration`'s (`addins.spec.mjs`).
   */
-final class BrowserAddInsSpec extends AnyFlatSpec with Matchers:
+final class BrowserAddInsSpec extends AnyFlatSpec with Matchers with UiTurns:
 
   private val addIns  = BrowserAddIns(new CardAddIn)
   private val unknown =
@@ -108,6 +108,22 @@ final class BrowserAddInsSpec extends AnyFlatSpec with Matchers:
         DocumentView.mountChild(session, this, views, RenderProfile.Content): Unit
     Runtime.mountRoot(shop, root, UiServer.environment())
     plain(root.collectHtml()) should include("Tea x2 EUR")
+  }
+
+  it should "show a document as a part of a page of components, without a session" in {
+    val root  = new SsrRoot()
+    val views = DocumentViews.of(profileOf(addIns))
+    val page  = document(addIns, card, price)
+    val shop  = new ElementComponent:
+      val tagName                  = "main"
+      override def compose(): Unit =
+        CardShop.Currency.provide("EUR")(using this)
+        DocumentView.show(page, this, views): Unit
+    Runtime.mountRoot(shop, root, UiServer.environment())
+    root.collectHtml().replace(" EUR", "") shouldBe s"<main>${html(addIns, page)}</main>"
+    root.collectHtml() should include("Tea x2 EUR")
+    Runtime.unmount(shop)
+    root.collectHtml() shouldBe ""
   }
 
   "A pane beside an editor" should "be given up unused when its owner is gone already" in {

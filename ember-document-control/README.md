@@ -6,9 +6,9 @@ Its value is Ember JSON. The Markdown control ([`ember-control`](../ember-contro
 
 | | |
 | --- | --- |
-| sbt ID | `ember-document-control` |
+| sbt ID | `ember-document-control` (JVM row `ember-document-controlJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-document-control` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.documentcontrol` |
 | Production dependencies | `scala-ee-ui-ember-document`, `-actions`, `-toolbar`, `-browser-support`, `-clipboard`, `-history`, `-decoration`, `-browser-decoration`, `-search` |
 

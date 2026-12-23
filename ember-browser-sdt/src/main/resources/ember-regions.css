@@ -1,0 +1,74 @@
+/* The regions of a page in an editor (ember-browser-sdt): their frames and names, and the question before one is deleted.
+   The module writes this stylesheet into the page's head itself, first, so that a page's own rules win; a page whose
+   content security policy refuses that links this file with the id ember-region-styles.
+
+   --ember-handle is the frames' colour, as it is the handles' of a picture. */
+
+.ember-region-layer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 40;
+  pointer-events: none;
+}
+.ember-region-frame {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1px dashed var(--ember-handle, #2b579a);
+  border-radius: 2px;
+}
+.ember-region-name {
+  position: fixed;
+  font: 12px/16px system-ui, sans-serif;
+  white-space: nowrap;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 .4em;
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  background: var(--ember-handle, #2b579a);
+  border-radius: 2px 2px 0 0;
+}
+.ember-region-rest {
+  position: fixed;
+  font: 12px/16px system-ui, sans-serif;
+  white-space: nowrap;
+  height: 0;
+  box-sizing: border-box;
+  text-align: right;
+  color: var(--ember-handle, #2b579a);
+  border-top: 1px dashed var(--ember-handle, #2b579a);
+}
+.ember-region-question {
+  position: sticky;
+  bottom: 0;
+  z-index: 42;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: #fff;
+  background: var(--ember-handle, #2b579a);
+}
+.ember-region-question__text {
+  flex: 1 1 20rem;
+}
+.ember-region-question__button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  padding: .2rem .75rem;
+}
+.ember-region-question__button:hover {
+  background: rgb(255 255 255 / 20%);
+}

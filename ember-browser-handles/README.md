@@ -9,9 +9,9 @@ a column, and the context menus of a picture and a table. What they do is
 
 | | |
 | --- | --- |
-| sbt ID | `ember-browser-handles` |
+| sbt ID | `ember-browser-handles` (JVM row `ember-browser-handlesJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-handles` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.browserhandles` |
 | Production dependencies | `scala-ee-ui-ember-handles`, `-document-control`, `-page`, `-browser`, `-actions`, `-toolbar-core`, `-table`, `-image` |
 

@@ -62,7 +62,7 @@ final class BrowserDecorations private (
   )
 
   private val painted                              = mutable.HashMap.empty[NodeId, Painted]
-  private var sheet: dom.HTMLStyleElement          = null
+  private var sheet                                = Option.empty[LiveSheet]
   private var scoped: dom.Element                  = null
   private val scopeName                            = BrowserDecorations.nextScope()
   private var disposedFlag                         = false
@@ -110,9 +110,8 @@ final class BrowserDecorations private (
       if overlay != null then
         Option(overlay.parentNode).foreach(_.removeChild(overlay))
         overlay = null
-      if sheet != null then
-        Option(sheet.parentNode).foreach(_.removeChild(sheet))
-        sheet = null
+      sheet.foreach(_.dispose())
+      sheet = None
       if scoped != null then
         scoped.removeAttribute(BrowserDecorations.ScopeAttribute)
         scoped = null
@@ -324,10 +323,11 @@ final class BrowserDecorations private (
             }
             .mkString
         }
-    if rules.nonEmpty || sheet != null then
-      blockSheet().foreach(element =>
-        if element.textContent != rules then element.textContent = rules
-      )
+    if rules.nonEmpty && sheet.isEmpty then
+      sheet = scope()
+        .flatMap(element => Option(element.ownerDocument))
+        .flatMap(LiveSheet.in(_, "data-ember-decorations", scopeName))
+    sheet.foreach(_.write(rules))
 
   /** The element node rules are scoped to: given, or the view's root element. */
   private def scope(): Option[dom.Element] =
@@ -347,19 +347,6 @@ final class BrowserDecorations private (
           element
         }
 
-  private def blockSheet(): Option[dom.HTMLStyleElement] =
-    if sheet != null then Some(sheet)
-    else
-      scope().flatMap(element => Option(element.ownerDocument)).flatMap { document =>
-        Option(document.asInstanceOf[dom.HTMLDocument].head).map { head =>
-          val created = document.createElement("style").asInstanceOf[dom.HTMLStyleElement]
-          created.setAttribute("data-ember-decorations", scopeName)
-          head.appendChild(created)
-          sheet = created
-          created
-        }
-      }
-
   /** The `::highlight` rule of a typed style, once per document, in a stylesheet first in the head.
     */
   private def styleRule(document: dom.Document, style: DecorationStyle): Unit =
@@ -377,8 +364,11 @@ final class BrowserDecorations private (
         .map(_.split(' ').toSet)
         .getOrElse(Set.empty)
       if !names.contains(style.name) then
-        element.textContent =
-          element.textContent + s"::highlight(${style.name}){${DecorationCss.inline(style)}}"
+        LiveSheet.add(
+          document,
+          element,
+          s"::highlight(${style.name}){${DecorationCss.inline(style)}}"
+        )
         element.setAttribute(
           BrowserDecorations.StylesAttribute,
           (names + style.name).toVector.sorted.mkString(" ")

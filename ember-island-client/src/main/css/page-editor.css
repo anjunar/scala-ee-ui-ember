@@ -1,0 +1,22 @@
+/* What a `PageEditor` looks like, after the sheets of Ember's toolbar, ribbon and inspector. A page's own rules follow, and
+   change what they like: the colours of the tools by `--ember-ribbon-…` on `.ember-ribbon` and `.ember-inspector`. The
+   document looks as the site's styles say: its element has the classes of `PageEditorOptions.surface`. */
+ember-page-editor { display: block; }
+ember-page-editor:not(:defined) { min-height: 24rem; }
+ember-page-editor .ember-document-editor { gap: 0; }
+ember-page-editor .ember-document-editor__chrome { position: sticky; top: 0; z-index: 6; }
+ember-page-editor .ember-document-editor__surface { align-self: stretch; min-height: 24rem; border: 0; outline: none; overflow-wrap: anywhere; }
+ember-page-editor .ember-document-editor__status { min-height: 1.75rem; padding: .125rem .875rem; font-size: .75rem; }
+ember-page-editor [role="alert"] { margin: 0; padding: 1rem 1.25rem; }
+ember-page-editor [role="alert"]:empty { padding: 0; }
+
+/* The name of a part that shows nothing, or nothing yet. */
+.ember-part-preview { opacity: .6; }
+
+/* The window for settings the editor cannot show in its inspector, unless the page has one of its own. */
+.ember-part-window { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / .35); outline: none; }
+.ember-part-window__box { box-sizing: border-box; display: grid; gap: .75rem; width: min(100%, 36rem); max-height: 100%; overflow: auto; padding: 1.25rem; border-radius: .5rem; background: #fff; color: #1d211c; color-scheme: light; box-shadow: 0 1rem 3rem rgb(0 0 0 / .3); }
+.ember-part-window__box h2 { margin: 0; font-size: 1.125rem; }
+.ember-part-window__problem { margin: 0; color: #a4231a; }
+.ember-part-window__problem:empty { display: none; }
+.ember-part-window__buttons { display: flex; justify-content: flex-end; gap: .5rem; }

@@ -7,9 +7,9 @@ shapes, so that paragraphs, headings, runs and table cells show the formatting
 
 | | |
 | --- | --- |
-| sbt ID | `ember-document` |
+| sbt ID | `ember-document` (JVM row `ember-documentJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-document` |
-| Platforms | Scala.js only (the views need `ember-ui`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.document` |
 | Production dependencies | `scala-ee-ui-ember-document-formats`, `scala-ee-ui-ember-format`, `scala-ee-ui-ember-core`, `scala-ee-ui-ember-ui` |
 

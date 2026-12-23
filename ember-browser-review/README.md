@@ -7,9 +7,9 @@ reviewing pane beside the document.
 
 | | |
 | --- | --- |
-| sbt ID | `ember-browser-review` |
+| sbt ID | `ember-browser-review` (JVM row `ember-browser-reviewJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-review` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.browserreview` |
 | Production dependencies | `scala-ee-ui-ember-document-control`, `-review`, `-review-actions`, `-browser`, `-browser-decoration` |
 

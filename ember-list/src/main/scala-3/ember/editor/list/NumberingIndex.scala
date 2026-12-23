@@ -248,8 +248,8 @@ object NumberingIndex extends DerivedIndex[NumberingValue]:
   */
 final class NumberingLabels:
 
-  @volatile private var followed: Vector[EditorSession]                  = Vector.empty
-  @volatile private var computed: Option[(DocumentRead, NumberingValue)] = None
+  @volatile private var followed: Vector[EditorSession] = Vector.empty
+  private val computed                                  = DocumentAnswers[NumberingValue]()
 
   /** Reads the labels of this session's documents from its index. */
   def follow(session: EditorSession): Unit = synchronized {
@@ -267,14 +267,7 @@ final class NumberingLabels:
       .filter(_.document eq document)
       .flatMap(_.state.fields.get(NumberingIndex))
       .nextOption()
-      .getOrElse(
-        computed match
-          case Some((known, value)) if known eq document => value
-          case _                                         =>
-            val value = NumberingIndex.compute(document)
-            computed = Some(document -> value)
-            value
-      )
+      .getOrElse(computed.of(document)(NumberingIndex.compute(document)))
 
   /** The label a block of a document shows. */
   def labelOf(document: DocumentRead, block: NodeId): Option[NumberLabel] =

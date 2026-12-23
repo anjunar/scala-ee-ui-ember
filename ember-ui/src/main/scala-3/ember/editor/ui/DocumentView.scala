@@ -212,6 +212,21 @@ object DocumentView:
     view.mountInto(Runtime.mount(_, parent))
     view
 
+  /** Shows a document to readers as a part of a larger page: under `parent`, at its end, as
+    * components of that page's tree, which go when it goes. What the views show from elsewhere, the
+    * parts of add-ins above all, finds what the page provides and lives as long as it does.
+    *
+    * It is what [[renderToHtml]] writes, and needs no session either: another document is another
+    * component.
+    */
+  def show(
+      document: Document,
+      parent: AbstractComponent,
+      views: ViewSupport,
+      profile: RenderProfile = RenderProfile.Content
+  ): AbstractComponent =
+    new DocumentProjection(views, profile).mount(document)(Runtime.mount(_, parent))
+
   /** Rendert ein Dokument einmalig als HTML -- ohne Browser, ohne Sitzung.
     *
     * §9: "SSR rendert ein Document ohne lokale Selection, History oder Fokus." Genau deshalb nimmt

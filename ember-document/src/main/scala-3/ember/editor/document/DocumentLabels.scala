@@ -84,26 +84,21 @@ object DocumentLabels:
   /** The custom property that holds a label's width. */
   val WidthProperty: String = "--ember-label-width"
 
-  private val Owner = "data-ember-labels"
+  private val Id = "ember-label-styles"
 
-  /** The rule that draws a label: no indent of its own, the paragraph's font, never selected. */
-  val rules: String =
-    s"[${DocumentSemantics.LabelAttribute}]::before{" +
-      s"content:attr(${DocumentSemantics.LabelAttribute});display:inline-block;" +
-      s"min-width:var($WidthProperty,0);text-indent:0;white-space:pre;" +
-      "user-select:none;-webkit-user-select:none}" +
-      // The name of a foreign object of an imported file, inside its frame.
-      s"[${ForeignObjects.LabelAttribute}]::before{content:attr(${ForeignObjects.LabelAttribute});" +
-      "font-size:0.85em;user-select:none;-webkit-user-select:none}"
+  /** The rules that draw a label (`ember-labels.css`): no indent of its own, the paragraph's font,
+    * never selected.
+    */
+  val rules: String = LabelsCss.text
 
-  // One style element per page, written by the first editor and left there: it draws nothing
-  // where no block has a label.
+  // Once per page, written by the first editor and left there: it draws nothing where no block has
+  // a label. Nothing is written into a page that links the file itself.
   private def install(host: dom.Element): Unit =
     Option(host.ownerDocument).foreach { page =>
-      if page.querySelector(s"style[$Owner]") == null then
+      if page.getElementById(Id) == null then
         Option(page.asInstanceOf[dom.HTMLDocument].head).foreach { head =>
           val created = page.createElement("style")
-          created.setAttribute(Owner, "")
+          created.id = Id
           created.textContent = rules
           head.appendChild(created): Unit
         }

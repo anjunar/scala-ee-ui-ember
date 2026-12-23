@@ -30,19 +30,13 @@ final class WebLayout(val options: WebOptions = WebOptions()) extends HtmlLayout
   private def formatOf(block: NodeId, document: DocumentRead): ResolvedBlockFormat =
     contexts.contextOf(document).block(document, block)
 
-  // The document the bands' colours were last looked up for: every node of a page asks for them.
-  @volatile private var lastColoured: (DocumentRead, Map[NodeId, BandStyle]) | Null = null
+  // The colours of a page's bands: every node of the page asks for them.
+  private val colours = DocumentAnswers[Map[NodeId, BandStyle]]()
 
   /** The theme as it is where a node stands: with the colours of its band's style. */
   private def themeAt(node: NodeId, document: DocumentRead): ThemeNode =
     val theme    = ThemeNode.in(document)
-    val known    = lastColoured
-    val coloured =
-      if known != null && (known._1 eq document) then known._2
-      else
-        val found = BandDress.coloured(document, theme)
-        lastColoured = (document, found)
-        found
+    val coloured = colours.of(document)(BandDress.coloured(document, theme))
     if coloured.isEmpty then theme
     else
       Iterator

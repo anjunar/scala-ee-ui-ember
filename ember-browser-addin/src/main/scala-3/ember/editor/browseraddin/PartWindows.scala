@@ -1,7 +1,7 @@
 package ember.editor.browseraddin
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import ember.editor.addin.PartType
+import ember.editor.addin.{PartProblem, PartType}
 import ember.editor.core.EditorError
 
 /** The windows of an application, for the settings of parts.
@@ -52,8 +52,13 @@ final class PartSettings[S] private[browseraddin] (
     * line: the form cannot be read, or the part finds them incomplete (`PartType.check`). The
     * window stays open then.
     */
-  def apply(): Either[String, Unit] = for
-    settings <- form.settings.left.map(_.message)
+  def apply(): Either[String, Unit] = take(form.settings)
+
+  /** [[apply]] with settings that were read in another way than from the form's component, such as
+    * from the values of its fields ([[FieldsForm.read]]).
+    */
+  def take(read: Either[PartProblem, S]): Either[String, Unit] = for
+    settings <- read.left.map(_.message)
     _        <- part.check(settings).map(_.message) match
       case Vector() => Right(())
       case problems => Left(problems.mkString("\n"))

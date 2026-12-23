@@ -121,6 +121,30 @@ final class DocumentJsonSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "come back with what Ember only carries" in {
+    // Written by Ember up to 3.7, which could not read it again.
+    val written = encoded(foreign(FormatSet.empty))
+    written should include(
+      """"type":"ember.document.foreign-block/1","codecVersion":1,"format":"docx","""
+    )
+    decoded(written) shouldBe foreign(FormatSet.empty)
+    roundTrip(foreign(FormatSet.of(Alignment(Align.Center), SpaceBefore(pt(6)))))
+  }
+
+  private def foreign(format: FormatSet): Document = document(
+    Vector("chart", "p"),
+    Vector(
+      ForeignBlockNode(
+        id("chart"),
+        ForeignPayload("docx", "<w:p/>"),
+        ForeignDisplay.Box("Chart"),
+        format
+      ),
+      ParagraphNode(id("p"), Vector(id("mark"))),
+      ForeignInlineNode(id("mark"), ForeignPayload("docx", "<w:x/>"), ForeignDisplay.Hidden)
+    )
+  )
+
   "A style sheet" should "keep its defaults and every field of its styles" in {
     val tableStyle = StyleNode.of(
       StyleId("GridTable4"),

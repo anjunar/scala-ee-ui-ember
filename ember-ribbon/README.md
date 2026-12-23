@@ -8,9 +8,9 @@ tips, and the whole of it by keyboard. It draws what [`ember-ribbon-core`](../em
 
 | | |
 | --- | --- |
-| sbt ID | `ember-ribbon` |
+| sbt ID | `ember-ribbon` (JVM row `ember-ribbonJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-ribbon` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.ribbon` |
 | Production dependencies | `scala-ee-ui-ember-ribbon-core`, `-actions`, `-document-control` |
 

@@ -8,9 +8,9 @@ room beside it, on a phone or with another pane open, it is a sheet from below.
 
 | | |
 | --- | --- |
-| sbt ID | `ember-browser-inspector` |
+| sbt ID | `ember-browser-inspector` (JVM row `ember-browser-inspectorJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-inspector` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.browserinspector` |
 | Production dependencies | `scala-ee-ui-ember-document-control`, `-actions`, `-ribbon-core`, `-toolbar-core`, `-browser`, `-input`, `-core` |
 

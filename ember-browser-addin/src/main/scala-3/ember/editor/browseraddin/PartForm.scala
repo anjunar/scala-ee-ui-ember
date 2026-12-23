@@ -37,6 +37,18 @@ trait PartForm[S]:
     */
   def placed(): Unit = ()
 
+/** A form of plain fields, as [[PartForm.fields]] and [[PartForm.loading]] make them. What it shows
+  * and what it reads is data, so that something else than its component may show it as well: an
+  * editor in the browser that belongs to a page on a server (`ember-island`).
+  */
+trait FieldsForm[S] extends PartForm[S]:
+
+  /** The fields, as soon as there are any. */
+  def sections: Future[Vector[FormSection]]
+
+  /** The settings that these values of the fields say, by their keys, or why they say none. */
+  def read(values: Map[String, String]): Either[PartProblem, S]
+
 object PartForm:
 
   /** A form of plain fields, drawn as the editor's dialogs are.
@@ -46,16 +58,22 @@ object PartForm:
     */
   def fields[S](sections: FormSection*)(
       read: Map[String, String] => Either[PartProblem, S]
-  ): PartForm[S] = new PartForm[S]:
+  ): FieldsForm[S] =
+    val (plain, understood) = (sections.toVector, read)
+    new FieldsForm[S]:
 
-    private val box = new FieldBox(_.fill(sections.toVector))
+      private lazy val box = new FieldBox(_.fill(plain))
 
-    def component: AbstractComponent = box
+      def sections: Future[Vector[FormSection]] = Future.successful(plain)
 
-    def settings: Either[PartProblem, S] = read(box.values.getOrElse(Map.empty))
+      def read(values: Map[String, String]): Either[PartProblem, S] = understood(values)
 
-    override def shown(): Unit  = box.shown(focus = true)
-    override def placed(): Unit = box.shown(focus = false)
+      def component: AbstractComponent = box
+
+      def settings: Either[PartProblem, S] = read(box.values.getOrElse(Map.empty))
+
+      override def shown(): Unit  = box.shown(focus = true)
+      override def placed(): Unit = box.shown(focus = false)
 
   /** As [[fields]], for fields that offer what has to be loaded first: a blog's tags, the shops of
     * a site. Until that is there the form is empty, and stays so if it cannot be loaded; the
@@ -66,16 +84,23 @@ object PartForm:
     */
   def loading[A, S](before: S)(offered: => Future[A])(sections: A => Vector[FormSection])(
       read: Map[String, String] => Either[PartProblem, S]
-  )(using ExecutionContext): PartForm[S] = new PartForm[S]:
+  )(using ExecutionContext): FieldsForm[S] =
+    val (made, understood) = (sections, read)
+    new FieldsForm[S]:
 
-    private val box = new FieldBox(box => offered.foreach(found => box.fill(sections(found))))
+      // Asked for with the first who wants to know.
+      lazy val sections: Future[Vector[FormSection]] = offered.map(made)
 
-    def component: AbstractComponent = box
+      private lazy val box = new FieldBox(box => sections.foreach(box.fill))
 
-    def settings: Either[PartProblem, S] = box.values.fold(Right(before))(read)
+      def read(values: Map[String, String]): Either[PartProblem, S] = understood(values)
 
-    override def shown(): Unit  = box.shown(focus = true)
-    override def placed(): Unit = box.shown(focus = false)
+      def component: AbstractComponent = box
+
+      def settings: Either[PartProblem, S] = box.values.fold(Right(before))(read)
+
+      override def shown(): Unit  = box.shown(focus = true)
+      override def placed(): Unit = box.shown(focus = false)
 
   /** The fields of a form, as soon as there are any. */
   private final class FieldBox(start: FieldBox => Unit) extends ElementComponent:

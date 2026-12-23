@@ -176,50 +176,14 @@ private object ShortMenuView:
 
   private val Id = "ember-context-menu-styles"
 
-  /** Puts the styles first into the page's head, once, so that the page's own rules win. */
+  /** Puts the styles (`ember-context-menu.css`) first into the page's head, once, so that the
+    * page's own rules win. Nothing is written into a page that links them itself.
+    */
   def install(document: dom.HTMLDocument): Unit =
     if document.getElementById(Id) == null then
       Option(document.head).foreach { head =>
         val style = document.createElement("style")
         style.id = Id
-        style.textContent = css
+        style.textContent = ContextMenuCss.text
         head.insertBefore(style, head.firstChild)
       }
-
-  private val menu = ".ember-context-menu--short"
-
-  /** The colours are the page's, light or dark as its `color-scheme` says; a page sets its own by
-    * the custom properties `--ember-menu-panel`, `-ink`, `-line`, `-hover` and `-danger`.
-    */
-  val css: String = Vector(
-    s"$menu{position:fixed;z-index:90001;box-sizing:border-box;min-width:14rem;" +
-      "max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;padding:.3125rem;" +
-      "font:.8125rem/1.35 system-ui,sans-serif;color:var(--ember-menu-ink,CanvasText);" +
-      "background:var(--ember-menu-panel,Canvas);border:1px solid var(--ember-menu-line," +
-      "color-mix(in srgb,CanvasText 18%,Canvas));border-radius:.5rem;" +
-      "box-shadow:0 .5rem 1.5rem rgb(0 0 0/18%),0 1px .1875rem rgb(0 0 0/12%)}",
-    s"$menu:focus{outline:none}",
-    s"$menu .ember-context-menu__row{display:grid;" +
-      "grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:.125rem}",
-    s"$menu .ember-context-menu__line{margin:.3125rem 0;" +
-      "border-top:1px solid var(--ember-menu-line,color-mix(in srgb,CanvasText 18%,Canvas))}",
-    s"$menu .ember-context-menu__item{-webkit-appearance:none;appearance:none;display:flex;" +
-      "align-items:center;gap:.625rem;box-sizing:border-box;width:100%;min-width:0;" +
-      "min-height:1.875rem;margin:0;padding:.3125rem .5rem;border:0;border-radius:.3125rem;" +
-      "font:inherit;letter-spacing:normal;text-transform:none;text-align:start;color:inherit;" +
-      "background:transparent;box-shadow:none;cursor:default}",
-    s"$menu .ember-context-menu__row .ember-context-menu__item{flex-direction:column;" +
-      "justify-content:center;gap:.25rem;padding:.4375rem .25rem;text-align:center;" +
-      "font-size:.6875rem}",
-    s"$menu .ember-context-menu__item--removes{color:var(--ember-menu-danger,#b3261e)}",
-    s"$menu .ember-context-menu__item:not(:disabled):is(:hover,:focus){outline:none;" +
-      "background:var(--ember-menu-hover,color-mix(in srgb,CanvasText 8%,Canvas))}",
-    s"$menu .ember-context-menu__item:focus-visible{" +
-      "box-shadow:inset 0 0 0 2px var(--ember-menu-focus,Highlight)}",
-    s"$menu .ember-context-menu__item:disabled{color:inherit;opacity:.45}",
-    s"$menu .ember-context-menu__icon{flex:none;width:1.125rem;height:1.125rem;fill:currentColor}",
-    s"$menu .ember-context-menu__word{min-width:0}",
-    s"@media (pointer:coarse){$menu{font-size:.9375rem}" +
-      s"$menu .ember-context-menu__item{min-height:2.75rem}" +
-      s"$menu .ember-context-menu__row .ember-context-menu__item{font-size:.75rem}}"
-  ).mkString("\n")

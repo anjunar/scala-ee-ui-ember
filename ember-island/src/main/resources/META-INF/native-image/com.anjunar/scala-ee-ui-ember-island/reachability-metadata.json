@@ -1,0 +1,6 @@
+{
+  "resources": [
+    { "glob": "ember/editor/island/page-editor.js" },
+    { "glob": "ember/editor/island/page-editor.css" }
+  ]
+}

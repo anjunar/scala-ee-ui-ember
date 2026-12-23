@@ -1,0 +1,20 @@
+/* The labels of numbered blocks in an editor (ember-document): no indent of their own, the paragraph's font, never selected.
+   The module writes this stylesheet into the page's head itself; a page whose content security policy refuses that links
+   this file with the id ember-label-styles. It draws nothing where no block has a label. */
+
+[data-ember-label]::before {
+  content: attr(data-ember-label);
+  display: inline-block;
+  min-width: var(--ember-label-width, 0);
+  text-indent: 0;
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The name of a foreign object of an imported file, inside its frame. */
+[data-ember-foreign]::before {
+  content: attr(data-ember-foreign);
+  font-size: 0.85em;
+  user-select: none;
+  -webkit-user-select: none;
+}

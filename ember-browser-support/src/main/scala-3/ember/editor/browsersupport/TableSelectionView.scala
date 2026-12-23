@@ -1,15 +1,12 @@
 package ember.editor.browsersupport
 
 import ember.editor.browser.*
-import ember.editor.browserdecoration.BrowserDecorations
+import ember.editor.browserdecoration.{BrowserDecorations, LiveSheet}
 import ember.editor.core.*
 import ember.editor.decoration.*
 import ember.editor.table.*
 import ember.editor.ui.ProjectedView
-import org.scalajs.dom
 import com.anjunar.scalaee.ui.browser.DomNodes
-
-import scala.scalajs.js
 
 /** What a [[TableSelection]] looks like in the browser, and where one comes from.
   *
@@ -44,10 +41,10 @@ final class TableSelectionView private (
     shared: Option[DecorationLayer]
 ):
 
-  private var subscriptions               = Vector.empty[Subscription]
-  private var sheet: dom.HTMLStyleElement = null
-  private val scopeName                   = TableSelectionView.nextScope()
-  private var disposedFlag                = false
+  private var subscriptions = Vector.empty[Subscription]
+  private var sheet         = Option.empty[LiveSheet]
+  private val scopeName     = TableSelectionView.nextScope()
+  private var disposedFlag  = false
 
   /** The selected cells as node decorations. */
   private object Cells extends DecorationSource:
@@ -123,24 +120,10 @@ final class TableSelectionView private (
               cells.table.value
             )}"] *::selection{background:transparent;}"""
         case _ => ""
-      if rules.nonEmpty || sheet != null then
-        stylesheet() match
-          case Some(element) => if element.textContent != rules then element.textContent = rules
-          case None          => ()
-
-  private def stylesheet(): Option[dom.HTMLStyleElement] =
-    if sheet != null then Some(sheet)
-    else
-      Option(port.scope.host.ownerDocument)
-        .map(_.asInstanceOf[dom.HTMLDocument])
-        .flatMap(document => Option(document.head).map(document -> _))
-        .map { (document, head) =>
-          val created = document.createElement("style").asInstanceOf[dom.HTMLStyleElement]
-          created.setAttribute("data-ember-table-selection", scopeName)
-          head.appendChild(created)
-          sheet = created
-          created
-        }
+      if rules.nonEmpty && sheet.isEmpty then
+        sheet = Option(port.scope.host.ownerDocument)
+          .flatMap(LiveSheet.in(_, "data-ember-table-selection", scopeName))
+      sheet.foreach(_.write(rules))
 
   def dispose(): Unit =
     if !disposedFlag then
@@ -149,9 +132,8 @@ final class TableSelectionView private (
       subscriptions = Vector.empty
       painter.foreach(_.dispose())
       if shared.isEmpty then layer.dispose()
-      if sheet != null then
-        Option(sheet.parentNode).foreach(_.removeChild(sheet))
-        sheet = null
+      sheet.foreach(_.dispose())
+      sheet = None
       port.scope.host.removeAttribute(TableSelectionView.ScopeAttribute)
 
 object TableSelectionView:
