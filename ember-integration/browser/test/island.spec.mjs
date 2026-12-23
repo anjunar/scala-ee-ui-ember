@@ -304,6 +304,12 @@ test.describe('the page', () => {
     const id = (await parts(page))[0].split(' ')[0]
     await call(page, 'order', 'share', id)
     await expect.poll(() => call(page, 'region')).not.toBe('')
+    // The browser shows the part as selected where it is now.
+    const selected = await page.evaluate(() => {
+      const { startContainer, startOffset, endContainer, endOffset } = getSelection().getRangeAt(0)
+      return [startContainer.childNodes[startOffset]?.dataset?.emberPart, startContainer === endContainer, endOffset - startOffset]
+    })
+    expect(selected).toEqual(['shop.offers', true, 1])
     expect(await call(page, 'checked')).toBe(await call(page, 'value'))
     expect(problems).toEqual([])
   })
@@ -441,7 +447,8 @@ test.describe('the editor', () => {
     await click(page, cells.nth(0), { button: 'right' })
     await expect(page.locator('.ember-context-menu--short')).toHaveCSS('position', 'fixed')
     expect(await page.evaluate(() => window.refused)).toHaveLength(before)
-    expect(problems).toEqual([])
+    // An installed Firefox (EMBER_FIREFOX_CHANNEL) tells what a policy refuses as an error of the page.
+    expect(problems.filter((problem) => !problem.startsWith('Content-Security-Policy'))).toEqual([])
   })
 })
 

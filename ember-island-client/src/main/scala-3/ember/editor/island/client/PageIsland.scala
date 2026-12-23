@@ -257,9 +257,20 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         soon(tell(Names.Done, obj("page" -> page, "number" -> last)))
       )
 
+  /** Changes the document as the editor's own tools do: from the caret the author sees, and with
+    * the selection written back. What is selected may stand elsewhere after it, and a browser that
+    * still shows the old place reports that as the author's selection.
+    */
+  private def edit(editor: DocumentEditor)(change: => Unit): Unit =
+    if editor.editable then
+      if editor.selection.scope.focusWithin then editor.selection.importPendingNative()
+      change
+      // An input method that is at work keeps the caret.
+      if editor.input.composition.isEmpty then editor.selection.sync(): Unit
+
   private def run[A](open: Open)(command: EditorCommand[A], value: A): Unit =
     val editor = open.editor
-    if editor.editable then
+    edit(editor) {
       editor.session
         .dispatch(TransactionMeta.labelled("page.order").withHistory(HistoryPolicy.Push))(
           command,
@@ -269,6 +280,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         case Right(result) if !result.wasHandled =>
           editor.announce(IslandText.forLanguage(open.setup.language)("not-here"))
         case _ => ()
+    }
 
   private def change(open: Open, part: NodeId, payload: PartPayload): Unit =
     open.parts.learn(payload)
@@ -293,11 +305,12 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
             val named = keys.flatMap((from, to) => RegionKey.parse(from).zip(RegionKey.parse(to)))
             run(open)(WebCommands.InsertPiece, WebPiece(piece, named.toMap))
       case Order.Field(name) =>
-        if editor.editable then
+        edit(editor) {
           PageControls
             .insertField(editor.session, name, word("page-field-none"))
             .left
             .foreach(error => editor.announce(error.message))
+        }
       case Order.Change(node, payload) => change(open, node, payload)
       case Order.Closed(node)          => windows.closed(node)
       case Order.Go(region)            => RegionKey.parse(region).foreach(go(editor, _, word))
