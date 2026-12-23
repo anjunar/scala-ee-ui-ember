@@ -4,7 +4,7 @@ import ember.editor.browser.SelectionPort
 import ember.editor.input.WriteIntent
 import ember.editor.core.EditorSession
 import ember.editor.table.Tables
-import ember.editor.toolbar.{CommandState, EditorToolbar, ToolbarAction, ToolbarGroup}
+import ember.editor.toolbar.{CommandState, EditorToolbar, IconDrawing, IconSet, ToolbarAction, ToolbarGroup}
 import org.scalajs.dom
 import scala.scalajs.js
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
@@ -22,7 +22,8 @@ private[control] final class NativeEditorToolbar(
     selection: SelectionPort,
     groups: Vector[ToolbarGroup],
     labels: EditorText,
-    ribbon: Boolean
+    ribbon: Boolean,
+    icons: IconSet
 ) extends ElementComponent {
   val tagName           = "div"
   private val actions   = groups.flatMap(_.actions)
@@ -114,10 +115,13 @@ private[control] final class NativeEditorToolbar(
             val icon = new ElementComponent {
               val tagName                  = "span"
               override def compose(): Unit = {
-                addClass("material-icons")
                 addClass("scalajs-ui-editor__mobile-action-icon")
                 setAttribute("aria-hidden", "true")
-                Runtime.mount(new TextComponent(action.icon.getOrElse("")), this)
+                val name = action.icon.getOrElse("")
+                if (!IconDrawing.draw(icons, name, this)) {
+                  addClass("material-icons")
+                  Runtime.mount(new TextComponent(name), this)
+                }
               }
             }
             Runtime.mount(icon, this)
@@ -233,8 +237,10 @@ private[control] final class NativeEditorToolbar(
               Runtime.mount(new TextComponent(panelLabel(id)), this)
               val close = Runtime.mount(new Button(), this)
               close.buttonType("button")
-              close.label("close")
-              close.addClass("material-icons")
+              if (!IconDrawing.draw(icons, "close", close)) {
+                close.label("close")
+                close.addClass("material-icons")
+              }
               close.setAttribute("aria-label", labels.now(EditorMessages.closeTools))
               close.onClickHandler(_ => closePanel(returnFocus = true))
             }
@@ -302,7 +308,8 @@ private[control] final class NativeEditorToolbar(
         items,
         name = labels.now(EditorMessages.editText),
         groups = if (!mobile && ribbon) groups else Vector.empty,
-        extraClasses = if (mobile) Vector("scalajs-ui-editor__quickbar") else Vector.empty
+        extraClasses = if (mobile) Vector("scalajs-ui-editor__quickbar") else Vector.empty,
+        icons = icons
       ),
       this
     )

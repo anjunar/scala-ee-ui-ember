@@ -64,6 +64,8 @@ final class FormDialog(form: DialogForm, closed: () => Unit) extends ElementComp
         Runtime.mount(buttons, this)
         onHandler("submit") { event =>
           event.preventDefault()
+          // The editor may stand in a form of the page's.
+          event.stopPropagation()
           form.defaultAction match
             case Some(action) => run(action)
             case None         =>

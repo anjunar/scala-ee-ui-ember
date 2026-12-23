@@ -40,7 +40,13 @@ private[editor] final class ControlDialogs(
         EditorMessages.address -> link.map(_.target.url.value).getOrElse(""),
         EditorMessages.title   -> link.flatMap(_.target.title).getOrElse("")
       ),
-      (target, values) => service.setLink(target, values(0), values(1)),
+      (target, values) =>
+        service.setLink(target, values(0), values(1)).left.map {
+          case _: LinkError => ToolbarFailure(labels.now(EditorMessages.invalidLinkAddress))
+          case _ if service.resolve(target).exists(_.isCollapsed) =>
+            ToolbarFailure(labels.now(EditorMessages.selectLinkText))
+          case error => error
+        },
       Option.when(link.nonEmpty)(
         EditorMessages.removeLink -> ((target: DialogTarget, _: Vector[String]) =>
           service.removeLink(target)

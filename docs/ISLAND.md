@@ -15,6 +15,8 @@ The two know nothing of each other but the element: its value, its properties an
 what every island of Scala EE UI has (`IslandInput`, `Island.give`, `IslandElement`), so that nothing here depends on
 Scala EE Remote.
 
+The small editor, a form field whose value is Markdown, has an island of its own ([MARKDOWN-ISLAND.md](MARKDOWN-ISLAND.md)).
+
 ## 1. A page with an editor
 
 ```scala

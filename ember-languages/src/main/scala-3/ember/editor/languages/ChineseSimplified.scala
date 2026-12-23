@@ -895,6 +895,8 @@ object ChineseSimplified extends EditorLanguage:
     EditorMessages.imageWidth            -> "宽度，以像素为单位 (留空表示原始大小)",
     EditorMessages.invalidWidth          -> "请输入 1 到 100000 之间的图片宽度。",
     EditorMessages.invalidImageAddress   -> "不允许使用此图片地址。",
+    EditorMessages.invalidLinkAddress    -> "不允许使用此地址。请使用 https://example.org 或 /page 这样的地址。",
+    EditorMessages.selectLinkText        -> "请先选择链接的文本。",
     EditorMessages.missingUploader       -> "未配置图片上传。",
     EditorMessages.closeDialog           -> "请先关闭打开的对话框。",
     EditorMessages.noLongerEditable      -> "编辑器已不可编辑。",
@@ -914,6 +916,7 @@ object ChineseSimplified extends EditorLanguage:
     EditorMessages.unsupportedMarkdown   -> "HTML 和其他文本标记须在 Markdown 源代码模式下编辑。",
     EditorMessages.unsupportedImageWidth -> "图片宽度超出支持的范围。",
     EditorMessages.invalidImageReference -> "图片地址或宽度无效。",
+    EditorMessages.imageRefused("")      -> "无法保存图片“{name}”。",
     EditorMessages.uploading(0)          -> "正在上传 {count} 张图片…",
     EditorMessages.markdownFallback("")  -> "Markdown 视图: {reason}"
   )

@@ -15,7 +15,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.5.0 | as 3.4, with a ribbon in both editors, handles to resize, turn and crop pictures and to move tables, Ember's words in fifteen languages beside English and a theme of the application's own on JavaFX ([moving from 3.4](docs/MIGRATION-3.5.md)) | 3.9 | MIT |
 | 3.6.0 | as 3.5, with add-ins that bring parts of an application into a document, regions that keep the text of a page apart from its layout per device, and documents as web pages ([moving from 3.5](docs/MIGRATION-3.6.md)) | 3.9 | MIT |
 | 3.7.0 | as 3.6, with an inspector beside the document for everything about what is selected, short context menus and regions that move up and down ([moving from 3.6](docs/MIGRATION-3.7.md)) | 3.9 | MIT |
-| 3.8 (not released yet) | as 3.7, with every view rendered by a server on the JVM too, and the editor for web pages as an island of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
+| 3.8 (not released yet) | as 3.7, with every view rendered by a server on the JVM too, and both editors, the one for web pages and the small one for Markdown, as islands of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly
@@ -158,7 +158,7 @@ editable.
 
 - The editor runs in the browser only. The headless modules run in a plain Node process on the server, and from
   2.1.0 on the JVM too; the view needs the browser or Scala EE UI's server render (`scala-ee-ui-ssr`), on Node.js and,
-  from 3.8, on the JVM. A page that runs on a server has the editor as an island ([docs/ISLAND.md](docs/ISLAND.md)). On JavaFX, 2.1.0 has the view ([`ember-fx`](ember-fx/README.md)), editing
+  from 3.8, on the JVM. A page that runs on a server has the editor as an island: the one for web pages ([docs/ISLAND.md](docs/ISLAND.md)) and the Markdown control ([docs/MARKDOWN-ISLAND.md](docs/MARKDOWN-ISLAND.md)). On JavaFX, 2.1.0 has the view ([`ember-fx`](ember-fx/README.md)), editing
   with keyboard, mouse, input methods, the clipboard and drag and drop
   ([`ember-fx-input`](ember-fx-input/README.md)), the toolbar and its dialogs
   ([`ember-fx-toolbar`](ember-fx-toolbar/README.md)) and the editor as a form control with Markdown as its value
@@ -228,7 +228,7 @@ The modules marked "JS, render on JVM" have a JVM row from 3.8 on, with which a 
 | [`ember-toolbar-core`](ember-toolbar-core/README.md) | JS + JVM | `toolbar` | core, rich-text, link, image, clipboard-core | The toolbar model: actions and the other items, groups, states, forms of dialogs, the dialogs' document side |
 | [`ember-actions`](ember-actions/README.md) | JS + JVM | `actions` | format, list, history, input, link, image, toolbar-core, ribbon-core, decoration, search | The Word profile's toolbar actions, its ribbon, its dialogs' forms and keys, for both platforms |
 | [`ember-ribbon-core`](ember-ribbon-core/README.md) | JS + JVM | `ribbon` | core, toolbar-core | The ribbon without a screen: its definition by item ids, the merge of fragments, the layouts for a width, the arrow keys, key tips, contexts |
-| [`ember-icons`](ember-icons/README.md) | JS + JVM | `icons` | toolbar-core | The ribbon's 134 drawings from Material Symbols as path data |
+| [`ember-icons`](ember-icons/README.md) | JS + JVM | `icons` | toolbar-core | 143 drawings from Material Symbols as path data, for the ribbon and for the Markdown control on a page of a server |
 | [`ember-control-core`](ember-control-core/README.md) | JS + JVM | `control` | the feature modules, markdown, forms-core, toolbar-core, standard-formats, `scala-ee-ui-core` | What the browser's and the JavaFX editor control share: the Markdown dialect, the messages, the session, toolbar and dialogs |
 | [`ember-languages`](ember-languages/README.md) | JS + JVM | `languages` | actions, control-core, `scala-ee-ui-core` | The labels of the document editor and the messages of the Markdown control in fifteen languages beside English |
 | [`ember-view`](ember-view/README.md) | JS + JVM | `view` | core | The keyed projection engine shared by the browser and the JavaFX view |
@@ -256,7 +256,8 @@ The modules marked "JS, render on JVM" have a JVM row from 3.8 on, with which a 
 | [`ember-ribbon`](ember-ribbon/README.md) | JS, render on JVM | `ribbon` | ribbon-core, actions, document-control | The ribbon in the browser, in the place of the document editor's toolbar |
 | [`ember-island`](ember-island/README.md) | JS + JVM | `island` | core, json, html, addin, browser-addin, document-formats, toolbar-core, ribbon-core, actions, field, sdt, web, ui, `scala-ee-ui-browser-forms` | The editor for web pages as a field of a page that may run on a server ([docs/ISLAND.md](docs/ISLAND.md)); its documents, their check and their look; in the JAR for the JVM also the editor's program |
 | [`ember-island-client`](ember-island-client/README.md) | JS | `island.client` | island, document-control, ribbon, browser-inspector, browser-handles, browser-addin, browser-sdt, web-actions, review, icons | The program in the island: the document editor with what the page says of itself |
-| [`ember-control`](ember-control/README.md) | JS, render on JVM | `control` | control-core, browser-support, standard, toolbar, forms, table, code-highlighting, `scala-ee-ui-browser-forms`, `scala-ee-ui-browser-viewport` | The editor as a form control of Scala EE UI, Markdown as its value |
+| [`ember-control`](ember-control/README.md) | JS, render on JVM | `control` | control-core, browser-support, standard, toolbar, forms, table, code-highlighting, `scala-ee-ui-browser-forms`, `scala-ee-ui-browser-viewport` | The editor as a form control of Scala EE UI, Markdown as its value; in the JAR for the JVM also the program that shows it on a page that runs on a server ([docs/MARKDOWN-ISLAND.md](docs/MARKDOWN-ISLAND.md)) |
+| [`ember-control-client`](ember-control-client/README.md) | JS | `control.client` | control, icons | That program: the control in the element of such a page |
 | [`ember-fx`](ember-fx/README.md) | JVM | `fx` | core, view, `scala-ee-ui-javafx`, JavaFX 25 | The document view on JavaFX: text blocks, position map, caret and selection, viewport cull, accessibility |
 | [`ember-fx-standard`](ember-fx-standard/README.md) | JVM | `fxstandard` | fx and the standard node modules | JavaFX views of the standard nodes and marks |
 | [`ember-fx-document`](ember-fx-document/README.md) | JVM | `fxdocument` | fx, fx-standard, format, document-formats | The Word profile on JavaFX: paragraphs, headings and cells with their resolved formatting, section 8's emulations |

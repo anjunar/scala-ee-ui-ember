@@ -15,7 +15,8 @@ value.
 This is `scalajs-ui` 1.1.7's editor (`scalajs-ui-editor`, package `ui.editor`), which moved into Ember in 2.0. Its
 DSL stays; its package is `ember.editor.control`. Markdown is the public value in every environment: on the server
 the read-only editor renders Markdown's HTML and the editable one a textarea; in the browser both are enhanced to the
-Ember surface after compose. The editor is a `FieldControl[String]` of Scala EE UI's forms, so it binds to a model's
+Ember surface after compose. On a page that stays on a server a program of its own does that
+([below](#a-page-that-runs-on-a-server)). The editor is a `FieldControl[String]` of Scala EE UI's forms, so it binds to a model's
 `String` or `Option[String]` property like any other field, by a typed selector or by name.
 
 From 2.1 the Markdown dialect, the messages and the media references are in
@@ -87,6 +88,32 @@ def render()(using AbstractComponent): Unit = {
 
 The plug-ins (`basePlugin`, `headingPlugin`, `listPlugin`, `linkPlugin`, `imagePlugin`, `codePlugin`, `tablePlugin`,
 `horizontalRulePlugin`) decide which node types and toolbar commands the editor offers.
+
+## A page that runs on a server
+
+From 3.8 the browser may show the editor with a program of its own, for a page that runs on a server (Scala EE Remote) or
+has no Ember in its own program. The program and its style sheet are in this module's JAR for the JVM; the rest of the
+page's code stays as it is:
+
+```scala
+val program = EditorProgram(
+  Seq(HeadEntry.module("/assets/markdown-editor.js"), HeadEntry.styleSheet("/assets/markdown-editor.css")),
+  pictures = Some("/pictures")
+)
+
+editor(_.body) {
+  editorProgram = program
+  basePlugin()
+  headingPlugin()
+}
+```
+
+[docs/MARKDOWN-ISLAND.md](../docs/MARKDOWN-ISLAND.md) has the whole of it.
+
+## Showing a text
+
+`markdownText(article.body) {}` (`MarkdownText`, from 3.8) is a text as its readers see it, plain HTML without an editor
+and without a style of its own. HTML in the text, a link to a program and pictures the policy does not have are not shown.
 
 ## Moving from `scalajs-ui-editor`
 

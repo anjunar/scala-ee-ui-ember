@@ -19,11 +19,12 @@ await readFile(new URL('main.js', output)).catch(() => {
   process.exit(1)
 })
 
-// The program of the editor as an island, which the same command links.
-await readFile(new URL('../../target/ember-page-editor/main.js', import.meta.url)).catch(() => {
-  console.error('No target/ember-page-editor/main.js. First:\n  sbt --server "ember-integration/fullLinkJS"')
-  process.exit(1)
-})
+// The programs of the editors as islands, which the same command links.
+for (const program of ['ember-page-editor', 'ember-markdown-editor'])
+  await readFile(new URL(`../../target/${program}/main.js`, import.meta.url)).catch(() => {
+    console.error(`No target/${program}/main.js. First:\n  sbt --server "ember-integration/fullLinkJS"`)
+    process.exit(1)
+  })
 
 const html = `<!doctype html><html><body>
 <div id="root"></div>
@@ -99,6 +100,15 @@ import { islandFixtures } from '/main.js'
 window.island = islandFixtures
 window.ready = true
 </script></body></html>`
+
+// The control of a form as an island (docs/ISLAND.md): the page is the harness's program, and the editor's is the one of
+// the JAR. `?late`: the editor's program comes when the test asks for it, `?both`: the big editor's is there as well.
+const markdownHtml = (query) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ember Formularfeld</title><link rel="stylesheet" href="/markdown-editor.css"><link rel="stylesheet" href="/markdown-page.css"></head><body${query.has('dark') ? ' class="dark"' : ''}><div id="root"></div>${query.has('late') ? '' : '<script type="module" src="/markdown-editor.js"></script>'}${query.has('both') ? '<script src="/page-editor.js"></script>' : ''}<script type="module" src="/markdown-page.js"></script></body></html>`
+const markdownPageStyles = `body {font-family: system-ui, sans-serif; margin: 1rem; background: #fff; color: #1a2b3c; color-scheme: light} body.dark {background: #14181d; color: #e6e9ee; color-scheme: dark} form {display: grid; gap: 1rem; max-width: 60rem} .shown {margin-top: 2rem}`
+const markdownPageScript = `import { markdownFixtures } from '/main.js'
+window.markdown = markdownFixtures
+window.ready = true
+`
 
 // The add-ins: `/addins` is the page as Node renders it, for the browser to take over, `/addins/editor` the document
 // editor over the same page. Both have the toolbar's stylesheet, for the editor's dialogs.
@@ -340,6 +350,38 @@ const server = createServer(async (request, response) => {
   if (path === '/page-editor.css') {
     response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' })
     response.end((await Promise.all(pageEditorStyles.map((file) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')))).join('\n'))
+    return
+  }
+  if (path === '/markdown') {
+    // `?strict`: as an application that lets nobody write styles or programs into its pages.
+    const query = new URL(request.url, 'http://localhost').searchParams
+    response.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      ...(query.has('strict')
+        ? { 'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'" }
+        : {}),
+    })
+    response.end(markdownHtml(query))
+    return
+  }
+  if (path === '/markdown-page.css') {
+    response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' })
+    response.end(markdownPageStyles)
+    return
+  }
+  if (path === '/markdown-page.js') {
+    response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
+    response.end(markdownPageScript)
+    return
+  }
+  if (path === '/markdown-editor.js') {
+    response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
+    response.end(await readFile(new URL('../../target/ember-markdown-editor/main.js', import.meta.url)))
+    return
+  }
+  if (path === '/markdown-editor.css') {
+    response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' })
+    response.end(await readFile(new URL('../../ember-control-client/src/main/css/markdown-editor.css', import.meta.url)))
     return
   }
   if (path === '/pictures' && request.method === 'POST') {

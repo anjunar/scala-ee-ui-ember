@@ -49,6 +49,9 @@ val catalog = MessageCatalog.translations(
 A catalog refuses a message it is given twice for one language: an application that has "Undo" among its own messages
 leaves Ember's out.
 
+The Markdown control's German messages are `EditorTranslations` of [`ember-control-core`](../ember-control-core/README.md)
+from 3.8 on, and `German.messages` are those.
+
 ## Tests
 
 `EditorLanguageSpec` (59 tests), on both rows: every label the modules have is there in every language, none is empty or

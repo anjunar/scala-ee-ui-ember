@@ -1,0 +1,6 @@
+{
+  "resources": [
+    { "glob": "ember/editor/control/markdown-editor.js" },
+    { "glob": "ember/editor/control/markdown-editor.css" }
+  ]
+}

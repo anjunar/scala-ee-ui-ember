@@ -895,6 +895,8 @@ object Spanish extends EditorLanguage:
     EditorMessages.imageWidth          -> "Ancho en píxeles (vacío para el tamaño original)",
     EditorMessages.invalidWidth        -> "Escribe un ancho de imagen entre 1 y 100000.",
     EditorMessages.invalidImageAddress -> "La dirección de la imagen no está permitida.",
+    EditorMessages.invalidLinkAddress -> "Esta dirección no está permitida. Use, por ejemplo, https://example.org o /page.",
+    EditorMessages.selectLinkText   -> "Seleccione primero el texto del vínculo.",
     EditorMessages.missingUploader  -> "No hay ningún servicio de subida de imágenes configurado.",
     EditorMessages.closeDialog      -> "Cierra primero el cuadro de diálogo abierto.",
     EditorMessages.noLongerEditable -> "El editor ya no se puede editar.",
@@ -914,6 +916,7 @@ object Spanish extends EditorLanguage:
     EditorMessages.unsupportedMarkdown -> "El HTML y otras marcas de texto se editan en el modo de código Markdown.",
     EditorMessages.unsupportedImageWidth -> "El ancho de la imagen está fuera del intervalo admitido.",
     EditorMessages.invalidImageReference -> "La dirección o el ancho de la imagen no es válido.",
+    EditorMessages.imageRefused("")      -> "No se pudo guardar la imagen «{name}».",
     EditorMessages.uploading(0)          -> "Subiendo imágenes: {count}…",
     EditorMessages.markdownFallback("")  -> "Vista Markdown: {reason}"
   )

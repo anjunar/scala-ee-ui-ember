@@ -895,6 +895,8 @@ object Italian extends EditorLanguage:
     EditorMessages.imageWidth          -> "Larghezza in pixel (vuoto per la dimensione originale)",
     EditorMessages.invalidWidth        -> "Inserisci una larghezza dell’immagine tra 1 e 100000.",
     EditorMessages.invalidImageAddress -> "L’indirizzo dell’immagine non è consentito.",
+    EditorMessages.invalidLinkAddress -> "Questo indirizzo non è consentito. Usare ad esempio https://example.org o /page.",
+    EditorMessages.selectLinkText   -> "Selezionare prima il testo del collegamento.",
     EditorMessages.missingUploader  -> "Non è configurato alcun servizio di caricamento immagini.",
     EditorMessages.closeDialog      -> "Chiudi prima la finestra di dialogo aperta.",
     EditorMessages.noLongerEditable -> "L’editor non è più modificabile.",
@@ -914,6 +916,7 @@ object Italian extends EditorLanguage:
     EditorMessages.unsupportedMarkdown -> "L’HTML e altri attributi di testo si modificano nella modalità sorgente Markdown.",
     EditorMessages.unsupportedImageWidth -> "La larghezza dell’immagine è fuori dall’intervallo supportato.",
     EditorMessages.invalidImageReference -> "L’indirizzo o la larghezza dell’immagine non è valido.",
+    EditorMessages.imageRefused("")     -> "Non è stato possibile salvare l’immagine «{name}».",
     EditorMessages.uploading(0)         -> "Caricamento immagini: {count}…",
     EditorMessages.markdownFallback("") -> "Vista Markdown: {reason}"
   )

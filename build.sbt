@@ -153,6 +153,26 @@ lazy val commonJsSettings = Seq(
   Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withBatchMode(true))
 ) ++ JsTestAdapters.settings
 
+/** The program of an island: a classic script, which a browser takes as a module as well, made small. It is a resource
+  * of the page's JAR, and the harness of the browser tests serves it from `target`, too.
+  */
+def islandProgram(directory: String): Seq[Setting[?]] = Seq(
+  Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.NoModule).withSourceMap(false)),
+  Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true): @scala.annotation.nowarn),
+  Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+    (LocalRootProject / baseDirectory).value / "target" / directory
+)
+
+/** The licence of the icons, for a JAR with a program that has them. */
+lazy val iconLicences = Def.task {
+  val licences = (LocalRootProject / baseDirectory).value / "ember-icons"
+  val target   = (Compile / resourceManaged).value / "META-INF" / "licenses"
+  Seq("NOTICE", "LICENSE-Apache-2.0.txt").map { name =>
+    IO.copyFile(licences / name, target / name)
+    target / name
+  }
+}
+
 // A project's Node processes end with its tests, not with the command (F-DX1-7).
 JsTestAdapters.global
 
@@ -2977,14 +2997,7 @@ lazy val emberIsland = projectMatrix
           IO.write(styles, sheets.map(IO.read(_)).mkString("\n"))
           Seq(script, styles)
         }.taskValue,
-        Compile / resourceGenerators += Def.task {
-          val licences = (LocalRootProject / baseDirectory).value / "ember-icons"
-          val target   = (Compile / resourceManaged).value / "META-INF" / "licenses"
-          Seq("NOTICE", "LICENSE-Apache-2.0.txt").map { name =>
-            IO.copyFile(licences / name, target / name)
-            target / name
-          }
-        }.taskValue
+        Compile / resourceGenerators += iconLicences.taskValue
       )
     )
   )
@@ -3019,14 +3032,7 @@ lazy val emberIslandClient =
     .settings(domSettings)
     .settings(uiCoreSettings)
     .settings(commonJsSettings)
-    .settings(
-      // A classic script, which a browser takes as a module as well, made small: it is a resource of the page's JAR.
-      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.NoModule).withSourceMap(false)),
-      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true): @scala.annotation.nowarn),
-      // The harness of the browser tests serves it, too.
-      Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
-        (LocalRootProject / baseDirectory).value / "target" / "ember-page-editor"
-    )
+    .settings(islandProgram("ember-page-editor"))
     .settings(
       boundarySettings(
         allowedProjects = Seq(
@@ -3228,9 +3234,61 @@ lazy val emberControl = projectMatrix
         "scala-ee-ui-browser-viewport_",
         // Its suites only.
         "scala-ee-ui-browser-testkit_"
+      ),
+      // A page on a server has the editor from here, too: the program of the other half, `ember-control-client`, and
+      // its styles stand beside `EditorProgram`. The browser gets them from the server's class path.
+      jvmSettings = Seq(
+        // The toolbar's icons are in the program.
+        licenses += "Apache-2.0" -> uri("https://www.apache.org/licenses/LICENSE-2.0"),
+        Compile / resourceGenerators += Def.task {
+          val _      = (LocalProject("ember-control-client") / Compile / fullLinkJS).value
+          val linked =
+            (LocalProject("ember-control-client") / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value
+          val base   = (LocalRootProject / baseDirectory).value
+          val target = (Compile / resourceManaged).value / "ember" / "editor" / "control"
+          val script = target / "markdown-editor.js"
+          val styles = target / "markdown-editor.css"
+          IO.write(script, IO.read(linked / "main.js"))
+          IO.copyFile(base / "ember-control-client" / "src" / "main" / "css" / "markdown-editor.css", styles)
+          Seq(script, styles)
+        }.taskValue,
+        Compile / resourceGenerators += iconLicences.taskValue
       )
     )
   )
+
+// The program that shows the control in the browser for a page that runs on a server (docs/MARKDOWN-ISLAND.md). An
+// application gets it from the JAR of `ember-control` for the JVM and does not need this module.
+lazy val emberControlClient =
+  Project(id = "ember-control-client", base = file("ember-control-client"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(emberControlJS, emberIconsJS)
+    .settings(
+      name        := "scala-ee-ui-ember-control-client",
+      moduleName  := "scala-ee-ui-ember-control-client",
+      description := "Ember's form control in the browser, in the element of a page that may run on a server.",
+      Compile / mainClass                    := Some("ember.editor.control.client.Main"),
+      scalaJSUseMainModuleInitializer        := true,
+      Test / scalaJSUseMainModuleInitializer := false
+    )
+    .settings(testSettings)
+    .settings(publishSettings)
+    .settings(domSettings)
+    .settings(uiCoreSettings)
+    .settings(commonJsSettings)
+    .settings(islandProgram("ember-markdown-editor"))
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq("ember-control", "ember-icons"),
+        forbiddenImports = Seq("ember.editor.document", "ember.editor.documentcontrol", "ember.editor.island"),
+        allowedModules = uiModules ++ Seq(
+          "scala-ee-ui-forms_",
+          "scala-ee-ui-browser-forms_",
+          "scala-ee-ui-browser-controls_",
+          "scala-ee-ui-browser-viewport_"
+        )
+      )
+    )
 
 // Unpublished browser test application with its own linked output.
 lazy val emberIntegration =
@@ -3293,9 +3351,12 @@ lazy val emberIntegration =
       // tatsaechlich ausgelieferte Linkerausgabe laufen soll und nicht gegen einen Dev-Build.
       Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
         (LocalRootProject / baseDirectory).value / "target" / "ember-browser-tests",
-      // The page with the editor as an island needs that program too, which knows nothing of this one.
+      // The pages with an editor as an island need those programs too, which know nothing of this one.
       Compile / fullLinkJS := (Compile / fullLinkJS)
-        .dependsOn(LocalProject("ember-island-client") / Compile / fullLinkJS)
+        .dependsOn(
+          LocalProject("ember-island-client") / Compile / fullLinkJS,
+          LocalProject("ember-control-client") / Compile / fullLinkJS
+        )
         .value,
       Compile / fastLinkJS / scalaJSLinkerOutputDirectory :=
         (LocalRootProject / baseDirectory).value / "target" / "ember-browser-tests-fast"
@@ -4383,6 +4444,7 @@ lazy val root = Project(id = "ember-root", base = file("."))
       editorDisplayProfile,
       editorDocumentProfile,
       emberIslandClient,
+      emberControlClient,
       emberIntegration,
       emberDemo
     ) ++ fxModules.map(m => m: ProjectReference))*

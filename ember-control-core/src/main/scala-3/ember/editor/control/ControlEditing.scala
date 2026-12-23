@@ -89,3 +89,20 @@ private[editor] final class ControlEditing(
   }
 
 }
+
+private[editor] object ControlEditing {
+
+  private val rules =
+    MarkdownSupports.everything(media = NativeMediaPolicy(schemes = Set.empty)) ++
+      TableFormats.markdownRules
+
+  private lazy val schema: Schema =
+    new ControlEditing("text", MediaUrlPolicy.internal, EditorText.fallback).resolved.schema
+
+  /** The document of `source` for readers, or why a control can only show it as Markdown. May be
+    * called by any number of threads at once.
+    */
+  def read(source: String, policy: MediaUrlPolicy): Either[EditorError, Document] =
+    new UiMarkdownCodec(rules, NodeIdGenerator.sequential("text"), policy)
+      .decode(source, schema, NodeId("document"))
+}
