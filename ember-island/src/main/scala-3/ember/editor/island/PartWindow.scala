@@ -37,6 +37,8 @@ private[island] final class PartWindow(settings: PartSettings[?], language: Stri
   override def compose(): Unit =
     addClass("ember-part-window")
     setAttribute("role", "dialog")
+    setAttribute("aria-modal", "true")
+    setAttribute("tabindex", "-1")
     setAttribute("aria-label", settings.part.title)
     onHandler("keydown", Keys("Escape"))(_ =>
       settings.closed()
@@ -64,4 +66,7 @@ private[island] final class PartWindow(settings: PartSettings[?], language: Stri
       }
     }
 
-  override def afterCompose(): Unit = settings.form.shown()
+  // The keys are the window's now; a form that knows its first field takes them from there.
+  override def afterCompose(): Unit =
+    host.focus()
+    settings.form.shown()

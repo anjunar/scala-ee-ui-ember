@@ -18,7 +18,6 @@ import ember.editor.json.JsonValue
 import ember.editor.sdt.RegionKey
 import ember.editor.web.WebPiece
 
-import java.util.UUID
 import scala.util.control.NonFatal
 import scala.util.{Failure, Success}
 
@@ -108,7 +107,10 @@ final class PageEditor private[island] (
   // What the page wants done
   // -----------------------------------------------------------------------------------------------
 
-  private val orders = Property(Orders(UUID.randomUUID().toString, Vector.empty))
+  // Another page of the same editor has another name for its orders.
+  private val orders =
+    val page = NodeIdGenerator.random("page").next(_ => false)
+    Property(Orders(page.value, Vector.empty))
   private var last   = 0
 
   private def order(next: Order): Unit =

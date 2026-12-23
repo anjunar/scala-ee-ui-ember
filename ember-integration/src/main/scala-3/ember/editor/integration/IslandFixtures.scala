@@ -15,7 +15,6 @@ import ember.editor.ribbon.RibbonTheme
 import ember.editor.richtext.*
 import ember.editor.sdt.*
 import ember.editor.section.{SectionBreak, SectionNode, SectionStart}
-import ember.editor.format.FormatSet
 import ember.editor.web.*
 import org.scalajs.dom
 
@@ -64,14 +63,16 @@ object IslandFixtures:
 
     // Not fields that the editor could show: the page has to.
     override def form(settings: String, context: PartContext): Option[PartForm[String]] =
-      Some(new PartForm[String]:
-        private var now                  = settings
-        val component: AbstractComponent = new Element("input")(self =>
-          self.setAttribute("aria-label", "Nummer")
-          self.setAttribute("value", settings)
-          self.onHandler("input")(event => now = event.value)
-        )
-        def settings: Either[PartProblem, String] = Right(now))
+      Some(new StandForm(settings))
+
+  private final class StandForm(start: String) extends PartForm[String]:
+    private var now                  = start
+    val component: AbstractComponent = new Element("input")(self =>
+      self.setAttribute("aria-label", "Nummer")
+      self.setAttribute("value", start)
+      self.onHandler("input")(event => now = event.value)
+    )
+    def settings: Either[PartProblem, String] = Right(now)
 
   private object FairAddIn extends BrowserAddIn:
     val addIn: AddIn = new AddIn:

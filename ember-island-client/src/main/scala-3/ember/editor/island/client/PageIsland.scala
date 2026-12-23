@@ -2,6 +2,7 @@ package ember.editor.island.client
 
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{DomNodes, IslandElement}
+import com.anjunar.scalaee.ui.html.ElementComponent
 import ember.editor.actions.{ActionText, EditorAddition}
 import ember.editor.addin.{AddInCommands, PartChange, PartNode}
 import ember.editor.browseraddin.{BrowserAddIn, PartContexts}
@@ -38,9 +39,11 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
   private val orders  = island.property(Names.Waiting, "")
   private val isFixed = island.property("readOnly", false)
 
-  // The editor puts a class on its element, and those of the island are the page's.
-  private val host =
-    island.element.appendChild(dom.document.createElement("div")).asInstanceOf[dom.HTMLElement]
+  // The editor puts a class on its element, and those of the island are the page's. What opens over
+  // it, such as a window of the page's, belongs to a component.
+  private val owner = island.show(new PageIsland.Box)
+  private val host  = DomNodes.raw(owner.host).asInstanceOf[dom.HTMLElement]
+
   private val previews = new PagePreviews(island.element)
   private val settings = new PageSettings(tell, form, answer)
   private val windows  = new PageWindows(tell)
@@ -70,7 +73,6 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
     isGone = true
     close()
     previews.close()
-    host.remove()
   })
 
   // -----------------------------------------------------------------------------------------------
@@ -82,7 +84,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
     isStale = true
     soon {
       isStale = false
-      place = open.fold(place)(_.editor.session.selection)
+      place = open.fold(place)(_.place)
       show(island.element.asInstanceOf[js.Dynamic].value.asInstanceOf[String])
     }
 
@@ -129,7 +131,8 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
       document <- if json.isEmpty then Right(documents.empty) else documents.read(json)
       _ = parts.learn(document)
       dressed <- head.dressed(document)
-      editor  <- DocumentEditor.mount(
+      editor  <- DocumentEditor.mountFor(
+        owner,
         host,
         Some(documents.write(dressed)),
         tools.options(
@@ -197,7 +200,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
     val (ribbon, inspector) = tools.state
     write(
       obj(
-        "selection" -> selection(open.fold(place)(_.editor.session.selection)),
+        "selection" -> selection(open.fold(place)(_.place)),
         "ribbon"    -> ribbon,
         "inspector" -> inspector,
         "page"      -> page,
@@ -234,10 +237,10 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
       orders <- read(orders.get).flatMap(Orders.read)
     do
       if orders.page != page then
+        // It knows nothing yet of what the one before has heard.
+        if page.nonEmpty then told = None
         page = orders.page
         seen = 0
-        // It knows nothing yet of what the one before has heard.
-        told = None
         tellPlace(open.editor.session)
       val next = orders.waiting.filter(_._1 > seen)
       next.lastOption.foreach { (last, _) =>
@@ -317,6 +320,9 @@ object PageIsland:
     PageStyles.take()
     IslandElement.define(Names.TagName)(new PageIsland(_, beside.toVector): Unit)
 
+  private final class Box extends ElementComponent:
+    val tagName = "div"
+
   /** An editor that is there, with what it was made of. */
   private final class Open(
       val setup: Setup,
@@ -333,6 +339,11 @@ object PageIsland:
       .map(_.asInstanceOf[dom.HTMLElement])
 
     def json: String = documents.write(head.bare(editor.session.document))
+
+    /** Where the author is; the browser may not have told the editor of the last key yet. */
+    def place: Option[Selection] =
+      editor.selection.importPendingNative()
+      editor.session.selection
 
     /** Gives the document the look it has for visitors. */
     def dress(): Unit =
