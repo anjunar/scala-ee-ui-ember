@@ -97,6 +97,51 @@ final class BrowserAddIns private (
   ): AbstractComponent =
     made.get(context.node).filterNot(_ => context.editing).fold(part.show(context))(_())
 
+  /** The component that shows a part of a document, made anew and not mounted yet: for a program
+    * that shows the parts of a document apart from it, as a page on a server does for an editor in
+    * the browser (`ember-island`). `None` for a part this application cannot show.
+    */
+  def show(
+      part: PartNode,
+      document: DocumentRead,
+      profile: RenderProfile
+  ): Option[AbstractComponent] =
+    ready(part.payload).map(component(_, new PartContext(profile, part.id, document)))
+
+  /** The form of a part of a document, made anew; `None` for a part that cannot be shown or has
+    * none. To change the part with it, see [[settings]].
+    */
+  def formOf(part: PartNode, document: DocumentRead): Option[PartForm[?]] =
+    settings(part, document)(_ => Right(())).map(_.form)
+
+  /** The settings of a part of a document with the form an author changes them with, apart from an
+    * editor. `None` for a part that cannot be shown or has no form.
+    *
+    * @param submit
+    *   takes over what [[PartSettings.apply]] finds good
+    * @param whenClosed
+    *   told once the window with them is gone
+    */
+  def settings(part: PartNode, document: DocumentRead)(
+      submit: PartPayload => Either[EditorError, Unit],
+      whenClosed: () => Unit = () => ()
+  ): Option[PartSettings[?]] =
+    ready(part.payload).flatMap(
+      settingsOf(_, new PartContext(RenderProfile.Editor, part.id, document), submit, whenClosed)
+    )
+
+  private def settingsOf[S](
+      ready: ReadyPart[S],
+      context: PartContext,
+      submit: PartPayload => Either[EditorError, Unit],
+      whenClosed: () => Unit
+  ): Option[PartSettings[S]] = ready
+    .form(context)
+    .map { form =>
+      val part = ready.view.part
+      new PartSettings(part, form, settings => submit(PartPayload.of(part, settings)), whenClosed)
+    }
+
   /** The parts as components, and the HTML of the nodes the add-ins bring of their own. */
   val html: HtmlSupport = registry.addIns
     .map(_.html)

@@ -107,7 +107,8 @@ def crossRows(
 def viewRows(
     allowedProjects: Seq[String],
     forbiddenImports: Seq[String],
-    allowedModules: Seq[String]
+    allowedModules: Seq[String],
+    jvmSettings: Seq[Setting[?]] = Nil
 )(matrix: ProjectMatrix): ProjectMatrix =
   matrix
     .defaultAxes(scalaJsFirst*)
@@ -125,7 +126,7 @@ def viewRows(
         allowedProjects = allowedProjects.map(_ + "JVM"),
         forbiddenImports = forbiddenImports,
         allowedModules = allowedModules
-      )
+      ) ++ jvmSettings
     )
 
 lazy val commonJsSettings = Seq(
@@ -2186,6 +2187,7 @@ lazy val emberBrowserAddinJS      = emberBrowserAddin.js(scalaV)
 lazy val emberBrowserSdtJS        = emberBrowserSdt.js(scalaV)
 lazy val emberRibbonJS            = emberRibbon.js(scalaV)
 lazy val emberBrowserInspectorJS  = emberBrowserInspector.js(scalaV)
+lazy val emberIslandJS            = emberIsland.js(scalaV)
 
 lazy val viewModules = Seq(
   emberUi,
@@ -2207,7 +2209,8 @@ lazy val viewModules = Seq(
   emberBrowserSdt,
   emberRibbon,
   emberBrowserInspector,
-  emberAddinCdi
+  emberAddinCdi,
+  emberIsland
 )
 
 /** Every cross module; their rows are aggregated by the root and named by `jvmRows`. */
@@ -2863,6 +2866,156 @@ lazy val emberAddinCdi = projectMatrix
       allowedModules = uiModules
     )
   )
+
+// 3.8: the big editor as an island of a page (docs/ISLAND.md). This is the page's half: the format of its documents, the
+// component that stands in the page and what it says to the editor. The page may run in the browser or on a server
+// (Scala EE Remote); the JVM row's JAR has the program and the styles of the other half, `ember-island-client`, as
+// resources beside `PageEditor`.
+lazy val emberIsland = projectMatrix
+  .in(file("ember-island"))
+  .withId("ember-island")
+  .dependsOn(
+    emberCore,
+    emberJson,
+    emberHtml,
+    emberAddin,
+    emberBrowserAddin,
+    emberDocumentFormats,
+    emberToolbarCore,
+    emberRibbonCore,
+    emberActions,
+    emberField,
+    emberSdt,
+    emberWeb,
+    // Its suites take the UI thread as a turn with `UiTurns`.
+    emberUi % "compile->compile;test->test"
+  )
+  .settings(
+    name        := "scala-ee-ui-ember-island",
+    moduleName  := "scala-ee-ui-ember-island",
+    description := "Ember's editor for web pages as a field of a page that may run on a server.",
+    libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser-forms" % scalaEeUiV
+  )
+  .settings(testSettings)
+  .settings(publishSettings)
+  .settings(uiCoreSettings)
+  .pipe(
+    viewRows(
+      allowedProjects = Seq(
+        "ember-core",
+        "ember-json",
+        "ember-html",
+        "ember-addin",
+        "ember-browser-addin",
+        "ember-document-formats",
+        "ember-toolbar-core",
+        "ember-ribbon-core",
+        "ember-actions",
+        "ember-field",
+        "ember-sdt",
+        "ember-web",
+        "ember-ui"
+      ),
+      forbiddenImports = Seq("org.scalajs.dom", "ember.editor.documentcontrol", "ember.editor.control", "ui.viewport"),
+      // The framework's forms bring its controls and its viewport.
+      allowedModules = uiModules ++ Seq(
+        "scala-ee-ui-forms_",
+        "scala-ee-ui-browser-forms_",
+        "scala-ee-ui-browser-controls_",
+        "scala-ee-ui-browser-viewport_"
+      ),
+      // The browser gets them from the server's class path.
+      jvmSettings = Seq(
+        // The ribbon's icons are in the program.
+        licenses += "Apache-2.0" -> uri("https://www.apache.org/licenses/LICENSE-2.0"),
+        Compile / resourceGenerators += Def.task {
+          val _      = (LocalProject("ember-island-client") / Compile / fullLinkJS).value
+          val linked =
+            (LocalProject("ember-island-client") / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value
+          val base   = (LocalRootProject / baseDirectory).value
+          val target = (Compile / resourceManaged).value / "ember" / "editor" / "island"
+          val script = target / "page-editor.js"
+          val styles = target / "page-editor.css"
+          val sheets = Seq(
+            base / "ember-toolbar" / "src" / "main" / "resources" / "ember-toolbar.css",
+            base / "ember-ribbon" / "src" / "main" / "resources" / "ember-ribbon.css",
+            base / "ember-browser-inspector" / "src" / "main" / "resources" / "ember-inspector.css",
+            base / "ember-island-client" / "src" / "main" / "css" / "page-editor.css"
+          )
+          IO.write(script, IO.read(linked / "main.js"))
+          IO.write(styles, sheets.map(IO.read(_)).mkString("\n"))
+          Seq(script, styles)
+        }.taskValue,
+        Compile / resourceGenerators += Def.task {
+          val licences = (LocalRootProject / baseDirectory).value / "ember-icons"
+          val target   = (Compile / resourceManaged).value / "META-INF" / "licenses"
+          Seq("NOTICE", "LICENSE-Apache-2.0.txt").map { name =>
+            IO.copyFile(licences / name, target / name)
+            target / name
+          }
+        }.taskValue
+      )
+    )
+  )
+
+// The other half (docs/ISLAND.md): the program that fills the element of a page editor in the browser. As a library it is
+// for an application whose add-ins have code of their own in the editor, which links a program with them.
+lazy val emberIslandClient =
+  Project(id = "ember-island-client", base = file("ember-island-client"))
+    .enablePlugins(ScalaJSPlugin)
+    .dependsOn(
+      emberIslandJS,
+      emberDocumentControlJS,
+      emberRibbonJS,
+      emberBrowserInspectorJS,
+      emberBrowserHandlesJS,
+      emberBrowserAddinJS,
+      emberBrowserSdtJS,
+      emberWebActionsJS,
+      emberReviewJS,
+      emberIconsJS
+    )
+    .settings(
+      name        := "scala-ee-ui-ember-island-client",
+      moduleName  := "scala-ee-ui-ember-island-client",
+      description := "Ember's editor for web pages in the browser, in the element of a page that may run on a server.",
+      Compile / mainClass             := Some("ember.editor.island.client.Main"),
+      scalaJSUseMainModuleInitializer := true,
+      Test / scalaJSUseMainModuleInitializer := false
+    )
+    .settings(testSettings)
+    .settings(publishSettings)
+    .settings(domSettings)
+    .settings(uiCoreSettings)
+    .settings(commonJsSettings)
+    .settings(
+      // A classic script, which a browser takes as a module as well, made small: it is a resource of the page's JAR.
+      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.NoModule).withSourceMap(false)),
+      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true): @scala.annotation.nowarn)
+    )
+    .settings(
+      boundarySettings(
+        allowedProjects = Seq(
+          "ember-island",
+          "ember-document-control",
+          "ember-ribbon",
+          "ember-browser-inspector",
+          "ember-browser-handles",
+          "ember-browser-addin",
+          "ember-browser-sdt",
+          "ember-web-actions",
+          "ember-review",
+          "ember-icons"
+        ),
+        forbiddenImports = Seq("ember.editor.page", "ember.editor.docx", "ember.editor.standard"),
+        allowedModules = uiModules ++ Seq(
+          "scala-ee-ui-forms_",
+          "scala-ee-ui-browser-forms_",
+          "scala-ee-ui-browser-controls_",
+          "scala-ee-ui-browser-viewport_"
+        )
+      )
+    )
 
 // RB3: the ribbon in the browser (docs/RIBBON-PLAN.md, section 13): the renderer of `ember-ribbon-core`'s model in
 // the place of the document editor's toolbar. The document control does not know it: an application that wants a
@@ -4236,6 +4389,7 @@ lazy val root = Project(id = "ember-root", base = file("."))
       editorStandardProfile,
       editorDisplayProfile,
       editorDocumentProfile,
+      emberIslandClient,
       emberIntegration,
       emberDemo
     ) ++ fxModules.map(m => m: ProjectReference))*
