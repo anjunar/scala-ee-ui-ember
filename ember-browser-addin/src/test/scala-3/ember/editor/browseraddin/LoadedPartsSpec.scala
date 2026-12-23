@@ -83,7 +83,8 @@ final class LoadedPartsSpec extends AsyncFlatSpec with Matchers:
     form.settings shouldBe Right("Tea")
     root.collectHtml() should not include "<input"
     shops.success(Vector("Books", "Merch"))
-    shops.future.map { _ =>
+    // One turn later than the fields, and so behind the form that shows them.
+    form.sections.flatMap(_ => Future.unit.map(identity)).map { _ =>
       root.collectHtml() should include("<input")
       form.settings shouldBe Right("Books or Merch")
       asked shouldBe 1

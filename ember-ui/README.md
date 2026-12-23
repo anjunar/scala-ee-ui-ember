@@ -44,6 +44,8 @@ DocumentView.renderToHtml(document, ParagraphSupport.views) // Content profile
 SSR renders a `Document` without local selection, history or focus — which is exactly why this
 method takes a `Document`, not a session.
 
+In a page of components, `DocumentView.show(document, this, views)` makes the same a part of that page (from 3.8.0).
+
 ## Two hosts the selection port needs
 
 `ContainerElement.contentHost` and `TextRunElement.textHost` say where a node's children, or its
