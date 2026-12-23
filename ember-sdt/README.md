@@ -134,5 +134,5 @@ region as well. A region the layout hides stands nowhere in the document and is 
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-sdt" % "3.7.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-sdt" % "3.8.0"
 ```

@@ -56,7 +56,7 @@ MailMerge.letters(session.document)  // Right(a document for each record)
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-merge" % "3.7.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-merge" % "3.8.0"
 ```
 
 ## Tests

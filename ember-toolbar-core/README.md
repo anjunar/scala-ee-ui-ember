@@ -41,7 +41,7 @@ stays `ember.editor.toolbar`, and `ember-toolbar` depends on this module, so cod
 Available from 2.1.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-toolbar-core" % "3.7.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-toolbar-core" % "3.8.0"
 ```
 
 ## Tests

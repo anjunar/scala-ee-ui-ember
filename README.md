@@ -15,7 +15,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.5.0 | as 3.4, with a ribbon in both editors, handles to resize, turn and crop pictures and to move tables, Ember's words in fifteen languages beside English and a theme of the application's own on JavaFX ([moving from 3.4](docs/MIGRATION-3.5.md)) | 3.9 | MIT |
 | 3.6.0 | as 3.5, with add-ins that bring parts of an application into a document, regions that keep the text of a page apart from its layout per device, and documents as web pages ([moving from 3.5](docs/MIGRATION-3.6.md)) | 3.9 | MIT |
 | 3.7.0 | as 3.6, with an inspector beside the document for everything about what is selected, short context menus and regions that move up and down ([moving from 3.6](docs/MIGRATION-3.7.md)) | 3.9 | MIT |
-| 3.8 (not released yet) | as 3.7, with every view rendered by a server on the JVM too, and both editors, the one for web pages and the small one for Markdown, as islands of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
+| 3.8.0 | as 3.7, with every view rendered by a server on the JVM too, and both editors, the one for web pages and the small one for Markdown, as islands of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly
@@ -43,17 +43,17 @@ addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 enablePlugins(ScalaJSPlugin)
 
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"      % "3.7.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "3.7.0",
-  "com.anjunar" %% "scala-ee-ui-ember-html"      % "3.7.0",
-  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "3.7.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"      % "3.8.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "3.8.0",
+  "com.anjunar" %% "scala-ee-ui-ember-html"      % "3.8.0",
+  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "3.8.0"
 )
 ```
 
 The whole editor as a field of a Scala EE UI form, with Markdown as its value, is one module:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "3.7.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "3.8.0"
 ```
 
 From 2.1.0 the headless modules (see [Modules](#modules)) are also built for the JVM, under the same names with
@@ -64,9 +64,9 @@ lines:
 
 ```scala
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"             % "3.7.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "3.7.0",
-  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "3.7.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"             % "3.8.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "3.8.0",
+  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "3.8.0"
 )
 ```
 

@@ -43,7 +43,7 @@ built from. The twin of `ember-standard-formats`; the views come with `ember-doc
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-document-formats" % "3.7.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-document-formats" % "3.8.0"
 ```
 
 ## Quick start
