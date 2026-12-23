@@ -6,8 +6,8 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-// The root would run them all at once, and the JavaFX spike is left out of every gate (docs/JAVAFX-PLAN.md).
-const apart = ['ember-root', 'ember-fx-spike']
+// The root would run them all at once.
+const apart = ['ember-root']
 
 /** The sbt IDs `sbt projects` names, without the ones that stand apart. */
 export function projectIds(output) {

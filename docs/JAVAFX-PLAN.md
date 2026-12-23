@@ -393,6 +393,8 @@ Chromium, Firefox and WebKit, 0 failed.
 
 ## Appendix F. FX1: spike S-FX1, evidence (2026-12-15)
 
+Its code is no longer in the repository; it is in the history up to `86197cc`.
+
 Built on `master` in one local commit after FX2. The spike is the sbt project `ember-fx-spike` (directory
 `ember-fx-spike`, package `ember.fxspike`): `publish / skip`, and not aggregated by the root, so `Test/testOnly *`,
 `publishLocal`, the boundary lint and the gate leave it out. It runs on the JVM rows of `ember-core`,
