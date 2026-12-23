@@ -42,18 +42,20 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
   private val host =
     island.element.appendChild(dom.document.createElement("div")).asInstanceOf[dom.HTMLElement]
   private val previews = new PagePreviews(island.element)
-  private val settings = new PageSettings(island, form, answer)
-  private val windows  = new PageWindows(island)
+  private val settings = new PageSettings(tell, form, answer)
+  private val windows  = new PageWindows(tell)
   private val tools    = new PageTools
 
   private var open    = Option.empty[Open]
   private var shown   = "" // what the editor began with
   private var place   = Option.empty[Selection]
-  private var told    = Option.empty[String] // where the page has heard that the author is
+  private var told    = Option.empty[JsonValue.Obj] // where the page has heard that the author is
   private var page    = ""                   // whose orders these are
   private var seen    = 0
   private var isStale = false
   private var isGone  = false
+
+  private def tell(event: String, said: JsonValue.Obj): Unit = island.tell(event, write(said))
 
   // The page's value makes the first editor, and that one begins where the author was.
   island.view(() => view)(restore)
@@ -135,7 +137,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
           profile,
           Vector[EditorAddition](
             parts.addIns.editing(windows),
-            new PageControls(island, setup, states)
+            new PageControls(tell, setup, states)
           ),
           themeNow,
           () => made.map(_.editor.session)
@@ -179,15 +181,13 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
 
   /** Tells the page the part that is selected and the region the cursor is in, if it is another. */
   private def tellPlace(session: EditorSession): Unit =
-    val now = write(
-      obj(
-        "part"   -> PartContexts.selected(session).map(_.id.value),
-        "region" -> RegionNode.atCaret(session.document, session.selection).map(_.key.value)
-      )
+    val now = obj(
+      "part"   -> PartContexts.selected(session).map(_.id.value),
+      "region" -> RegionNode.atCaret(session.document, session.selection).map(_.key.value)
     )
     if !told.contains(now) then
       told = Some(now)
-      soon(if told.contains(now) then island.tell(Names.Placed, now))
+      soon(if told.contains(now) then tell(Names.Placed, now))
 
   // -----------------------------------------------------------------------------------------------
   // What the author sees beside the document
@@ -246,7 +246,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         next.foreach((_, order) => carryOut(open, order))
       }
       orders.waiting.lastOption.foreach((last, _) =>
-        soon(island.tell(Names.Done, write(obj("page" -> page, "number" -> last))))
+        soon(tell(Names.Done, obj("page" -> page, "number" -> last)))
       )
 
   private def carryOut(open: Open, order: Order): Unit =

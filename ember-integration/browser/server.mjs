@@ -76,6 +76,20 @@ const pagesFontFaces = pagesFontFiles
     return `@font-face {font-family: '${family}'; src: url('/pages-fonts/${name}'); font-weight: ${/Bold/.test(style) ? 700 : 400}; font-style: ${/Italic|Oblique/.test(style) ? 'italic' : 'normal'}}`
   })
   .join(' ')
+// The big editor as an island (docs/ISLAND.md): the page is the harness's program, and the editor's program and style sheet
+// are those of the JAR, which `ember-island-client/fullLinkJS` links. The build joins the same four sheets for the JAR.
+const pageEditorStyles = [
+  'ember-toolbar/src/main/resources/ember-toolbar.css',
+  'ember-ribbon/src/main/resources/ember-ribbon.css',
+  'ember-browser-inspector/src/main/resources/ember-inspector.css',
+  'ember-island-client/src/main/css/page-editor.css',
+]
+const islandHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Ember Insel</title><link rel="stylesheet" href="/page-editor.css"><style>:root {--site-ink: #1a2b3c; --site-paper: #fffaf0} body {font-family: system-ui, sans-serif; margin: 0} .site-page {color: var(--site-ink); background: var(--site-paper)} .offers[data-tone="loud"] {color: rgb(200, 0, 0)}</style></head><body><div id="root"></div><script src="/page-editor.js"></script><script type="module">
+import { islandFixtures } from '/main.js'
+window.island = islandFixtures
+window.ready = true
+</script></body></html>`
+
 // The add-ins: `/addins` is the page as Node renders it, for the browser to take over, `/addins/editor` the document
 // editor over the same page. Both have the toolbar's stylesheet, for the editor's dialogs.
 const addInsHtml = (body) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="/toolbar.css"><style>body {font-family: system-ui, sans-serif; margin: 1rem} .offers {border: 1px solid #888; padding: .5rem}</style></head><body><div id="root">${body}</div><script type="module">
@@ -296,6 +310,28 @@ const server = createServer(async (request, response) => {
   if (path === '/regions') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(regionsHtml)
+    return
+  }
+  if (path === '/island') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(islandHtml)
+    return
+  }
+  if (path === '/page-editor.js') {
+    response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
+    response.end(await readFile(new URL('../../target/ember-page-editor/main.js', import.meta.url)))
+    return
+  }
+  if (path === '/page-editor.css') {
+    response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' })
+    response.end((await Promise.all(pageEditorStyles.map((file) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')))).join('\n'))
+    return
+  }
+  if (path === '/pictures' && request.method === 'POST') {
+    const name = decodeURIComponent(request.headers['x-file-name'] ?? '')
+    for await (const _ of request);
+    response.writeHead(name.includes('zu') ? 413 : 200, { 'content-type': 'text/plain; charset=utf-8' })
+    response.end('/picture.svg')
     return
   }
   if (path === '/web' || path === '/web/page' || path === '/web/editor') {

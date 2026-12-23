@@ -356,14 +356,7 @@ final class PageEditor private[island] (
 object PageEditor:
 
   /** The program of the editor in the browser, as a resource beside this class in the JAR for the
-    * JVM. With Scala EE Remote:
-    *
-    * {{{
-    * val code = IslandCode("page-editor", classOf[PageEditor], PageEditor.Program, PageEditor.Styles)
-    *   .withInlineStyles
-    *
-    * RemoteSettings().addIslands(code)
-    * }}}
+    * JVM. An application serves it, and gives the page the head entry that loads it (`code`).
     */
   val Program: String = "page-editor.js"
 

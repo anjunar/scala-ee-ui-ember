@@ -175,6 +175,9 @@ object AddInFixtures:
   private[integration] def profileOf(addIns: BrowserAddIns): DocumentProfile =
     new DocumentProfile(additions = Vector(addIns.profile))
 
+  /** Another page that has the shop. */
+  private[integration] def shopOf(page: AbstractComponent): Unit = Shop.provide("Anna")(using page)
+
   /** A part of the shop's offers, for another page. */
   private[integration] def offers(id: NodeId): PartBlockNode =
     PartBlockNode(id, PartPayload.of(OfferPart, Offer("Kaffee", 3, "quiet")))

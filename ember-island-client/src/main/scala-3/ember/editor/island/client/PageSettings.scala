@@ -1,7 +1,6 @@
 package ember.editor.island.client
 
 import com.anjunar.scalaee.property.ReadOnlyProperty
-import com.anjunar.scalaee.ui.browser.IslandElement
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import ember.editor.addin.{PartPayload, PartProblem}
@@ -14,11 +13,14 @@ import ember.editor.toolbar.FormSection
 import scala.concurrent.Promise
 import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
 
+/** Tells the page of an event of the editor's, with what there is to say. */
+private[client] type PageTold = (String, JsonValue.Obj) => Unit
+
 /** The settings of parts between the inspector and the page: the page says which fields there are
   * and what their values make of the settings, and the fields stand here.
   */
 private[client] final class PageSettings(
-    island: IslandElement,
+    tell: PageTold,
     offered: ReadOnlyProperty[String],
     answers: ReadOnlyProperty[String]
 ):
@@ -54,15 +56,13 @@ private[client] final class PageSettings(
         asked = Some(values)
         turn += 1
         number = turn
-        island.tell(
+        tell(
           Names.Settings,
-          Protocol.write(
-            Protocol.obj(
-              "turn"   -> number,
-              "node"   -> node.value,
-              "values" -> JsonValue.Obj(
-                values.toVector.map((key, value) => key -> JsonValue.Str(value))
-              )
+          Protocol.obj(
+            "turn"   -> number,
+            "node"   -> node.value,
+            "values" -> JsonValue.Obj(
+              values.toVector.map((key, value) => key -> JsonValue.Str(value))
             )
           )
         )
@@ -101,7 +101,7 @@ private[client] final class WindowForm(val node: NodeId) extends PartForm[JsonVa
   def settings: Either[PartProblem, JsonValue.Obj] = Left(PartProblem(""))
 
 /** The windows of the page. */
-private[client] final class PageWindows(island: IslandElement) extends PartWindows:
+private[client] final class PageWindows(tell: PageTold) extends PartWindows:
 
   private var open = Option.empty[(NodeId, PartSettings[?])]
 
@@ -111,7 +111,7 @@ private[client] final class PageWindows(island: IslandElement) extends PartWindo
     settings.form match
       case form: WindowForm =>
         open = Some(form.node -> settings)
-        island.tell(Names.Window, Protocol.write(Protocol.obj("node" -> form.node.value)))
+        tell(Names.Window, Protocol.obj("node" -> form.node.value))
         Some(() => open = None)
       case _ => None
 

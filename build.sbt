@@ -2991,7 +2991,10 @@ lazy val emberIslandClient =
     .settings(
       // A classic script, which a browser takes as a module as well, made small: it is a resource of the page's JAR.
       Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.NoModule).withSourceMap(false)),
-      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true): @scala.annotation.nowarn)
+      Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true): @scala.annotation.nowarn),
+      // The harness of the browser tests serves it, too.
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+        (LocalRootProject / baseDirectory).value / "target" / "ember-page-editor"
     )
     .settings(
       boundarySettings(
@@ -3264,7 +3267,9 @@ lazy val emberIntegration =
       emberBrowserSdtJS,
       // A document as a web page, and its Layout tab.
       emberWebJS,
-      emberWebActionsJS
+      emberWebActionsJS,
+      // The big editor as an island: the page's half. The other half is a program of its own.
+      emberIslandJS
     )
     .settings(
       name                            := "scala-ee-ui-ember-integration",
@@ -3341,7 +3346,8 @@ lazy val emberIntegration =
           "ember-browser-inspector",
           "ember-addin",
           "ember-browser-addin",
-          "ember-browser-sdt"
+          "ember-browser-sdt",
+          "ember-island"
         ),
         // Wie bei `standard` fehlt `ember.editor.ui` mit Absicht: der Harness haengt an der
         // Projektion, das ist seit P09 sein Zweck. Seit P19b faehrt er ausserdem das

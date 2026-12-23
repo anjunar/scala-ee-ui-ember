@@ -1,7 +1,6 @@
 package ember.editor.island.client
 
 import com.anjunar.scalaee.property.ReadOnlyProperty
-import com.anjunar.scalaee.ui.browser.IslandElement
 import ember.editor.actions.*
 import ember.editor.browseraddin.PartContexts
 import ember.editor.core.*
@@ -16,7 +15,7 @@ import ember.editor.toolbar.*
   * editor tells it which one was used.
   */
 private[client] final class PageControls(
-    island: IslandElement,
+    tell: PageTold,
     setup: Setup,
     states: ReadOnlyProperty[String]
 ) extends EditorAddition
@@ -48,9 +47,9 @@ private[client] final class PageControls(
       id: String,
       value: Option[String] = None
   ): Either[EditorError, Unit] =
-    island.tell(
+    tell(
       Names.Command,
-      write(obj("id" -> id, "value" -> value, "selection" -> selection(session.selection)))
+      obj("id" -> id, "value" -> value, "selection" -> selection(session.selection))
     )
     Right(())
 
