@@ -8,7 +8,6 @@ import ember.editor.table.*
 import ember.editor.ui.ProjectedView
 import com.anjunar.scalaee.ui.browser.DomNodes
 
-
 /** What a [[TableSelection]] looks like in the browser, and where one comes from.
   *
   * ==Where it comes from==
