@@ -22,7 +22,7 @@ abstract class SemanticElement(val tagName: String) extends ElementComponent:
 
   override def compose(): Unit =
     write(applied)
-    if presented.isEmpty then baseOnly() else withBase()
+    withBase()
     present(presented)
 
   /** Declarations the element has whatever its presentation: an editable text block keeps its white
@@ -30,14 +30,8 @@ abstract class SemanticElement(val tagName: String) extends ElementComponent:
     */
   protected def baseStyle: Vector[(String, String)] = Vector.empty
 
-  // Without a presentation the base is the style attribute, written as it reads, so that the
-  // browser's DOM and the server's HTML are the same string. With one, the base goes through
-  // `setStyle` like the presentation: on the server the attribute and the declarations would
-  // be two `style` attributes, in the browser the attribute would replace the declarations.
-  private def baseOnly(): Unit =
-    if baseStyle.nonEmpty then
-      host.setAttribute("style", baseStyle.map((name, value) => s"$name: $value").mkString("; "))
-
+  // Always as declarations and never as the `style` attribute: where the page's content security
+  // policy lets nobody write styles, a browser takes those from a program, and not the attribute.
   private def withBase(): Unit =
     baseStyle.foreach((name, value) => host.setStyle(name, value))
 
