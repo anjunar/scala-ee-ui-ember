@@ -3,11 +3,43 @@ package ember.editor.control
 import scala.util.matching.Regex
 import scala.collection.mutable
 
-/** The same image grammar is used by Ember, SSR and document validation. */
+/** The same image grammar is used by Ember, SSR and document validation.
+  *
+  * It is asked about whatever a visitor has sent, so none of its expressions may go through a text
+  * more than once. What repeats is possessive (`++`, `*+`), which on the JVM also needs no stack,
+  * and ends where the next image could begin.
+  */
 private[editor] object MarkdownImages {
+
+  /** Where a link or a picture leads: anything in angle brackets, or without a blank and with its
+    * parentheses in pairs.
+    */
+  private[control] val destination: String =
+    """<[^<>\r\n]++>|(?:[^\s()\\]++|\\.|\((?:[^()\\]++|\\.)*+\))++"""
+
+  /** A title in quotation marks. */
+  private[control] val title: String = """"((?:[^"\\]++|\\.)*+)""""
+
   val pattern: String =
-    """!\[((?:\\.|[^\]\\])*)\]\((<[^>\r\n]+>|(?:\\.|[^\s()\\]|\((?:\\.|[^()\\])*\))+)(?:\s+"((?:\\.|[^"\\])*)")?\)(?:\{width=([^}\r\n]*)\})?"""
+    s"""!\\[((?:[^\\]\\\\!]++|\\\\.|!(?!\\[))*+)\\]\\(($destination)(?:\\s++$title)?\\)(?:\\{width=([^{}\\r\\n]*+)\\})?"""
   val regex: Regex = pattern.r
+
+  // An escaped character first, so that no image begins with one.
+  private val escapeOrImage: Regex = ("""\\.|""" + pattern).r
+
+  private val definition: Regex =
+    ("""^ {0,3}\[((?:[^\]\\]++|\\.)++)\]:[ \t]*+(<[^>\r\n]++>|[^\s]++)(?:[ \t]++""" +
+      title + """)?[ \t]*+$""").r
+  private val escapeOrReference: Regex = {
+    val label = """\[((?:[^\[\]\\]++|\\.)*+)\]"""
+    s"""\\\\.|(!?)$label(?:$label)?""".r
+  }
+
+  private def isEscape(matched: Regex.Match): Boolean = matched.matched.startsWith("\\")
+
+  /** The address that a [[destination]] says. */
+  private[control] def address(destination: String): String =
+    unescape(destination.stripPrefix("<").stripSuffix(">"))
 
   def parse(value: String, policy: MediaUrlPolicy): Option[ImageReference] =
     regex.findFirstMatchIn(value).filter(_.matched == value).flatMap { matched =>
@@ -15,7 +47,7 @@ private[editor] object MarkdownImages {
       val width    = rawWidth.flatMap(_.toIntOption).filter(_ > 0)
       if (rawWidth.isDefined && (width.isEmpty || !rawWidth.get.matches("[1-9][0-9]*"))) None
       else {
-        val src = unescape(matched.group(2).stripPrefix("<").stripSuffix(">"))
+        val src = address(matched.group(2))
         MediaUrlPolicy
           .checked(policy, src)
           .map(ref =>
@@ -79,8 +111,9 @@ private[editor] object MarkdownImages {
           var prose  = 0
           while (index < line.length) {
             if (line(index) == '`') {
-              val run = line.substring(index).takeWhile(_ == '`')
-              val end = line.indexOf(run, index + run.length)
+              val other = line.indexWhere(_ != '`', index)
+              val run   = line.substring(index, if (other < 0) line.length else other)
+              val end   = line.indexOf(run, index + run.length)
               if (end >= 0) {
                 output.append(convert(line.substring(prose, index)))
                 output.append(line.substring(index, end + run.length))
@@ -96,12 +129,10 @@ private[editor] object MarkdownImages {
 
   private[control] def images(source: String)(replace: Regex.Match => String): String =
     mapProse(expandReferences(Option(source).getOrElse(""))) { prose =>
-      regex.replaceAllIn(
+      escapeOrImage.replaceAllIn(
         prose,
-        matched => {
-          val escapes = prose.substring(0, matched.start).reverse.takeWhile(_ == '\\').length
-          Regex.quoteReplacement(if (escapes % 2 == 1) matched.matched else replace(matched))
-        }
+        matched =>
+          Regex.quoteReplacement(if (isEscape(matched)) matched.matched else replace(matched))
       )
     }
 
@@ -110,9 +141,6 @@ private[editor] object MarkdownImages {
     * definition never breaks another use. Code and escaped examples remain untouched.
     */
   def expandReferences(source: String): String = {
-    val definition =
-      """^ {0,3}\[((?:\\.|[^\]\\])+)\]:[ \t]*(<[^>\r\n]+>|[^\s]+)(?:[ \t]+"((?:\\.|[^"\\])*)")?[ \t]*$""".r
-    val reference                    = """(!?)\[((?:\\.|[^\]\\])*)\](?:\[((?:\\.|[^\]\\])*)\])?""".r
     def label(value: String): String = unescape(value).trim.replaceAll("\\s+", " ").toLowerCase
     val definitions                  = mutable.Map.empty[String, (String, String)]
     mapProse(source) { prose =>
@@ -130,15 +158,14 @@ private[editor] object MarkdownImages {
     val expanded = mapProse(source) { prose =>
       if (definition.matches(prose)) prose
       else
-        reference.replaceAllIn(
+        escapeOrReference.replaceAllIn(
           prose,
           matched => {
-            val key = label(Option(matched.group(3)).filter(_.nonEmpty).getOrElse(matched.group(2)))
-            val escaped =
-              prose.substring(0, matched.start).reverse.takeWhile(_ == '\\').length % 2 == 1
+            def key =
+              label(Option(matched.group(3)).filter(_.nonEmpty).getOrElse(matched.group(2)))
             val inline = matched.end < prose.length && prose(matched.end) == '('
             val result =
-              if (escaped || inline) matched.matched
+              if (isEscape(matched) || inline) matched.matched
               else
                 definitions.get(key) match {
                   case Some((destination, title)) =>

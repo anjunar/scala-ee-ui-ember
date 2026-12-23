@@ -385,6 +385,10 @@ private final class BlockParser(source: String, profile: MarkdownProfile):
       failure = Some(ParseError.LimitExceeded("maxBlocks", limits.maxBlocks, created))
 
     val child = new OpenBlock(kind, startOffset, tip)
+    // `materialise` wuerde den Baum doch ablehnen. Eine Zeile aus lauter `- - - -` ist hier fertig
+    // und nicht erst nach zehntausend Listen, von denen jede den Rest der Zeile ansieht.
+    if child.depth > limits.maxDepth && failure.isEmpty then
+      failure = Some(ParseError.LimitExceeded("maxDepth", limits.maxDepth, child.depth))
     child.startLine = lineNumber
     child.endLine = lineNumber
     tip.children += child
@@ -698,9 +702,7 @@ private final class BlockParser(source: String, profile: MarkdownProfile):
           // Ein `###` am Zeilenende ist eine schliessende Sequenz, kein Inhalt.
           val rest = restOfLine(offset)
           block.lineMap += ((0, lineStart + offset))
-          block.content.append(
-            AtxTrailing.replaceFirstIn(AtxOnlyClosing.replaceFirstIn(rest, ""), "")
-          )
+          block.content.append(withoutClosing(rest))
           advanceOffset(currentLine.length - offset, false)
           Start.Leaf
 
@@ -970,22 +972,32 @@ private object BlockParser:
 
   val CodeIndent = 4
 
-  // Die Muster der Vorlage, unveraendert uebernommen. Keines hat eine verschachtelte
-  // Wiederholung ueber derselben Zeichenklasse -- P17s Risikozeile "keine katastrophale
-  // Regex-Laufzeit" ist damit eine Eigenschaft der Muster und nicht nur eine Absicht.
+  // Die Muster der Vorlage. Keines hat eine verschachtelte Wiederholung ueber derselben
+  // Zeichenklasse -- P17s Risikozeile "keine katastrophale Regex-Laufzeit" ist damit eine
+  // Eigenschaft der Muster und nicht nur eine Absicht. Was eine Gruppe wiederholt, ist possessiv
+  // (`++`, `*+`): die JVM geht sonst je Wiederholung eine Rekursion tiefer, und eine Zeile aus
+  // zwanzigtausend Sternen braucht dann mehr Stapel, als ein Thread hat. Und jedes, das am Anfang
+  // des Restes einer Zeile passen muss, sagt das mit `^`: Scala.js sucht sonst den ganzen Rest ab.
   val ThematicBreakLine: Regex =
-    raw"""(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,}""".r
-  val BulletListMarker: Regex  = raw"""[*+-]""".r
-  val OrderedListMarker: Regex = raw"""(\d{1,9})([.)])""".r
-  val AtxHeadingMarker: Regex  = raw"""#{1,6}(?:[ \t]+|$$)""".r
-  val CodeFence: Regex         = raw"""`{3,}(?!.*`)|~{3,}""".r
-  val ClosingCodeFence: Regex  = raw"""(?:`{3,}|~{3,})(?=[ \t]*$$)""".r
-  val SetextHeadingLine: Regex = raw"""(?:=+|-+)[ \t]*$$""".r
+    raw"""(?:\*[ \t]*+){3,}+|(?:_[ \t]*+){3,}+|(?:-[ \t]*+){3,}+""".r
+  val BulletListMarker: Regex  = raw"""^[*+-]""".r
+  val OrderedListMarker: Regex = raw"""^(\d{1,9})([.)])""".r
+  val AtxHeadingMarker: Regex  = raw"""^#{1,6}(?:[ \t]+|$$)""".r
+  val CodeFence: Regex         = raw"""^(?:`{3,}+(?![^`]*+`)|~{3,})""".r
+  val ClosingCodeFence: Regex  = raw"""^(?:`{3,}+|~{3,}+)(?=[ \t]*+$$)""".r
+  val SetextHeadingLine: Regex = raw"""^(?:=+|-+)[ \t]*$$""".r
   val DelimiterCell: Regex     = raw""":?-+:?""".r
   val NonSpace: Regex          = raw"""[^ \t\f\r\n]""".r
 
-  val AtxOnlyClosing: Regex = raw"""^[ \t]*#+[ \t]*$$""".r
-  val AtxTrailing: Regex    = raw"""[ \t]+#+[ \t]*$$""".r
+  /** What an ATX heading says, without the `#` that may close it. By hand and from the end: a
+    * pattern would begin anew at every blank of the heading.
+    */
+  def withoutClosing(heading: String): String =
+    def blank(c: Char): Boolean = c == ' ' || c == '\t'
+    val end                     = heading.lastIndexWhere(!blank(_)) + 1
+    val text                    = heading.lastIndexWhere(_ != '#', end - 1) + 1
+    if text == end || (text > 0 && !blank(heading.charAt(text - 1))) then heading
+    else heading.substring(0, heading.lastIndexWhere(!blank(_), text - 1) + 1)
 
   /** Cheap pre-filter: a line whose first non-space character is none of these can begin no block.
     * The reference keeps it as a performance optimisation; here it also keeps the step budget
@@ -997,8 +1009,8 @@ private object BlockParser:
     at < line.length && MaybeSpecialChars.contains(line.charAt(at))
 
   private val OpenTag =
-    raw"""<[A-Za-z][A-Za-z0-9-]*(?:[ \t\n]+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:[ \t\n]*=""" +
-      raw"""[ \t\n]*(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*"))?)*[ \t\n]*/?>"""
+    raw"""<[A-Za-z][A-Za-z0-9-]*+(?:[ \t\n]++[a-zA-Z_:][a-zA-Z0-9:._-]*+(?:[ \t\n]*+=""" +
+      raw"""[ \t\n]*+(?:[^"'=<>`\x00-\x20]++|'[^']*+'|"[^"]*+"))?+)*+[ \t\n]*+/?>"""
 
   private val CloseTag = raw"""</[A-Za-z][A-Za-z0-9-]*[ \t\n]*>"""
 
@@ -1111,6 +1123,7 @@ private object BlockParser:
     * result.
     */
   final class OpenBlock(var kind: OpenKind, val startOffset: Int, val parent: OpenBlock):
+    val depth: Int                               = if parent == null then 0 else parent.depth + 1
     val children: mutable.ArrayBuffer[OpenBlock] = mutable.ArrayBuffer.empty
     val content: StringBuilder                   = new StringBuilder
 
@@ -1140,19 +1153,21 @@ private object BlockParser:
 
     /** Maps a position in [[inlineSource]] back to an absolute source offset. */
     def sourceOffsetOf(position: Int): Int =
-      val raw     = content.toString
-      val leading = raw.substring(referenceOffset).indexWhere(c => !isTrimmable(c)) match
-        case -1    => 0
-        case found => found
-      val wanted = referenceOffset + leading + position
+      // Jeder Knoten eines Absatzes fragt danach: ohne den Inhalt zu kopieren und ohne seine
+      // Zeilen von vorn durchzugehen.
+      var first = referenceOffset
+      while first < content.length && isTrimmable(content.charAt(first)) do first += 1
+      val wanted = (if first < content.length then first else referenceOffset) + position
 
-      var mapped = startOffset
-      var index  = 0
-      while index < lineMap.length && lineMap(index)._1 <= wanted do
-        val (contentStart, sourceStart) = lineMap(index)
-        mapped = sourceStart + (wanted - contentStart)
-        index += 1
-      mapped
+      var low  = 0
+      var high = lineMap.length
+      while low < high do
+        val middle = (low + high) >>> 1
+        if lineMap(middle)._1 <= wanted then low = middle + 1 else high = middle
+      if low == 0 then startOffset
+      else
+        val (contentStart, sourceStart) = lineMap(low - 1)
+        sourceStart + (wanted - contentStart)
 
   enum OpenKind:
     case Document
