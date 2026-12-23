@@ -19,6 +19,12 @@ await readFile(new URL('main.js', output)).catch(() => {
   process.exit(1)
 })
 
+// The program of the editor as an island, which the same command links.
+await readFile(new URL('../../target/ember-page-editor/main.js', import.meta.url)).catch(() => {
+  console.error('No target/ember-page-editor/main.js. First:\n  sbt --server "ember-integration/fullLinkJS"')
+  process.exit(1)
+})
+
 const html = `<!doctype html><html><body>
 <div id="root"></div>
 <script type="module">
@@ -77,11 +83,15 @@ const pagesFontFaces = pagesFontFiles
   })
   .join(' ')
 // The big editor as an island (docs/ISLAND.md): the page is the harness's program, and the editor's program and style sheet
-// are those of the JAR, which `ember-island-client/fullLinkJS` links. The build joins the same four sheets for the JAR.
+// are those of the JAR; `ember-integration/fullLinkJS` links that program with its own. The build joins the same sheets for the JAR.
 const pageEditorStyles = [
   'ember-toolbar/src/main/resources/ember-toolbar.css',
   'ember-ribbon/src/main/resources/ember-ribbon.css',
   'ember-browser-inspector/src/main/resources/ember-inspector.css',
+  'ember-document/src/main/resources/ember-labels.css',
+  'ember-browser-handles/src/main/resources/ember-context-menu.css',
+  'ember-browser-addin/src/main/resources/ember-addin.css',
+  'ember-browser-sdt/src/main/resources/ember-regions.css',
   'ember-island-client/src/main/css/page-editor.css',
 ]
 const islandHtml = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Ember Insel</title><link rel="stylesheet" href="/page-editor.css"><style>:root {--site-ink: #1a2b3c; --site-paper: #fffaf0} body {font-family: system-ui, sans-serif; margin: 0} .site-page {color: var(--site-ink); background: var(--site-paper)} .offers[data-tone="loud"] {color: rgb(200, 0, 0)}</style></head><body><div id="root"></div><script src="/page-editor.js"></script><script type="module">
@@ -313,7 +323,12 @@ const server = createServer(async (request, response) => {
     return
   }
   if (path === '/island') {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    // `?strict`: as an application that lets nobody write styles into its pages.
+    const strict = new URL(request.url, 'http://localhost').searchParams.has('strict')
+    response.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      ...(strict ? { 'content-security-policy': "style-src 'self'" } : {}),
+    })
     response.end(islandHtml)
     return
   }

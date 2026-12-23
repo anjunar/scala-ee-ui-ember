@@ -115,9 +115,8 @@ private[client] final class PageControls(
       )
     )
     new RibbonFragment(
-      tabs = setup.tabs.map(tab =>
-        new RibbonTab(tab.id, tab.name, tab.groups.map(group)) -> Place.Last
-      ),
+      tabs =
+        setup.tabs.map(tab => new RibbonTab(tab.id, tab.name, tab.groups.map(group)) -> Place.Last),
       groups = fields.toVector ++ setup.groups.map((tab, of, place) => (tab, group(of), place)),
       icons = Map("page-field" -> "variable_insert")
     )
@@ -162,7 +161,11 @@ private[client] final class PageControls(
 
 private[client] object PageControls:
 
-  def insertField(session: EditorSession, name: String, noPlace: String): Either[EditorError, Unit] =
+  def insertField(
+      session: EditorSession,
+      name: String,
+      noPlace: String
+  ): Either[EditorError, Unit] =
     session
       .dispatch(TransactionMeta.labelled("page.field").withHistory(HistoryPolicy.Push))(
         FieldCommands.InsertField,

@@ -74,7 +74,8 @@ private[client] final class PageHead(setup: Setup, site: Option[ThemeNode]):
         )
     val result = for
       plain <- ThemeNode.put(document, own).left.map(told)
-      left  <- if mine.isEmpty then Right(plain) else withHead(plain, _.filterNot(mine), Vector.empty)
+      left  <-
+        if mine.isEmpty then Right(plain) else withHead(plain, _.filterNot(mine), Vector.empty)
       whole <- brought.filter(head => left.childrenOf(head).isEmpty) match
         case Some(head) => build(left, left.nodes.toVector.filterNot(_.id == head), None)
         case None       => Right(left)

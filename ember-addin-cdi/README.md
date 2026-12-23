@@ -10,14 +10,14 @@ container. Without one, `AddInRegistry.of` and `BrowserAddIns.of` take the add-i
 | Artifact | `com.anjunar:scala-ee-ui-ember-addin-cdi` |
 | Platforms | Scala.js (`_sjs1_3`) and JVM (`_3`) |
 | Scala package | `ember.editor.addincdi` |
-| Production dependencies | `scala-ee-ui-ember-addin`, `scala-ee-cdi-api`; on Scala.js also `scala-ee-ui-ember-browser-addin` |
+| Production dependencies | `scala-ee-ui-ember-addin`, `scala-ee-ui-ember-browser-addin`, `scala-ee-cdi-api` |
 
 ## Overview
 
 | Injected | Made of | Platforms |
 | --- | --- | --- |
 | `AddInRegistry` | every bean that is an `AddIn` | JVM and Scala.js |
-| `BrowserAddIns` | every bean that is a `BrowserAddIn`, and the `AddInFilter` bean if there is one | Scala.js |
+| `BrowserAddIns` | every bean that is a `BrowserAddIn`, and the `AddInFilter` bean if there is one | JVM (from 3.8 on) and Scala.js |
 
 Both are there once per container, in the order of the add-ins' ids. Add-ins that do not fit together, such as two
 with a part of the same key, stop the container when it starts, so a test of the application finds them.

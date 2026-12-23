@@ -7,9 +7,9 @@ selected part and panes beside the document.
 
 | | |
 | --- | --- |
-| sbt ID | `ember-browser-addin` |
+| sbt ID | `ember-browser-addin` (JVM row `ember-browser-addinJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-addin` |
-| Platforms | Scala.js (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.browseraddin` |
 | Production dependencies | `scala-ee-ui-ember-addin`, `-document-control`, `-document`, `-page`, `-browser`, `-ui`, `-toolbar`, `-actions`, `-ribbon-core`, `-toolbar-core` |
 
@@ -71,7 +71,7 @@ val addIns  = BrowserAddIns(ShopViews)
 val profile = new DocumentProfile(additions = Vector(addIns.profile))
 
 // A page, inside a component of the application.
-DocumentView.mountChild(session, this, DocumentViews.of(profile), RenderProfile.Content)
+DocumentView.show(document, this, DocumentViews.of(profile))
 
 // The editor, for a component of the application: the parts, the forms and the panes are in its tree.
 DocumentEditor.mountFor(
@@ -82,9 +82,10 @@ DocumentEditor.mountFor(
 )
 ```
 
-The editor's stylesheet is installed by the module; `--ember-handle` sets the colour of the frame and
-`--ember-part-pane-width` the width of a pane. The dialog of the settings wears the classes of the editor's own dialogs
-(`ember-toolbar.css`).
+The editor's stylesheet is installed by the module, or linked by the page as `ember-addin.css` with the id
+`ember-addin-styles`, where a content security policy refuses styles written by scripts. `--ember-handle` sets the
+colour of the frame and `--ember-part-pane-width` the width of a pane. The dialog of the settings wears the classes of
+the editor's own dialogs (`ember-toolbar.css`).
 
 ## Installation
 

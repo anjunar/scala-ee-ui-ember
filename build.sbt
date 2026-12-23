@@ -129,6 +129,20 @@ def viewRows(
       ) ++ jvmSettings
     )
 
+/** A stylesheet of a module in the browser: a file of its JAR, for a page that links it, and a string of its code, for one
+  * into which the module writes it. The file is the source of both.
+  */
+def stylesheet(file: String, in: String, name: String): Seq[Setting[?]] = Seq(
+  Compile / sourceGenerators += Def.task {
+    StylesheetText.generate(
+      css = projectMatrixBaseDirectory.value / "src" / "main" / "resources" / file,
+      target = (Compile / sourceManaged).value,
+      in = in,
+      name = name
+    )
+  }.taskValue
+)
+
 lazy val commonJsSettings = Seq(
   scalaJSLinkerConfig := scalaJSLinkerConfig.value
     .withModuleKind(ModuleKind.ESModule)
@@ -2369,6 +2383,7 @@ lazy val emberDocument = projectMatrix
     description := "The views of Ember's Word profile in the browser."
   )
   .settings(testSettings)
+  .settings(stylesheet("ember-labels.css", in = "document", name = "LabelsCss"))
   .settings(publishSettings)
   .pipe(
     viewRows(
@@ -2574,6 +2589,7 @@ lazy val emberBrowserHandles = projectMatrix
     description := "The handles of pictures and tables in the browser's document editor, and their context menus."
   )
   .settings(testSettings)
+  .settings(stylesheet("ember-context-menu.css", in = "browserhandles", name = "ContextMenuCss"))
   .settings(publishSettings)
   .settings(uiCoreSettings)
   .pipe(
@@ -2623,6 +2639,7 @@ lazy val emberBrowserAddin = projectMatrix
     description := "Add-ins in the browser: their parts as components, and their catalogue, settings and panes in the document editor."
   )
   .settings(testSettings)
+  .settings(stylesheet("ember-addin.css", in = "browseraddin", name = "AddInCss"))
   .settings(publishSettings)
   .settings(uiCoreSettings)
   .pipe(
@@ -2818,6 +2835,7 @@ lazy val emberBrowserSdt = projectMatrix
     description := "A page's regions in the document editor: commands, frames, and the question before one is deleted."
   )
   .settings(testSettings)
+  .settings(stylesheet("ember-regions.css", in = "browsersdt", name = "RegionsCss"))
   .settings(publishSettings)
   .settings(uiCoreSettings)
   .pipe(
@@ -2879,7 +2897,8 @@ lazy val emberIsland = projectMatrix
     emberJson,
     emberHtml,
     emberAddin,
-    emberBrowserAddin,
+    // Its suites have its test add-in.
+    emberBrowserAddin % "compile->compile;test->test",
     emberDocumentFormats,
     emberToolbarCore,
     emberRibbonCore,
@@ -2894,7 +2913,12 @@ lazy val emberIsland = projectMatrix
     name        := "scala-ee-ui-ember-island",
     moduleName  := "scala-ee-ui-ember-island",
     description := "Ember's editor for web pages as a field of a page that may run on a server.",
-    libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser-forms" % scalaEeUiV
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-ui-browser-forms"   % scalaEeUiV,
+      // A page without a browser, whose UI thread the suites hold in their hand.
+      "com.anjunar" %% "scala-ee-ui-browser-testkit" % scalaEeUiV % Test,
+      "com.anjunar" %% "scala-ee-ui-testkit"         % scalaEeUiV % Test
+    )
   )
   .settings(testSettings)
   .settings(publishSettings)
@@ -2922,7 +2946,10 @@ lazy val emberIsland = projectMatrix
         "scala-ee-ui-forms_",
         "scala-ee-ui-browser-forms_",
         "scala-ee-ui-browser-controls_",
-        "scala-ee-ui-browser-viewport_"
+        "scala-ee-ui-browser-viewport_",
+        // Its suites only.
+        "scala-ee-ui-browser-testkit_",
+        "scala-ee-ui-testkit_"
       ),
       // The browser gets them from the server's class path.
       jvmSettings = Seq(
@@ -2940,6 +2967,10 @@ lazy val emberIsland = projectMatrix
             base / "ember-toolbar" / "src" / "main" / "resources" / "ember-toolbar.css",
             base / "ember-ribbon" / "src" / "main" / "resources" / "ember-ribbon.css",
             base / "ember-browser-inspector" / "src" / "main" / "resources" / "ember-inspector.css",
+            base / "ember-document" / "src" / "main" / "resources" / "ember-labels.css",
+            base / "ember-browser-handles" / "src" / "main" / "resources" / "ember-context-menu.css",
+            base / "ember-browser-addin" / "src" / "main" / "resources" / "ember-addin.css",
+            base / "ember-browser-sdt" / "src" / "main" / "resources" / "ember-regions.css",
             base / "ember-island-client" / "src" / "main" / "css" / "page-editor.css"
           )
           IO.write(script, IO.read(linked / "main.js"))
@@ -3043,17 +3074,7 @@ lazy val emberRibbon = projectMatrix
   .settings(testSettings)
   .settings(publishSettings)
   .settings(uiCoreSettings)
-  // The stylesheet is a file of the jar and a string of the code; the file is the source of both.
-  .settings(
-    Compile / sourceGenerators += Def.task {
-      StylesheetText.generate(
-        css = projectMatrixBaseDirectory.value / "src" / "main" / "resources" / "ember-ribbon.css",
-        target = (Compile / sourceManaged).value,
-        in = "ribbon",
-        name = "RibbonCss"
-      )
-    }.taskValue
-  )
+  .settings(stylesheet("ember-ribbon.css", in = "ribbon", name = "RibbonCss"))
   .pipe(
     viewRows(
       allowedProjects = Seq(
@@ -3094,17 +3115,7 @@ lazy val emberBrowserInspector = projectMatrix
   .settings(testSettings)
   .settings(publishSettings)
   .settings(uiCoreSettings)
-  // As the ribbon's: the file is the source of the string.
-  .settings(
-    Compile / sourceGenerators += Def.task {
-      StylesheetText.generate(
-        css = projectMatrixBaseDirectory.value / "src" / "main" / "resources" / "ember-inspector.css",
-        target = (Compile / sourceManaged).value,
-        in = "browserinspector",
-        name = "InspectorCss"
-      )
-    }.taskValue
-  )
+  .settings(stylesheet("ember-inspector.css", in = "browserinspector", name = "InspectorCss"))
   .pipe(
     viewRows(
       allowedProjects = Seq(
@@ -3282,6 +3293,10 @@ lazy val emberIntegration =
       // tatsaechlich ausgelieferte Linkerausgabe laufen soll und nicht gegen einen Dev-Build.
       Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
         (LocalRootProject / baseDirectory).value / "target" / "ember-browser-tests",
+      // The page with the editor as an island needs that program too, which knows nothing of this one.
+      Compile / fullLinkJS := (Compile / fullLinkJS)
+        .dependsOn(LocalProject("ember-island-client") / Compile / fullLinkJS)
+        .value,
       Compile / fastLinkJS / scalaJSLinkerOutputDirectory :=
         (LocalRootProject / baseDirectory).value / "target" / "ember-browser-tests-fast"
     )

@@ -22,7 +22,7 @@ object StylesheetText {
     val source =
       s"""package ember.editor.$in
          |
-         |/** The text of `ember-ribbon.css`, generated from it by the build. */
+         |/** The text of `${css.getName}`, generated from it by the build. */
          |private[$in] object $name:
          |
          |  val text: String = \"\"\"$text\"\"\"

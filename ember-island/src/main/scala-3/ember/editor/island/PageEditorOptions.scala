@@ -35,8 +35,8 @@ import ember.editor.ribbon.{Place, RibbonTheme}
   * @param sections
   *   what the inspector shows of the page's own while a part is selected
   * @param windows
-  *   the windows of the page for settings whose form is no [[ember.editor.browseraddin.FieldsForm]];
-  *   without one of the page's the editor has a plain one
+  *   the windows of the page for settings whose form is no
+  *   [[ember.editor.browseraddin.FieldsForm]]; without one of the page's the editor has a plain one
   */
 final case class PageEditorOptions(
     label: String = "Document",

@@ -6,9 +6,9 @@ edited and the commands are [`ember-sdt`](../ember-sdt/README.md)'s.
 
 | | |
 | --- | --- |
-| sbt ID | `ember-browser-sdt` |
+| sbt ID | `ember-browser-sdt` (JVM row `ember-browser-sdtJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-browser-sdt` |
-| Platform | Scala.js |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.browsersdt` |
 | Production dependencies | `scala-ee-ui-ember-sdt`, `-document-control`, `-page`, `-actions`, `-ribbon-core` |
 

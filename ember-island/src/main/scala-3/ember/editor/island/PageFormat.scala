@@ -50,9 +50,9 @@ final case class PageFormat(
       pictures: PictureSizes = PictureSizes.none,
       beside: Vector[ProfileAddition] = Vector.empty
   ): DocumentProfile = new DocumentProfile(additions =
-    web.map(widths =>
-      WebProfile.addition(WebOptions(widths.content, widths.side, pictures))
-    ).toVector ++
+    web
+      .map(widths => WebProfile.addition(WebOptions(widths.content, widths.side, pictures)))
+      .toVector ++
       Option.when(fields)(PageFormat.fields) ++
       Option.when(this.regions)(regions) ++ (parts +: beside)
   )

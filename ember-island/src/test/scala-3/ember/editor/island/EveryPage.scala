@@ -72,11 +72,11 @@ object EveryPage:
 
   private val root = NodeId("root")
 
-  private def media(path: String)                  = MediaUrlPolicy.default.unsafe(path)
-  private def px(value: Int): Length               = Length.pixels(value)
-  private def pt(value: Double): Length            = Length.ofUnits(value, Length.PerPoint).get
-  private def ids(names: String*): Vector[NodeId]  = names.map(NodeId(_)).toVector
-  private def formats(all: FormatProperty*)        = FormatSet.of(all*)
+  private def media(path: String)                 = MediaUrlPolicy.default.unsafe(path)
+  private def px(value: Int): Length              = Length.pixels(value)
+  private def pt(value: Double): Length           = Length.ofUnits(value, Length.PerPoint).get
+  private def ids(names: String*): Vector[NodeId] = names.map(NodeId(_)).toVector
+  private def formats(all: FormatProperty*)       = FormatSet.of(all*)
   private def words(name: String, text: String, marks: TextMark*): TextNode =
     TextNode(NodeId(name), text, MarkSet.of(marks*))
 
@@ -199,11 +199,24 @@ object EveryPage:
       )
     )
     val body = Vector(
-      RootNode(root, ids("h", "under", "cta", "s2", "grid", "deco", "p", "s3", "part", "line", "foot")),
+      RootNode(
+        root,
+        ids("h", "under", "cta", "s2", "grid", "deco", "p", "s3", "part", "line", "foot")
+      ),
       HeadingNode(NodeId("h"), ids("h-t"), HeadingLevel.H1, heading),
-      words("h-t", "Willkommen & hallo", FontSize(px(64)), CharacterSpacing(px(-3)), TextColor(accent))
+      words(
+        "h-t",
+        "Willkommen & hallo",
+        FontSize(px(64)),
+        CharacterSpacing(px(-3)),
+        TextColor(accent)
+      )
     ) ++ paragraph("under", "Unter der Überschrift", TextWeight(300)) ++ Vector(
-      ParagraphNode(NodeId("cta"), ids("cta-t", "link", "mail"), formats(Alignment(Align.Center), buttons)),
+      ParagraphNode(
+        NodeId("cta"),
+        ids("cta-t", "link", "mail"),
+        formats(Alignment(Align.Center), buttons)
+      ),
       words("cta-t", "Gleich "),
       LinkNode(
         NodeId("link"),
@@ -222,7 +235,8 @@ object EveryPage:
         NodeId("grid"),
         ids("r0"),
         header = false,
-        format = formats(GridLayout(px(30), px(20)), ColumnWidths(Vector(px(100), px(200), px(100))))
+        format =
+          formats(GridLayout(px(30), px(20)), ColumnWidths(Vector(px(100), px(200), px(100))))
       ),
       TableRowNode(NodeId("r0"), ids("c0", "c1", "c2")),
       TableCellNode(NodeId("c0"), ids("c0-p"), format = formats(Corners(px(3)))),
@@ -316,7 +330,21 @@ object EveryPage:
     val body = Vector(
       RootNode(
         root,
-        ids("a", "b", "n1", "n2", "n3", "code", "quote", "rule", "list", "f", "toc", "alien", "tail")
+        ids(
+          "a",
+          "b",
+          "n1",
+          "n2",
+          "n3",
+          "code",
+          "quote",
+          "rule",
+          "list",
+          "f",
+          "toc",
+          "alien",
+          "tail"
+        )
       ),
       ParagraphNode(NodeId("a"), ids("a1", "a2", "a3", "a4", "a5"), everything),
       words(
@@ -370,7 +398,10 @@ object EveryPage:
         ListItemNode(NodeId("i2"), ids("i2-p")),
         ListNode(NodeId("inner"), ids("i3"), ListKind.Unordered, tight = false),
         ListItemNode(NodeId("i3"), ids("i3-p"))
-      ) ++ paragraph("quote-p", "Zitat") ++ paragraph("i1-p", "Drei") ++ paragraph("i2-p", "Vier") ++
+      ) ++ paragraph("quote-p", "Zitat") ++ paragraph("i1-p", "Drei") ++ paragraph(
+        "i2-p",
+        "Vier"
+      ) ++
       paragraph("i3-p", "Innen") ++ Vector(
         ParagraphNode(NodeId("f"), ids("f1", "f2", "f3", "f4", "f5", "f6", "f7")),
         FieldNode(NodeId("f1"), FieldKind.MergeField("title"), MarkSet.of(StandardMarks.Strong)),
@@ -478,7 +509,12 @@ object EveryPage:
       ),
       TableRowNode(NodeId("r1"), ids("d", "e", "f"), formats(RowHeight(pt(20)))),
       TableRowNode(NodeId("r2"), ids("g", "h", "i")),
-      TableNode(NodeId("u"), ids("v0"), header = false, format = formats(TableWidth(TableMeasure.Percent(80)))),
+      TableNode(
+        NodeId("u"),
+        ids("v0"),
+        header = false,
+        format = formats(TableWidth(TableMeasure.Percent(80)))
+      ),
       TableRowNode(NodeId("v0"), ids("w"))
     ) ++ cell("a", true, ColumnSpan(2)) ++ cell("b", true, Covered) ++ cell("c", true) ++
       cell(

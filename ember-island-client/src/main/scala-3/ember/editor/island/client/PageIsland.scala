@@ -50,10 +50,10 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
   private val tools    = new PageTools
 
   private var open    = Option.empty[Open]
-  private var shown   = "" // what the editor began with
+  private var shown   = ""                          // what the editor began with
   private var place   = Option.empty[Selection]
   private var told    = Option.empty[JsonValue.Obj] // where the page has heard that the author is
-  private var page    = ""                   // whose orders these are
+  private var page    = ""                          // whose orders these are
   private var seen    = 0
   private var isStale = false
   private var isGone  = false
@@ -176,7 +176,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
       island.changed()
       open.wear()
       // The page shows the parts, and shows this one as soon as it knows it.
-      val changes                    = commit.changes
+      val changes                     = commit.changes
       def isPart(id: NodeId): Boolean =
         commit.current.document.node(id).exists(_.isInstanceOf[PartNode])
       if changes.documentReplaced || (changes.created ++ changes.updated).exists(isPart) then
@@ -299,9 +299,10 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
             .left
             .foreach(error => editor.announce(error.message))
       case Order.Change(node, payload) => change(open, node, payload)
-      case Order.Closed(node)    => windows.closed(node)
-      case Order.Go(region)      => RegionKey.parse(region).foreach(go(editor, _, word))
-      case Order.ToDevice(key)   => RegionKey.parse(key).foreach(run(open)(RegionCommands.ToDevice, _))
+      case Order.Closed(node)          => windows.closed(node)
+      case Order.Go(region)            => RegionKey.parse(region).foreach(go(editor, _, word))
+      case Order.ToDevice(key)         =>
+        RegionKey.parse(key).foreach(run(open)(RegionCommands.ToDevice, _))
       case Order.ToContent(node) => run(open)(RegionCommands.ToContent, node)
       case Order.Say(text)       => editor.announce(text)
 

@@ -87,8 +87,9 @@ private[island] object Protocol:
     def node(name: String): Option[NodeId] = found.text(name).filter(_.nonEmpty).map(NodeId(_))
 
   /** An object of what there is. */
-  def obj(fields: (String, JsonValue | String | Int | Boolean | Option[JsonValue | String])*)
-      : JsonValue.Obj = JsonValue.Obj(
+  def obj(
+      fields: (String, JsonValue | String | Int | Boolean | Option[JsonValue | String])*
+  ): JsonValue.Obj = JsonValue.Obj(
     fields.toVector.flatMap((name, value) => valueOf(value).map(name -> _))
   )
 
@@ -216,10 +217,10 @@ private[island] object Protocol:
   // -----------------------------------------------------------------------------------------------
 
   def place(of: Place): JsonValue = of match
-    case Place.First            => obj("kind" -> "first")
-    case Place.Last             => obj("kind" -> "last")
-    case Place.Before(others*)  => obj("kind" -> "before", "ids" -> texts(others))
-    case Place.After(others*)   => obj("kind" -> "after", "ids" -> texts(others))
+    case Place.First           => obj("kind" -> "first")
+    case Place.Last            => obj("kind" -> "last")
+    case Place.Before(others*) => obj("kind" -> "before", "ids" -> texts(others))
+    case Place.After(others*)  => obj("kind" -> "after", "ids" -> texts(others))
 
   def place(from: JsonValue.Obj): Place = from.text("kind") match
     case Some("first")  => Place.First
@@ -301,11 +302,11 @@ private[island] object Order:
   def json(of: Order): JsonValue.Obj = of match
     case Piece(document, keys) =>
       obj("do" -> "piece", "document" -> document, "keys" -> arr(keys)((a, b) => texts(Seq(a, b))))
-    case Field(name)     => obj("do" -> "field", "name" -> name)
-    case Change(id, of)  => obj("do" -> "change", "node" -> id.value, "part" -> Protocol.payload(of))
-    case Closed(id)      => obj("do" -> "closed", "node" -> id.value)
-    case Go(region)      => obj("do" -> "go", "region" -> region)
-    case ToDevice(key)   => obj("do" -> "to-device", "region" -> key)
+    case Field(name)    => obj("do" -> "field", "name" -> name)
+    case Change(id, of) => obj("do" -> "change", "node" -> id.value, "part" -> Protocol.payload(of))
+    case Closed(id)     => obj("do" -> "closed", "node" -> id.value)
+    case Go(region)     => obj("do" -> "go", "region" -> region)
+    case ToDevice(key)  => obj("do" -> "to-device", "region" -> key)
     case ToContent(node) => obj("do" -> "to-content", "node" -> node.value)
     case Say(text)       => obj("do" -> "say", "text" -> text)
 

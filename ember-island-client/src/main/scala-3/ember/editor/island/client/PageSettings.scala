@@ -68,8 +68,8 @@ private[client] final class PageSettings(
   private final class Asking(node: NodeId, payload: PartPayload, learn: PartPayload => Unit)
       extends PartForm[JsonValue.Obj]:
 
-    private val sections = Promise[Vector[FormSection]]()
-    private var asked    = Option.empty[Map[String, String]]
+    private val sections                                 = Promise[Vector[FormSection]]()
+    private var asked                                    = Option.empty[Map[String, String]]
     private var said: Either[PartProblem, JsonValue.Obj] = Right(payload.settings)
 
     private lazy val fields =

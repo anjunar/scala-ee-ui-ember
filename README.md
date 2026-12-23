@@ -15,6 +15,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.5.0 | as 3.4, with a ribbon in both editors, handles to resize, turn and crop pictures and to move tables, Ember's words in fifteen languages beside English and a theme of the application's own on JavaFX ([moving from 3.4](docs/MIGRATION-3.5.md)) | 3.9 | MIT |
 | 3.6.0 | as 3.5, with add-ins that bring parts of an application into a document, regions that keep the text of a page apart from its layout per device, and documents as web pages ([moving from 3.5](docs/MIGRATION-3.6.md)) | 3.9 | MIT |
 | 3.7.0 | as 3.6, with an inspector beside the document for everything about what is selected, short context menus and regions that move up and down ([moving from 3.6](docs/MIGRATION-3.7.md)) | 3.9 | MIT |
+| 3.8 (not released yet) | as 3.7, with every view rendered by a server on the JVM too, and the editor for web pages as an island of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly
@@ -157,7 +158,7 @@ editable.
 
 - The editor runs in the browser only. The headless modules run in a plain Node process on the server, and from
   2.1.0 on the JVM too; the view needs the browser or Scala EE UI's server render (`scala-ee-ui-ssr`), on Node.js and,
-  from 3.8 with Scala EE UI 1.2, on the JVM. On JavaFX, 2.1.0 has the view ([`ember-fx`](ember-fx/README.md)), editing
+  from 3.8, on the JVM. A page that runs on a server has the editor as an island ([docs/ISLAND.md](docs/ISLAND.md)). On JavaFX, 2.1.0 has the view ([`ember-fx`](ember-fx/README.md)), editing
   with keyboard, mouse, input methods, the clipboard and drag and drop
   ([`ember-fx-input`](ember-fx-input/README.md)), the toolbar and its dialogs
   ([`ember-fx-toolbar`](ember-fx-toolbar/README.md)) and the editor as a form control with Markdown as its value
@@ -184,9 +185,9 @@ The modules marked JS + JVM are cross-built (from 2.1.0): one source tree, a Sca
 that only one platform has lives in `src/main/scala-js` or `src/main/scala-jvm`; the boundary lint keeps
 `org.scalajs` and `javafx` out of the shared sources, and `scala.scalajs` out of the JVM row.
 
-The modules marked "JS, render on JVM" have a JVM row from 3.8 on, with which a server on the JVM renders the editor's
-page ([moving from 3.7](docs/MIGRATION-3.8.md)); editing stays in the browser. They need Scala EE UI 1.2 for it, so this
-build has these rows only with `-Dember.scalaEeUi.version=1.2.0-SNAPSHOT` until UI 1.2 is released.
+The modules marked "JS, render on JVM" have a JVM row from 3.8 on, with which a server on the JVM renders their pages
+([moving from 3.7](docs/MIGRATION-3.8.md)); editing stays in the browser. 3.8 needs Scala EE UI 1.2;
+`-Dember.scalaEeUi.version=...` builds against another version of it.
 
 | Module | Platforms | Package | Depends on | Responsibility |
 | --- | --- | --- | --- | --- |
@@ -240,19 +241,21 @@ build has these rows only with `-Dember.scalaEeUi.version=1.2.0-SNAPSHOT` until 
 | [`ember-forms`](ember-forms/README.md) | JS, render on JVM | `forms` | forms-core, core, markdown, json, html, ui, browser, image, clipboard | The editor as a form field, with a no-JS fallback |
 | [`ember-toolbar`](ember-toolbar/README.md) | JS, render on JVM | `toolbar` | toolbar-core, core, rich-text, history, link, image, clipboard, ui, browser | Optional accessible command toolbar and dialogs |
 | [`ember-standard`](ember-standard/README.md) | JS, render on JVM | `standard` | standard-formats and nearly everything | The one place node types and renderers meet |
-| [`ember-document`](ember-document/README.md) | JS | `document` | document-formats, format, ui | The Word profile in the browser: formatted text as typed CSS |
-| [`ember-document-control`](ember-document-control/README.md) | JS | `documentcontrol` | document, actions, toolbar, browser-support, clipboard, history, browser-decoration, search | The Word profile's editor in the browser: toolbar and document, find and replace, spelling, Ember JSON as its value |
-| [`ember-page`](ember-page/README.md) | JS | `page` | ui, document, section, note, field, layout, document-formats | The page view in the browser: pages of the sections' size in one editable host, a paragraph or table across an edge, headers, footers and notes on pages |
-| [`ember-browser-review`](ember-browser-review/README.md) | JS | `browserreview` | document-control, review, review-actions, browser, browser-decoration | The review in the browser's document editor: the displays, colours, change bars, the reviewing pane |
-| [`ember-browser-handles`](ember-browser-handles/README.md) | JS | `browserhandles` | handles, document-control, page, browser, actions, toolbar-core, table, image | The handles of pictures and tables in the browser's document editor: frame, resize, rotate, crop, floating drag, a table's move, resize, row and insert handles, context menus |
-| [`ember-browser-inspector`](ember-browser-inspector/README.md) | JS | `browserinspector` | document-control, actions, ribbon-core, toolbar-core, browser, input | The inspector of the browser's document editor: the fields and commands of what is selected beside the document, on a narrow window as a sheet from below |
+| [`ember-document`](ember-document/README.md) | JS, render on JVM | `document` | document-formats, format, ui | The Word profile in the browser: formatted text as typed CSS |
+| [`ember-document-control`](ember-document-control/README.md) | JS, render on JVM | `documentcontrol` | document, actions, toolbar, browser-support, clipboard, history, browser-decoration, search | The Word profile's editor in the browser: toolbar and document, find and replace, spelling, Ember JSON as its value |
+| [`ember-page`](ember-page/README.md) | JS, render on JVM | `page` | ui, document, section, note, field, layout, document-formats | The page view in the browser: pages of the sections' size in one editable host, a paragraph or table across an edge, headers, footers and notes on pages |
+| [`ember-browser-review`](ember-browser-review/README.md) | JS, render on JVM | `browserreview` | document-control, review, review-actions, browser, browser-decoration | The review in the browser's document editor: the displays, colours, change bars, the reviewing pane |
+| [`ember-browser-handles`](ember-browser-handles/README.md) | JS, render on JVM | `browserhandles` | handles, document-control, page, browser, actions, toolbar-core, table, image | The handles of pictures and tables in the browser's document editor: frame, resize, rotate, crop, floating drag, a table's move, resize, row and insert handles, context menus |
+| [`ember-browser-inspector`](ember-browser-inspector/README.md) | JS, render on JVM | `browserinspector` | document-control, actions, ribbon-core, toolbar-core, browser, input | The inspector of the browser's document editor: the fields and commands of what is selected beside the document, on a narrow window as a sheet from below |
 | [`ember-sdt`](ember-sdt/README.md) | JS + JVM | `sdt` | core, rich-text, format, json, html | Regions: a page from a layout per device and a content per language, and back; the rules that keep it one while it is edited |
-| [`ember-addin-cdi`](ember-addin-cdi/README.md) | JS + JVM | `addincdi` | addin; on JS also browser-addin | The add-ins of an application as beans of Scala EE CDI |
-| [`ember-browser-sdt`](ember-browser-sdt/README.md) | JS | `browsersdt` | sdt, document-control, page, actions, ribbon-core | A page's regions in the document editor: commands, frames, the question before one is deleted |
+| [`ember-addin-cdi`](ember-addin-cdi/README.md) | JS + JVM | `addincdi` | addin, browser-addin | The add-ins of an application as beans of Scala EE CDI |
+| [`ember-browser-sdt`](ember-browser-sdt/README.md) | JS, render on JVM | `browsersdt` | sdt, document-control, page, actions, ribbon-core | A page's regions in the document editor: commands, frames, the question before one is deleted |
 | [`ember-web`](ember-web/README.md) | JS + JVM | `web` | core, rich-text, format, json, html, link, list, image, table, section, document-formats | A document as a web page: sections as bands, tables as grids, web properties, lengths in pixels |
 | [`ember-web-actions`](ember-web-actions/README.md) | JS + JVM | `webactions` | web, actions, ribbon-core, toolbar-core | The Layout tab of a web page: bands, grids and looks, with their dialogs |
-| [`ember-browser-addin`](ember-browser-addin/README.md) | JS | `browseraddin` | addin, document-control, document, page, browser, ui, toolbar, actions, ribbon-core | Add-ins in the browser: their parts as components on a page and in the editor, the catalogue, the settings, the frame of a selected part, panes |
-| [`ember-ribbon`](ember-ribbon/README.md) | JS | `ribbon` | ribbon-core, actions, document-control | The ribbon in the browser, in the place of the document editor's toolbar |
+| [`ember-browser-addin`](ember-browser-addin/README.md) | JS, render on JVM | `browseraddin` | addin, document-control, document, page, browser, ui, toolbar, actions, ribbon-core | Add-ins in the browser: their parts as components on a page and in the editor, the catalogue, the settings, the frame of a selected part, panes |
+| [`ember-ribbon`](ember-ribbon/README.md) | JS, render on JVM | `ribbon` | ribbon-core, actions, document-control | The ribbon in the browser, in the place of the document editor's toolbar |
+| [`ember-island`](ember-island/README.md) | JS + JVM | `island` | core, json, html, addin, browser-addin, document-formats, toolbar-core, ribbon-core, actions, field, sdt, web, ui, `scala-ee-ui-browser-forms` | The editor for web pages as a field of a page that may run on a server ([docs/ISLAND.md](docs/ISLAND.md)); its documents, their check and their look; in the JAR for the JVM also the editor's program |
+| [`ember-island-client`](ember-island-client/README.md) | JS | `island.client` | island, document-control, ribbon, browser-inspector, browser-handles, browser-addin, browser-sdt, web-actions, review, icons | The program in the island: the document editor with what the page says of itself |
 | [`ember-control`](ember-control/README.md) | JS, render on JVM | `control` | control-core, browser-support, standard, toolbar, forms, table, code-highlighting, `scala-ee-ui-browser-forms`, `scala-ee-ui-browser-viewport` | The editor as a form control of Scala EE UI, Markdown as its value |
 | [`ember-fx`](ember-fx/README.md) | JVM | `fx` | core, view, `scala-ee-ui-javafx`, JavaFX 25 | The document view on JavaFX: text blocks, position map, caret and selection, viewport cull, accessibility |
 | [`ember-fx-standard`](ember-fx-standard/README.md) | JVM | `fxstandard` | fx and the standard node modules | JavaFX views of the standard nodes and marks |

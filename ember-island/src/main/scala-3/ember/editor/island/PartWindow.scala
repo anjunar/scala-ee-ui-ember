@@ -40,9 +40,7 @@ private[island] final class PartWindow(settings: PartSettings[?], language: Stri
     setAttribute("aria-modal", "true")
     setAttribute("tabindex", "-1")
     setAttribute("aria-label", settings.part.title)
-    onHandler("keydown", Keys("Escape"))(_ =>
-      settings.closed()
-    )
+    onHandler("keydown", Keys("Escape"))(_ => settings.closed())
     element("div", this) { box =>
       box.addClass("ember-part-window__box")
       element("h2", box)(heading =>

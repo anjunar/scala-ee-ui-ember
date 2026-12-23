@@ -111,7 +111,7 @@ final class PageEditor private[island] (
   private val orders =
     val page = NodeIdGenerator.random("page").next(_ => false)
     Property(Orders(page.value, Vector.empty))
-  private var last   = 0
+  private var last = 0
 
   private def order(next: Order): Unit =
     last += 1
@@ -366,7 +366,9 @@ object PageEditor:
   val Styles: String = "page-editor.css"
 
   /** An editor for the member that `selector` names. */
-  inline def pageEditor[M, V](using form: Formular[M])(
+  inline def pageEditor[M, V](using
+      form: Formular[M]
+  )(
       inline selector: M => ReadOnlyProperty[V],
       format: PageFormat,
       addIns: BrowserAddIns,
@@ -413,10 +415,10 @@ object PageEditor:
 
   /** The fields in the parts of a document are none of the form the document is a field of. */
   private object Unregistered extends FormController:
-    def prefix: String                                                   = ""
-    def register(field: Control[?]): Unit                                = ()
-    def unregister(field: Control[?]): Unit                              = ()
-    def validateBindings(): Seq[String]                                  = Nil
-    def setServerViolations(violations: Seq[ServerViolation]): Unit      = ()
-    def clearErrors(): Unit                                              = ()
-    def resetInteractionState(): Unit                                    = ()
+    def prefix: String                                              = ""
+    def register(field: Control[?]): Unit                           = ()
+    def unregister(field: Control[?]): Unit                         = ()
+    def validateBindings(): Seq[String]                             = Nil
+    def setServerViolations(violations: Seq[ServerViolation]): Unit = ()
+    def clearErrors(): Unit                                         = ()
+    def resetInteractionState(): Unit                               = ()

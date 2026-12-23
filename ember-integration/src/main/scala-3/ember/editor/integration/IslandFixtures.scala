@@ -183,11 +183,15 @@ object IslandFixtures:
             "Seite",
             "tune",
             Vector(
-              PageCommand("site.keep", "Merken", "check", "Merkt sich die Seite.", enabled = enabled)(
-                () => log.push(s"keep ${editor.selection.get.isDefined}"): Unit
-              ),
-              PageCommand("site.open", "Offen", "visibility", large = false, on = Some(isOpen))(() =>
-                isOpen.set(!isOpen.get)
+              PageCommand(
+                "site.keep",
+                "Merken",
+                "check",
+                "Merkt sich die Seite.",
+                enabled = enabled
+              )(() => log.push(s"keep ${editor.selection.get.isDefined}"): Unit),
+              PageCommand("site.open", "Offen", "visibility", large = false, on = Some(isOpen))(
+                () => isOpen.set(!isOpen.get)
               )
             )
           )
@@ -277,7 +281,14 @@ object IslandFixtures:
   @JSExport
   def parts(): js.Array[String] = js.Array(
     editor.document.get
-      .fold(problem => Vector(problem), PartNode.all(_).map(part => s"${part.id.value} ${part.payload.key} ${JsonText.render(part.payload.settings)}"))*
+      .fold(
+        problem => Vector(problem),
+        PartNode
+          .all(_)
+          .map(part =>
+            s"${part.id.value} ${part.payload.key} ${JsonText.render(part.payload.settings)}"
+          )
+      )*
   )
 
   @JSExport
@@ -303,7 +314,8 @@ object IslandFixtures:
 
   @JSExport
   def theme(key: String): Unit = editor.options.set(
-    editor.options.get.copy(theme = RibbonTheme.values.find(_.key == key).getOrElse(RibbonTheme.Auto))
+    editor.options.get
+      .copy(theme = RibbonTheme.values.find(_.key == key).getOrElse(RibbonTheme.Auto))
   )
 
   @JSExport

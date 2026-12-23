@@ -73,7 +73,11 @@ private[island] object Setup:
 
   final case class Choice(id: String, name: String, values: Vector[(String, String)]):
     def json: JsonValue =
-      obj("id" -> id, "name" -> name, "values" -> arr(values)((value, name) => texts(Seq(value, name))))
+      obj(
+        "id"     -> id,
+        "name"   -> name,
+        "values" -> arr(values)((value, name) => texts(Seq(value, name)))
+      )
 
   /** @param lines
     *   the ids of what is in it, each with whether it is a choice
@@ -160,8 +164,8 @@ private[island] object Setup:
           section.name,
           section.above,
           section.controls.map {
-            case id: String           => id        -> false
-            case choice: PageChoice   => choice.id -> true
+            case id: String           => id         -> false
+            case choice: PageChoice   => choice.id  -> true
             case command: PageCommand => command.id -> false
           },
           section.controls.collect {

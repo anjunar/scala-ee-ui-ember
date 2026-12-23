@@ -124,7 +124,9 @@ final class DocumentJsonSpec extends AnyFlatSpec with Matchers:
   it should "come back with what Ember only carries" in {
     // Written by Ember up to 3.7, which could not read it again.
     val written = encoded(foreign(FormatSet.empty))
-    written should include(""""type":"ember.document.foreign-block/1","codecVersion":1,"format":"docx",""")
+    written should include(
+      """"type":"ember.document.foreign-block/1","codecVersion":1,"format":"docx","""
+    )
     decoded(written) shouldBe foreign(FormatSet.empty)
     roundTrip(foreign(FormatSet.of(Alignment(Align.Center), SpaceBefore(pt(6)))))
   }

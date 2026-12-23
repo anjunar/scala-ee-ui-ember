@@ -6,9 +6,9 @@ clipboard of the continuous view work across pages unchanged.
 
 | | |
 | --- | --- |
-| sbt ID | `ember-page` |
+| sbt ID | `ember-page` (JVM row `ember-pageJVM`) |
 | Artifact | `com.anjunar:scala-ee-ui-ember-page` |
-| Platforms | JS (`_sjs1_3`) |
+| Platforms | Scala.js (`_sjs1_3`); from 3.8 on also the JVM (`_3`), for a server that renders the page |
 | Scala package | `ember.editor.page` |
 | Production dependencies | `scala-ee-ui-ember-ui`, `-document`, the JS rows of `-core`, `-rich-text`, `-format`, `-section`, `-note`, `-field`, `-layout`, `-document-formats` |
 

@@ -4,10 +4,10 @@ import { test, expect } from '@playwright/test'
 // its element are two programs that know nothing of each other but the element, as in a page that runs on a server. The
 // page has the add-ins, and the editor shows what the page says of them.
 
-async function open(page, { content = false, json = null } = {}) {
+async function open(page, { content = false, json = null, strict = false } = {}) {
   const problems = []
   page.on('pageerror', (error) => problems.push(String(error)))
-  await page.goto('/island')
+  await page.goto(strict ? '/island?strict' : '/island')
   await page.waitForFunction(() => window.ready === true)
   await page.evaluate(
     ([c, j]) => window.island.mount(document.getElementById('root'), c, j),
@@ -407,6 +407,41 @@ test.describe('the editor', () => {
     const colours = await page.evaluate(() => [...document.querySelectorAll('.ember-ribbon [data-value], .ember-inspector [data-value]')].map((one) => one.dataset.value))
     expect(colours.join('|').toLowerCase()).toMatch(/1a2b3c|text1/)
     expect(await call(page, 'value')).not.toContain('1a2b3c')
+  })
+
+  test('looks as ever where the page lets nobody write styles into it', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.refused = []
+      document.addEventListener('securitypolicyviolation', (event) => window.refused.push(event.violatedDirective))
+    })
+    const problems = await open(page, { strict: true })
+    await click(page, part(page, 'shop.offers').locator('h2'))
+    await expect(page.locator('.ember-part-frame')).toHaveCSS('border-top-style', 'solid')
+    await expect(pane(page)).toHaveCSS('display', 'flex')
+    // The harness's own styles, and none of the editor's.
+    expect(await page.evaluate(() => window.refused)).toHaveLength(1)
+
+    // Rules that change while the editor runs: the cells of a table.
+    await click(page, text(page, 'Sehen Sie sich um.'))
+    await page.keyboard.press('End')
+    await tab(page, 'Einfügen').click()
+    // The page scrolled to the tab, and a menu closes when what is under it moves.
+    await settle(page)
+    await command(page, 'table-grid').click()
+    await page.locator('.ember-ribbon [popover]:popover-open [data-value="1x2"]').click()
+    const cells = surface(page).locator('td, th')
+    await expect(cells).toHaveCount(2)
+    const [from, to] = [await cells.nth(0).boundingBox(), await cells.nth(1).boundingBox()]
+    await page.mouse.move(from.x + 8, from.y + 8)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 10, to.y + 8, { steps: 8 })
+    await page.mouse.up()
+    await expect(cells.nth(0)).toHaveCSS('background-color', 'rgba(56, 120, 255, 0.2)')
+    const before = (await page.evaluate(() => window.refused)).length
+    await click(page, cells.nth(0), { button: 'right' })
+    await expect(page.locator('.ember-context-menu--short')).toHaveCSS('position', 'fixed')
+    expect(await page.evaluate(() => window.refused)).toHaveLength(before)
+    expect(problems).toEqual([])
   })
 })
 

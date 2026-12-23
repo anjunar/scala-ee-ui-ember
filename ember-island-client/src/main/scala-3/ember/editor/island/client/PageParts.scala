@@ -32,11 +32,11 @@ private[client] final class PageParts(
   def learn(document: Document): Unit = PartNode.all(document).foreach(part => learn(part.payload))
 
   private final class Part(of: Setup.Part) extends PartType[JsonValue.Obj]:
-    val key: PartKey             = of.start.key
-    override val version: Int    = of.start.version
-    val placement: Placement     = of.placement
-    def title: String            = of.title
-    val defaults: JsonValue.Obj  = of.start.settings
+    val key: PartKey                        = of.start.key
+    override val version: Int               = of.start.version
+    val placement: Placement                = of.placement
+    def title: String                       = of.title
+    val defaults: JsonValue.Obj             = of.start.settings
     val codec: SettingsCodec[JsonValue.Obj] =
       SettingsCodec.versioned[JsonValue.Obj](identity)((_, settings, _) => Right(settings))
 
