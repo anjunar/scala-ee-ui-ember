@@ -4,7 +4,7 @@ import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{DomNodes, IslandElement}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import ember.editor.actions.{ActionText, EditorAddition}
-import ember.editor.addin.{AddInCommands, PartChange, PartNode}
+import ember.editor.addin.{AddInCommands, PartChange, PartNode, PartPayload}
 import ember.editor.browseraddin.{BrowserAddIn, PartContexts}
 import ember.editor.browserinspector.BrowserInspector
 import ember.editor.browsersdt.PageEditing
@@ -45,7 +45,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
   private val host  = DomNodes.raw(owner.host).asInstanceOf[dom.HTMLElement]
 
   private val previews = new PagePreviews(island.element)
-  private val settings = new PageSettings(tell, form, answer)
+  private val settings = new PageSettings(tell, form, answer)(changeLate)
   private val windows  = new PageWindows(tell)
   private val tools    = new PageTools
 
@@ -68,6 +68,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
   island.own(states.onChange((_, _) => open.foreach(_.editor.refreshCommands())))
   island.own(isFixed.onChange((_, fixed) => open.foreach(_.editor.editable = !fixed)))
   island.own(orders.onChange((_, _) => soon(follow())))
+  island.own(settings.listening)
   island.onFocus(open.foreach(open => takeFocus(open.editor)))
   island.own(Subscription.onClose {
     isGone = true
@@ -237,11 +238,15 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
       orders <- read(orders.get).flatMap(Orders.read)
     do
       if orders.page != page then
-        // It knows nothing yet of what the one before has heard.
-        if page.nonEmpty then told = None
+        val isAnother = page.nonEmpty
         page = orders.page
         seen = 0
+        // It knows nothing yet of what the one before has heard.
+        if isAnother then told = None
         tellPlace(open.editor.session)
+        if isAnother then
+          settings.askAgain()
+          windows.gone()
       val next = orders.waiting.filter(_._1 > seen)
       next.lastOption.foreach { (last, _) =>
         // An order may bring more of them.
@@ -252,20 +257,33 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         soon(tell(Names.Done, obj("page" -> page, "number" -> last)))
       )
 
+  private def run[A](open: Open)(command: EditorCommand[A], value: A): Unit =
+    val editor = open.editor
+    if editor.editable then
+      editor.session
+        .dispatch(TransactionMeta.labelled("page.order").withHistory(HistoryPolicy.Push))(
+          command,
+          value
+        ) match
+        case Left(error)                         => editor.announce(error.message)
+        case Right(result) if !result.wasHandled =>
+          editor.announce(IslandText.forLanguage(open.setup.language)("not-here"))
+        case _ => ()
+
+  private def change(open: Open, part: NodeId, payload: PartPayload): Unit =
+    open.parts.learn(payload)
+    run(open)(AddInCommands.ChangePart, PartChange(part, payload))
+
+  /** What the page has answered to an author who is somewhere else by now. */
+  private def changeLate(part: NodeId, said: Either[String, PartPayload]): Unit =
+    // The part may be gone as well.
+    open.filter(_.editor.session.document.node(part).isDefined).foreach { open =>
+      said.fold(open.editor.announce, change(open, part, _))
+    }
+
   private def carryOut(open: Open, order: Order): Unit =
     val editor = open.editor
     val word   = IslandText.forLanguage(open.setup.language)
-
-    def run[A](command: EditorCommand[A], value: A): Unit =
-      if editor.editable then
-        editor.session
-          .dispatch(TransactionMeta.labelled("page.order").withHistory(HistoryPolicy.Push))(
-            command,
-            value
-          ) match
-          case Left(error)                       => editor.announce(error.message)
-          case Right(result) if !result.wasHandled => editor.announce(word("not-here"))
-          case _                                 => ()
 
     order match
       case Order.Piece(document, keys) =>
@@ -273,20 +291,18 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
           case Left(problem) => editor.announce(problem)
           case Right(piece)  =>
             val named = keys.flatMap((from, to) => RegionKey.parse(from).zip(RegionKey.parse(to)))
-            run(WebCommands.InsertPiece, WebPiece(piece, named.toMap))
+            run(open)(WebCommands.InsertPiece, WebPiece(piece, named.toMap))
       case Order.Field(name) =>
         if editor.editable then
           PageControls
             .insertField(editor.session, name, word("page-field-none"))
             .left
             .foreach(error => editor.announce(error.message))
-      case Order.Change(node, payload) =>
-        open.parts.learn(payload)
-        run(AddInCommands.ChangePart, PartChange(node, payload))
+      case Order.Change(node, payload) => change(open, node, payload)
       case Order.Closed(node)    => windows.closed(node)
       case Order.Go(region)      => RegionKey.parse(region).foreach(go(editor, _, word))
-      case Order.ToDevice(key)   => RegionKey.parse(key).foreach(run(RegionCommands.ToDevice, _))
-      case Order.ToContent(node) => run(RegionCommands.ToContent, node)
+      case Order.ToDevice(key)   => RegionKey.parse(key).foreach(run(open)(RegionCommands.ToDevice, _))
+      case Order.ToContent(node) => run(open)(RegionCommands.ToContent, node)
       case Order.Say(text)       => editor.announce(text)
 
   private def go(editor: DocumentEditor, key: RegionKey, word: ActionText): Unit =

@@ -156,6 +156,40 @@ test.describe('a part', () => {
     expect(problems).toEqual([])
   })
 
+  test('takes a setting whose answer comes when the author is somewhere else', async ({ page }) => {
+    const problems = await open(page)
+    // As from a page on a server far away.
+    await element(page).evaluate((island) => {
+      island.addEventListener('settings', (event) => {
+        if (event.late) return
+        event.stopImmediatePropagation()
+        const { detail } = event
+        setTimeout(() => island.dispatchEvent(Object.assign(new CustomEvent('settings', { detail }), { late: true })), 400)
+      }, true)
+    })
+    const title = pane(page).locator('input[name=title]')
+    const heading = part(page, 'shop.offers').locator('h2')
+    await click(page, heading)
+    await expect(title).toHaveValue('Kaffee')
+    await title.fill('Tee')
+    // Not the line above the part, which the name of the part covers.
+    await click(page, text(page, 'Willkommen'))
+    await page.keyboard.press('End')
+    await page.keyboard.type(', Anna')
+    await expect(heading).toHaveText('Tee bei Anna')
+    await page.keyboard.type(' und Otto')
+    await expect.poll(async () => JSON.stringify(await value(page))).toContain('Willkommen, Anna und Otto')
+    expect((await parts(page))[0]).toContain('"title":"Tee"')
+    // What is wrong is said, since the field that has it is not there any more.
+    await click(page, heading)
+    await expect(title).toHaveValue('Tee')
+    await pane(page).locator('input[name=count]').fill('zwei')
+    await click(page, text(page, 'Willkommen, Anna und Otto'))
+    await announced(page, 'Die Anzahl ist eine Zahl von 1 bis 9.')
+    expect((await parts(page))[0]).toContain('"count":3')
+    expect(problems).toEqual([])
+  })
+
   test('has a window of the page where its form is no list of fields', async ({ page }) => {
     const problems = await open(page)
     await click(page, part(page, 'fair.stand'))
