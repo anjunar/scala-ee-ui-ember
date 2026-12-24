@@ -36,6 +36,8 @@ private[browserhandles] final class PictureHandles(layer: HandleLayer):
   private var dragging = Option.empty[Drag]
   private var drawn    = Option.empty[dom.HTMLElement]
   private var shownAt  = Option.empty[(Double, Double)]
+  // The picture the last press fell on, and where.
+  private var pressed = Option.empty[(NodeId, Double, Double)]
 
   /** The picture the selection names. */
   def selected: Option[ImageNode] = layer.pictures.selected
@@ -317,8 +319,10 @@ private[browserhandles] final class PictureHandles(layer: HandleLayer):
 
   // A click on a picture selects it; a floating one is dragged by itself.
   layer.listen[dom.MouseEvent](layer.surface, "mousedown", capture = true) { event =>
+    val picture = pictureAt(event.target)
+    pressed = picture.map((_, event.clientX, event.clientY))
     if event.button == 0 && !event.shiftKey && layer.available then
-      pictureAt(event.target).filter(floating).foreach { id =>
+      picture.filter(floating).foreach { id =>
         event.preventDefault()
         layer.selectNode(id)
         begin(id, Grip.Move, event)
@@ -327,9 +331,18 @@ private[browserhandles] final class PictureHandles(layer: HandleLayer):
 
   layer.listen[dom.MouseEvent](layer.surface, "click", capture = false) { event =>
     if event.button == 0 && !event.shiftKey && layer.available then
-      pictureAt(event.target).foreach(id =>
-        if !selected.exists(_.id == id) then layer.selectNode(id)
-      )
+      pictureAt(event.target)
+        .orElse(pressedAt(event))
+        .foreach(id => if !selected.exists(_.id == id) then layer.selectNode(id))
+  }
+
+  // The pages may move while the button is down, by a scroll or a new layout. The release then falls
+  // on something else and the click on what holds both; a mouse that stood still clicked the picture.
+  private def pressedAt(event: dom.MouseEvent): Option[NodeId] = pressed.collect {
+    case (id, x, y)
+        if math.abs(event.clientX - x) + math.abs(event.clientY - y) < 3 &&
+          layer.pictures.picture(id).isDefined =>
+      id
   }
 
   // ---------------------------------------------------------------------------------------------
