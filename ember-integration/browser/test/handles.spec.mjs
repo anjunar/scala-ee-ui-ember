@@ -95,6 +95,41 @@ test('a click on a picture shows its frame, eight named handles and the rotate h
   expect(Math.round(box.height)).toBe(80)
 })
 
+test('a slow press near the edge of a picture selects it, and the pages do not move', async ({ page }) => {
+  await open(page)
+  await reveal(page, 'inline')
+  const before = await rect(img(page, 'inline'))
+  await page.mouse.move(Math.round(before.x + before.width / 2), Math.round(before.y + 6))
+  await page.mouse.down()
+  // The first selection of the document shows the ruler, in the next frame.
+  await page.waitForTimeout(100)
+  await settle(page)
+  expect((await rect(img(page, 'inline'))).y).toBeCloseTo(before.y, 0)
+  await page.mouse.up()
+  await settle(page)
+  expect(await call(page, 'selection')).toBe('inline')
+  expect((await rect(img(page, 'inline'))).y).toBeCloseTo(before.y, 0)
+  // And with the caret in the text again.
+  await page.keyboard.press('ArrowLeft')
+  await settle(page)
+  expect(await call(page, 'selection')).toBe('range')
+  expect((await rect(img(page, 'inline'))).y).toBeCloseTo(before.y, 0)
+})
+
+test('a press on a picture is a click on it when the page scrolls before the release', async ({ page }) => {
+  await open(page)
+  await reveal(page, 'inline')
+  const before = await rect(img(page, 'inline'))
+  await hover(page, img(page, 'inline'))
+  await page.mouse.down()
+  await page.evaluate(() => window.scrollBy(0, 70))
+  await settle(page)
+  expect((await rect(img(page, 'inline'))).y).toBeLessThan(before.y - 50)
+  await page.mouse.up()
+  await settle(page)
+  expect(await call(page, 'selection')).toBe('inline')
+})
+
 test('a corner keeps the ratio, Shift frees it, and each drag is one step back', async ({ page }) => {
   await open(page)
   await select(page, 'inline')

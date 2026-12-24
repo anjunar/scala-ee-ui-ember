@@ -83,7 +83,7 @@ final class Editing(session: ember.editor.core.EditorSession, service: EditorDia
 Available from 2.1.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-toolbar" % "3.7.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-toolbar" % "3.8.0"
 ```
 
 ## Tests

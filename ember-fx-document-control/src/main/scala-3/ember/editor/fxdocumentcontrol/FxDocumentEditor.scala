@@ -267,7 +267,7 @@ final class FxDocumentEditor private (
     refreshRuler()
     refreshCommands()
 
-  // The scene x of the start edge of the page the caret's paragraph stands on.
+  // The scene x of the start edge of the page the caret's paragraph stands on, else of a page.
   private def pageEdge: Option[Double] =
     session.selection
       .collect { case range: RangeSelection => range.focus }
@@ -282,6 +282,7 @@ final class FxDocumentEditor private (
           .takeWhile(_ != null)
           .find(_.getStyleClass.contains("ember-fx-page"))
       }
+      .orElse(Option(editorComponent.view.content.lookup(".ember-fx-page")))
       .map(page => page.localToScene(page.getLayoutBounds.getMinX, 0).getX)
 
   /** The scale the pages are shown at, 1 for 100 %; it stays over a switch. */

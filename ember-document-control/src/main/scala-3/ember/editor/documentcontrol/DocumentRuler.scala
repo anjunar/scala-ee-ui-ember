@@ -28,6 +28,8 @@ private[documentcontrol] final class DocumentRuler(
 
   private val page = document.createElement("div").asInstanceOf[dom.html.Element]
   page.classList.add("ember-ruler__page")
+  // As high as a drawn one before the first, on a page without the stylesheet too.
+  page.textContent = "\u00a0"
   host.appendChild(page)
 
   private var origin = 0.0
@@ -61,7 +63,9 @@ private[documentcontrol] final class DocumentRuler(
     element.style.left = s"${left}px"
 
   /** Shows the ruler for the page whose start edge is at `pageLeft` (client pixels), at `zoom`; or
-    * hides it.
+    * hides it. Where the caret is in no paragraph, before the first click or with a picture
+    * selected, the ruler is empty and keeps its room: the pages would move under the pointer
+    * between a press and its release, and a click on a picture would end beside it.
     */
   def show(at: Option[(Double, Double)]): Unit =
     placed = at
@@ -69,11 +73,16 @@ private[documentcontrol] final class DocumentRuler(
     (at, state) match
       case (Some((pageLeft, zoom)), Some(now)) if drag.isEmpty =>
         host.removeAttribute("hidden")
+        page.style.visibility = ""
         scale = zoom
         origin = pageLeft - host.getBoundingClientRect().left
         if !shown.contains(now) || drawn != (origin, scale) then draw(now)
         shown = Some(now)
-      case (None, _) | (_, None) =>
+      case (Some(_), None) =>
+        host.removeAttribute("hidden")
+        page.style.visibility = "hidden"
+        shown = None
+      case (None, _) =>
         host.setAttribute("hidden", "")
         shown = None
       case _ => ()

@@ -884,6 +884,22 @@ final class FxDocumentEditorSpec extends AnyFunSuite:
       assert(back.firstLine == before.firstLine)
       assert(back.indentEnd.contains(Length.zero))
 
+      // Without a caret in a paragraph the ruler is empty and keeps its room, so that the pages do
+      // not move under the pointer at a click on a picture.
+      def top: Double = f.fx {
+        val content = f.editor.editor.view.content
+        content.localToScene(content.getLayoutBounds).getMinY
+      }
+      val at = top
+      f.fx(f.session.update(_.setSelection(None): Unit))
+      f.settle()
+      assert(f.fx(ruler.node.isVisible) && !f.fx(ruler.pageNode.isVisible))
+      assert(top == at)
+      f.select(3, 0, 0)
+      f.settle()
+      assert(f.fx(ruler.pageNode.isVisible))
+      assert(top == at)
+
       // The continuous view shows no ruler.
       f.fx(f.editor.showPages(false))
       f.settle()

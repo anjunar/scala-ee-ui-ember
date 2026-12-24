@@ -78,6 +78,9 @@ final class FxDocumentRuler private[fxdocumentcontrol] (
     pane
 
   /** Shows the ruler for the page whose start edge is at the scene's `x`, at `zoom`; or hides it.
+    * Where the caret is in no paragraph, before the first click or with a picture selected, the
+    * ruler is empty and keeps its room: the pages would move under the pointer between a press and
+    * its release, and a click on a picture would end beside it.
     */
   def show(at: Option[(Double, Double)]): Unit =
     placed = at
@@ -86,11 +89,17 @@ final class FxDocumentRuler private[fxdocumentcontrol] (
       case (Some((sceneX, zoom)), Some(now)) if drag.isEmpty =>
         node.setVisible(true)
         node.setManaged(true)
+        page.setVisible(true)
         scale = zoom
         origin = node.sceneToLocal(sceneX, 0).getX
         if !shown.contains(now) || drawn != (origin, scale) then draw(now)
         shown = Some(now)
-      case (None, _) | (_, None) =>
+      case (Some(_), None) =>
+        node.setVisible(true)
+        node.setManaged(true)
+        page.setVisible(false)
+        shown = None
+      case (None, _) =>
         node.setVisible(false)
         node.setManaged(false)
         shown = None

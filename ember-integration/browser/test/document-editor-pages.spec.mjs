@@ -377,9 +377,14 @@ test.describe('The document editor with pages', () => {
 
   test('the ruler: above the page of the caret, its markers set the indents, a click adds a tab stop', async ({ page }) => {
     await open(page)
-    await selectAndFocus(page, 3, 0, 3, 0)
     const ruler = page.locator('.ember-document-editor__ruler')
+    // Empty before the first caret, with its room, so that the pages do not move when it is drawn.
     await expect(ruler).toBeVisible()
+    await expect(page.locator('.ember-ruler__page')).toBeHidden()
+    const room = await ruler.evaluate(element => element.getBoundingClientRect().height)
+    await selectAndFocus(page, 3, 0, 3, 0)
+    await expect(page.locator('.ember-ruler__page')).toBeVisible()
+    expect(await ruler.evaluate(element => element.getBoundingClientRect().height)).toBe(room)
     // The ruler at the viewport's top, so that a tab dragged off it stays in the viewport, as
     // Firefox wants it, below a toolbar of any height.
     await ruler.evaluate(element => element.scrollIntoView({ block: 'start' }))

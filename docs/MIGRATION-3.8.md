@@ -1,7 +1,7 @@
 # Moving from scala-ee-ui-ember 3.7 to 3.8
 
-3.8 is not released yet; this guide grows with `master`. So far it breaks nothing an application calls: code that
-compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.3, and what it stores can be read by 3.7 (section 3).
+3.8 breaks nothing an application calls: code that compiles against 3.7 compiles against 3.8. It needs Scala EE UI 1.3,
+and what it stores can be read by 3.7 (section 3).
 
 ## 1. What an application gets
 
@@ -109,3 +109,7 @@ the formatting of that block and the name of what it carries stood under the sam
 with such a block, whoever stored it: that is the one thing that does not go back.
 
 [`tools/ember-3.7`](../tools/ember-3.7/build.sbt) runs the published 3.7.0 and says whether it reads given documents.
+
+## 4. API
+
+TASTy-MiMa compared the artifacts of 3.7.0 with 3.8.0: see [RELEASE-3.8.0.md](RELEASE-3.8.0.md).
