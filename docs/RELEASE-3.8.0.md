@@ -32,7 +32,9 @@ On 2026-12-23, on Linux, with Scala EE UI 1.3.0:
 * TASTy-MiMa against 3.7.0, all 123 artifacts of it. What it names is private to a file or a package of Ember. `addin-cdi`
   cannot be read by it, as before.
 * The CI at `aa0fb25`, whose tree is that of `a2e849f`: the Scala job with its tests in portions, the browser suite in
-  Chromium, Firefox and WebKit, and the Pages build.
+  Chromium, Firefox and WebKit, and the Pages build. The same at the release commit.
+* The staging: 146 modules, each with the jar, the sources jar, the javadoc jar and the POM, each signed; no POM names a
+  snapshot. The jars were built on Windows 11 and have the same entries as those of a build on Linux.
 
 **Not checked:** Microsoft Word, a phone in the hand, and the islands' page in a native image.
 
