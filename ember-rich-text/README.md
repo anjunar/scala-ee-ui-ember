@@ -22,7 +22,7 @@ editable text — lists, links, code, tables — depends on this module.
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "3.9.0"
 ```
 
 ## Quick start

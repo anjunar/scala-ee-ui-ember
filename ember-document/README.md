@@ -46,7 +46,7 @@ val view    = DocumentView.mount(session, root, DocumentViews.of(profile), Rende
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-document" % "3.8.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-document" % "3.9.0"
 ```
 
 ## Tests

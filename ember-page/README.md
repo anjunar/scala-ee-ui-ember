@@ -109,7 +109,7 @@ view.dispose()
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-page" % "3.8.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-page" % "3.9.0"
 ```
 
 ## Tests

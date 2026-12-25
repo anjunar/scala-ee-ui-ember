@@ -20,7 +20,7 @@ The small editor, a form field whose value is Markdown, has an island of its own
 ## 1. A page with an editor
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-island" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-island" % "3.9.0"
 ```
 
 ```scala

@@ -38,7 +38,7 @@ space becomes an item of a bulleted or numbered list of the default template.
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-autocorrect" % "3.8.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-autocorrect" % "3.9.0"
 ```
 
 ## Usage

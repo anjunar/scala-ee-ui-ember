@@ -48,5 +48,5 @@ style sheets are Ember's own ones and [`page-editor.css`](src/main/css/page-edit
 Available from 3.8.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-island-client" % "3.8.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-island-client" % "3.9.0"
 ```
