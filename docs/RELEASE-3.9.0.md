@@ -30,6 +30,9 @@ On 2026-12-25, on Windows 11, at `4eb3041`, whose tree is that of `7b1d226`:
   too, and its real pages in the editor.
 * The CI at `4eb3041`: the Scala job with its tests in portions, the browser suite in Chromium, Firefox and WebKit, and the
   Pages build.
+* The staging: 146 modules, each with the jar, the sources jar, the javadoc jar and the POM, each signed; no POM names a
+  snapshot. The jars were built on Windows 11. 122 of them were compared with those of 3.8.0: they have the same entries and
+  the new ones, but for anonymous classes with another number.
 
 **Not checked:** Microsoft Word, and a phone in the hand.
 
