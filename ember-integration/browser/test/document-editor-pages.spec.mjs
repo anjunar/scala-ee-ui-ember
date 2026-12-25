@@ -87,21 +87,24 @@ test.describe('The document editor with pages', () => {
     const blocks = await texts(page)
     await selectAndFocus(page, 2, 0, 2, 0)
     // The history joins typing that follows within half a second (HistoryLimits), and how long a
-    // switch takes is the engine's: WebKit on the CI's Linux took longer. So the page's clock stands
-    // still from the first key to the last, and what counts is whether the switch itself ends the
-    // step (F-WL5P-11).
-    await page.evaluate(() => {
-      const now = Date.now()
-      window.realNow = Date.now
-      Date.now = () => now
-    })
+    // switch or a key takes is the engine's: WebKit on the CI's Linux took longer. So the page's clock
+    // stands still from the first key to the last, and what counts is whether the switch itself ends
+    // the step (F-WL5P-11).
+    const stopClock = () =>
+      page.evaluate(() => {
+        const now = Date.now()
+        window.realNow = Date.now
+        Date.now = () => now
+      })
+    const startClock = () => page.evaluate(() => (Date.now = window.realNow))
+    await stopClock()
     await page.keyboard.type('Erstens ')
     expect((await texts(page))[2]).toBe('Erstens ' + blocks[2])
 
     expect(await call(page, 'showPages', false)).toBe(false)
     await page.keyboard.type('und ')
     expect((await texts(page))[2]).toBe('Erstens und ' + blocks[2])
-    await page.evaluate(() => (Date.now = window.realNow))
+    await startClock()
     // A switch is no edit: the typing on both sides of it is one step of the history, as in Word.
     await page.keyboard.press('ControlOrMeta+z')
     expect((await texts(page))[2]).toBe(blocks[2])
@@ -109,7 +112,9 @@ test.describe('The document editor with pages', () => {
     expect(await call(page, 'showPages', true)).toBe(true)
     await page.keyboard.press('ControlOrMeta+y')
     expect((await texts(page))[2]).toBe('Erstens und ' + blocks[2])
+    await stopClock()
     await page.keyboard.type('zweitens ')
+    await startClock()
     expect((await texts(page))[2]).toBe('Erstens und zweitens ' + blocks[2])
     expect(await call(page, 'selection')).toEqual([2, 21, 2, 21])
     await page.keyboard.press('ControlOrMeta+z')
