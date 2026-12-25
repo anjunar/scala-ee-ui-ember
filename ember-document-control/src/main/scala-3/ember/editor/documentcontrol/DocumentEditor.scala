@@ -16,6 +16,7 @@ import ember.editor.html.RenderProfile
 import ember.editor.search.FindReplace
 import ember.editor.input.*
 import ember.editor.json.DocumentJson
+import ember.editor.richtext.StandardMarks
 import ember.editor.toolbar.{EditorToolbar, ToolbarGroup}
 import ember.editor.ui.{DocumentView, ProjectedView, ViewPlace}
 import org.scalajs.dom
@@ -119,7 +120,7 @@ final class DocumentEditor private (
 
   container.classList.add("ember-document-editor")
   toolbarHost.classList.add("ember-document-editor__toolbar")
-  surface.classList.add("ember-document-editor__surface")
+  surface.classList.add(ViewLook.Surface)
   surface.setAttribute("aria-label", options.name)
   container.appendChild(toolbarHost)
   container.appendChild(rulerHost)
@@ -163,6 +164,9 @@ final class DocumentEditor private (
   /** The profile the editor works with: the options', with what the pages add. */
   private[documentcontrol] def profileInUse: DocumentProfile = profile
 
+  // How the view shows the words: what the page around the editor makes of them.
+  private val look = new ViewLook(session, () => Option(shown).map(_.view))
+
   /** The actions of the toolbar, and of an application's own menus. */
   val actions: DocumentActions =
     new DocumentActions(
@@ -171,8 +175,21 @@ final class DocumentEditor private (
       options.text,
       Some(history),
       () => available,
-      Some(find)
+      Some(find),
+      look
     )
+
+  // Bold and italics as the toolbar's buttons switch them: also where only the page around the editor gives them.
+  private val marksByKey = ChordBindings.of {
+    case KeyChord("b", true, false, false) => _ => actions.toggleMark(StandardMarks.Strong)
+    case KeyChord("i", true, false, false) => _ => actions.toggleMark(StandardMarks.Emphasis)
+  }
+
+  private val marksByIntent = InputBindings.of {
+    case InputIntent.Format(NativeFormat.Bold)   => _ => actions.toggleMark(StandardMarks.Strong)
+    case InputIntent.Format(NativeFormat.Italic) =>
+      _ => actions.toggleMark(StandardMarks.Emphasis)
+  }
 
   /** The toolbar's groups: the actions', then the application's additions, as the Layout group
     * where there are pages (D-WL112).
@@ -251,9 +268,9 @@ final class DocumentEditor private (
       session,
       view,
       selection,
-      EditorBindings.everything,
+      marksByIntent ++ EditorBindings.everything,
       KeyboardBindings.fromChords(
-        DocumentInput.keys ++ DocumentInput.find(
+        marksByKey ++ DocumentInput.keys ++ DocumentInput.find(
           () => showDialog("find-replace"),
           forward => actions.findAgain(forward),
           message => announce(message)
@@ -268,6 +285,9 @@ final class DocumentEditor private (
     private val compositions = HistoryBindings.groupCompositions(input, history)
 
     val clipboard = new BrowserClipboardController(session, selection, input, codec)
+
+    // Tools that hear of a change before this view does ask it too early how the words look: they ask again.
+    private val drawn = view.onProjected(_ => if look.askedTooEarly() then refreshCommands())
 
     private var toolbarMade = false
 
@@ -305,6 +325,7 @@ final class DocumentEditor private (
     def dispose(): Unit =
       attached.foreach(_.dispose())
       attached = Vector.empty
+      drawn.dispose()
       holder.release()
       flowNotes.dispose()
       clipboard.dispose()
@@ -540,6 +561,7 @@ final class DocumentEditor private (
 
   /** Reads the commands' states again, after a change the session does not tell of. */
   def refreshCommands(): Unit =
+    actions.forget()
     mountedChrome.fold(toolbar.refresh())(_.refresh())
     mountedInspector.foreach(_.refresh())
 

@@ -225,6 +225,31 @@ final class FormatContext private (
       mark
     )
 
+  /** The formatting text at a node with these marks shows: [[textWith]], and what the properties of
+    * its block say of their words ([[WordsFormat]]). For the tools: an output draws those on the
+    * block.
+    */
+  def shownWith(document: DocumentRead, node: NodeId, marks: MarkSet): ResolvedRunFormat =
+    val resolved = textWith(document, node, marks)
+    val words    = wordMarks(document, node).marks.filter(mark =>
+      MarkOff.stated(marks, mark.markId).isEmpty && !resolved.marks.contains(mark.markId)
+    )
+    if words.isEmpty then resolved else resolved.copy(marks = words.foldLeft(resolved.marks)(_ + _))
+
+  /** Whether text at a node shows a presence mark without a mark of its own: a level below gives it
+    * ([[inherited]]), or its block says so of its words.
+    */
+  def gives(document: DocumentRead, node: NodeId, mark: MarkId): Boolean =
+    inherited(document, node, mark) || wordMarks(document, node).contains(mark)
+
+  private def wordMarks(document: DocumentRead, node: NodeId): MarkSet =
+    TextBlocks.blockOf(document, node).fold(MarkSet.empty) { id =>
+      MarkSet.from(block(document, id).format.properties.flatMap {
+        case words: WordsFormat => words.wordMarks.marks
+        case _                  => Vector.empty
+      })
+    }
+
   private def typesOf(document: DocumentRead): MarkTypes =
     document.schema.markTypes.orElse(FormatMarks.types)
 
@@ -286,4 +311,4 @@ final class FormatMarkResolver(
     FormatMarkResolver(reader, tables, readings)
 
   def inherited(document: DocumentRead, node: NodeId, mark: MarkId): Boolean =
-    contextOf(document).inherited(document, node, mark)
+    contextOf(document).gives(document, node, mark)

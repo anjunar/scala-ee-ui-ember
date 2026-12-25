@@ -1121,3 +1121,25 @@ test('a page that links the stylesheet itself gets no second one', async ({ page
   expect(await page.locator('#ember-ribbon-styles').count()).toBe(1)
   expect(await ribbon(page).evaluate(element => getComputedStyle(element).color)).toBe('rgb(1, 2, 3)')
 })
+
+// After a switch the ribbon hears of a change before the view that has been built anew for it.
+test('the font and bold follow the caret as the page shows them, also after the view was switched', async ({ page }) => {
+  const errors = await open(page)
+  await page.addStyleTag({ content: `${surface} p { font-family: "Courier New", monospace !important; font-weight: 700 }` })
+  const family = command(page, 'font-family')
+  const bold = command(page, 'bold')
+  for (const view of [null, 'view-flow', 'view-pages']) {
+    if (view) await page.locator(`.ember-document-editor__status [data-command="${view}"]`).click()
+    await page.locator(`${surface} p`, { hasText: 'Ein Satz hier' }).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('.')
+    await expect(family).toHaveValue('Courier New')
+    await expect(bold).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Shift+Home')
+    await bold.click()
+    await expect(bold).toHaveAttribute('aria-pressed', 'false')
+    await bold.click()
+    await expect(bold).toHaveAttribute('aria-pressed', 'true')
+  }
+  expect(errors).toEqual([])
+})

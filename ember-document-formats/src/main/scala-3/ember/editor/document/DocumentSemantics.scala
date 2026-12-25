@@ -4,7 +4,7 @@ import ember.editor.core.*
 import ember.editor.format.*
 import ember.editor.html.*
 import ember.editor.list.{ListItemNode, ListNode, ListNumberings, NumberingLabels}
-import ember.editor.richtext.{HeadingNode, ParagraphNode}
+import ember.editor.richtext.{HeadingNode, ParagraphNode, StandardMarks}
 import ember.editor.standard.{ListSemantics, ParagraphSemantics, RichTextSemantics, StandardMarkTags, TableFormats}
 import ember.editor.table.{TableCellNode, TableNode, TableRowNode, Tables}
 
@@ -180,6 +180,8 @@ final class DocumentSemantics(
         formatted(atom.id, atom.marks, said, document, profile)
       case _ => shape
 
+  // Bold and italics that a style gives are a tag, which words with an "off" do not get. Where no style gives them they
+  // come from elsewhere, from the weight of the block or from the page the document stands in: there the "off" is said.
   private def formatted(
       id: NodeId,
       marks: MarkSet,
@@ -193,6 +195,11 @@ final class DocumentSemantics(
         val context = contextOf(document, profile)
         val base    = context.textWith(document, block, MarkSet.empty)
         val run     = context.textWith(document, id, marks)
+        def switchedOff(marks: MarkSet, mark: TextMark)(off: CssDeclaration) =
+          Option.when(
+            marks.contains(MarkOff.idOf(mark.markId)) &&
+              !context.inherited(document, id, mark.markId)
+          )(off)
         // A language of its own is `lang`, which a screen reader and a spell check read.
         val language = run.language
           .filterNot(tag => base.language.contains(tag))
@@ -200,7 +207,9 @@ final class DocumentSemantics(
         shape.copy(
           attributes = shape.attributes ++ language,
           marks = StandardMarkTags.tagsFor(FormatCss.tags(run)),
-          presentation = FormatCss.run(run, base, profile)
+          presentation = FormatCss.run(run, base, profile) ++
+            switchedOff(marks, StandardMarks.Strong)(Css.fontWeight(CssFontWeight.Normal)) ++
+            switchedOff(marks, StandardMarks.Emphasis)(Css.italic(false))
         )
 
   /** The document root. In the editor its blocks stand in a column whose margins add up, as Word

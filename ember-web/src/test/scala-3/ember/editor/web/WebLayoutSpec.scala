@@ -395,6 +395,20 @@ final class WebLayoutSpec extends AnyFlatSpec with Matchers:
     shape("b", read, RenderProfile.Editor).attributes.map(_.name) should not contain "aria-hidden"
   }
 
+  it should "be as text is where they are switched off in a bold paragraph" in {
+    val off   = MarkSet.of(MarkOff.of(StandardMarks.Strong), MarkOff.of(StandardMarks.Emphasis))
+    val nodes = Vector(
+      RootNode(root, ids("a")),
+      ParagraphNode(NodeId("a"), ids("a-0", "a-1"), FormatSet.of(TextWeight(600))),
+      words("a-0", "Fett, "),
+      words("a-1", "und nicht", off)
+    )
+    val spans = only("p", document(nodes, FormatSet.empty)).children.collect {
+      case element: HtmlFragment.Element => element
+    }
+    spans.map(styleOf) shouldBe Vector(Map("font-weight" -> "400", "font-style" -> "normal"))
+  }
+
   "A cell" should "have a picture from edge to edge, and a sheet that lies under it" in {
     val space = CellMargins(CellSpace(px(20), px(24), px(20), px(24)))
     val nodes = RootNode(root, ids("t")) +:
