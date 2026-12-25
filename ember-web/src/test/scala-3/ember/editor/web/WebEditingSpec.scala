@@ -1,6 +1,7 @@
 package ember.editor.web
 
 import ember.editor.core.*
+import ember.editor.format.{FormatCommands, ResolvedRunFormat}
 import ember.editor.history.HistoryCommands
 import ember.editor.richtext.*
 import ember.editor.section.*
@@ -158,4 +159,36 @@ final class WebEditingSpec extends AnyFlatSpec with Matchers:
     invalidated(page)(
       exec(page, SectionCommands.InsertTextBox, TextBoxInsert()): Unit
     ) shouldBe Set(NodeId("foot"))
+  }
+
+  "Bold" should "be on in a paragraph whose words are bold, and be switched off there" in {
+    val page                                   = session()
+    def shown(node: String): ResolvedRunFormat =
+      val id    = NodeId(node)
+      val marks = page.document.node(id).collect { case text: TextNode => text.marks }
+      profile.resolver.contextOf(page.document).shownWith(page.document, id, marks.get)
+    val off    = MarkSet.of(MarkOff.of(StandardMarks.Strong))
+    val weight = (value: Int) => exec(page, FormatCommands.SetBlockFormat, TextWeight(value))
+    page.update(
+      _.select(
+        RangeSelection(Point.textBefore(NodeId("p-t"), 0), Point.textBefore(NodeId("p-t"), 7))
+      ): Unit
+    )
+    weight(500)
+    shown("p-t").bold shouldBe false
+    weight(600)
+    shown("p-t").bold shouldBe true
+    exec(page, RichText.ToggleMark, StandardMarks.Strong) shouldBe CommandResult.Handled
+    val changed = page.document
+      .childrenOf(NodeId("p"))
+      .flatMap(page.document.node)
+      .collect { case text: TextNode if text.marks == off => text }
+    changed.map(_.text) shouldBe Vector("Daneben")
+    shown(changed.head.id.value).bold shouldBe false
+    exec(page, RichText.ToggleMark, StandardMarks.Strong) shouldBe CommandResult.Handled
+    page.document
+      .childrenOf(NodeId("p"))
+      .flatMap(page.document.node)
+      .collect { case text: TextNode => text.marks }
+      .distinct shouldBe Vector(MarkSet.empty)
   }

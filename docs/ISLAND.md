@@ -107,7 +107,7 @@ component does.
 | Option | |
 | --- | --- |
 | `label`, `language`, `contentLanguage` | What the document is called, the language of the tools (`de`, `en`) and that of the text |
-| `surface` | Classes of the element with the document, so that the site's style sheet reaches it as it does on the site |
+| `surface` | Classes of the element with the document, so that the site's style sheet reaches it as it does on the site. The tools show the font, the size, bold and italics that the words have there |
 | `look` | The custom properties of the site's colours: the editor offers them, and the page wears them. Nothing of it gets into the document |
 | `writing` | `PageWriting.Content` locks the layout: an author changes the text of the regions only |
 | `pictures` | The address that takes a picture an author chose: a `POST` with its bytes, its `Content-Type` and its name in `X-File-Name` (percent-encoded), sent with the cookies of the page. It answers with the address for the document, as text; any status that is no success refuses it |

@@ -195,6 +195,64 @@ test.describe('a page of bands and a grid', () => {
     await expect(page.locator('#root main')).toContainText('Zwei!')
   })
 
+  // A site dresses its pages: what its style sheet makes of the words is what an author sees, and so what the tools say.
+  test('says in its tools how the words look, also where only the site says it', async ({ page }) => {
+    await openEditor(page)
+    await page.addStyleTag({
+      content: `
+        #root h1 { font-family: system-ui, "Courier New", monospace !important; font-size: 40px !important; font-weight: 700 !important }
+        #root footer p { font-style: italic }`,
+    })
+    const tool = (name) => page.locator(`[data-command="${name}"]`)
+    const pressed = (name, on) => expect(tool(name)).toHaveAttribute('aria-pressed', String(on))
+    const heading = page.locator('#root h1')
+    const look = () =>
+      heading.evaluate((element) => {
+        const { fontWeight, fontFamily } = getComputedStyle(element.querySelector('span'))
+        return [fontWeight, fontFamily.replaceAll('"', '')]
+      })
+
+    // The document's own word where the site says nothing.
+    await call(page, 'caret', 'Zwei', 2)
+    await expect(tool('font-size')).toHaveValue('11')
+    const own = await tool('font-family').inputValue()
+    expect(own).not.toBe('')
+    await pressed('bold', false)
+    await pressed('italic', false)
+
+    // The site's.
+    await call(page, 'caret', 'Willkommen', 10)
+    await expect(tool('font-family')).toHaveValue('Courier New')
+    await expect(tool('font-size')).toHaveValue('30')
+    await pressed('bold', true)
+    await pressed('italic', false)
+    await call(page, 'caret', 'Fuß', 1)
+    await expect(tool('font-family')).toHaveValue(own)
+    await pressed('bold', false)
+    await pressed('italic', true)
+
+    // It is so after a change as well: the tools read what the page shows then.
+    await call(page, 'caret', 'Willkommen', 10)
+    await page.keyboard.type('!')
+    await expect(heading).toHaveText('Willkommen!')
+    await expect(tool('font-family')).toHaveValue('Courier New')
+
+    // Switched off by the button, and on again; and by the keys.
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Shift+End')
+    await tool('bold').click()
+    await pressed('bold', false)
+    expect(await look()).toEqual(['400', 'system-ui, Courier New, monospace'])
+    await tool('bold').click()
+    await pressed('bold', true)
+    expect((await look())[0]).toBe('700')
+    await page.keyboard.press('ControlOrMeta+b')
+    await pressed('bold', false)
+    expect((await look())[0]).toBe('400')
+    await page.keyboard.press('ControlOrMeta+i')
+    await pressed('italic', true)
+  })
+
   test('follows its bands when they change, move, come and go', async ({ page }) => {
     await openEditor(page)
     const tags = () =>

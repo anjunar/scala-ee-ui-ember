@@ -49,8 +49,22 @@ final class DocumentActionsSpec extends AnyFunSuite:
       ) match
         case Right(value) => value
         case Left(errors) => throw new IllegalStateException(errors.map(_.render).mkString("; "))
-    var on: Boolean = true
-    val actions = new DocumentActions(session, resolver, ActionText.German, Some(history), () => on)
+    var on: Boolean                 = true
+    var seen: Map[String, SeenText] = Map.empty
+    val actions                     = new DocumentActions(
+      session,
+      resolver,
+      ActionText.German,
+      Some(history),
+      () => on,
+      None,
+      node => seen.get(node.value)
+    )
+
+    def pressed(id: String): Option[String] =
+      item[ToolbarAction](id).state().pressed
+
+    def marks(block: String): Vector[MarkSet] = runs(block).map(_.marks)
 
     def select(from: (String, Int), to: (String, Int)): Unit =
       session.update(
@@ -117,6 +131,69 @@ final class DocumentActionsSpec extends AnyFunSuite:
     fixture.selectBlock("p0")
     assert(fixture.item[ToolbarAction]("bold").state().pressed.contains("mixed"))
     assert(fixture.history.canUndo)
+
+  test("The tools show the font and the size the words are seen in where no mark says one"):
+    val fixture = Fixture("Hello world", "Second")
+    fixture.seen = Map(
+      "t0" -> SeenText(Some(FontName("Cormorant Garamond")), Some(Length.points(15))),
+      "t1" -> SeenText(Some(FontName("Cormorant Garamond")))
+    )
+    val font = fixture.item[ToolbarValue[String]]("font-family")
+    val size = fixture.item[ToolbarValue[Double]]("font-size")
+    fixture.select(("t0", 2), ("t0", 2))
+    assert(font.state().current.contains("Cormorant Garamond"))
+    assert(font.suggestions().contains("Cormorant Garamond"))
+    assert(size.state().current.contains(15.0))
+    // Over both paragraphs the font is one, the size is not.
+    fixture.select(("t0", 0), ("t1", 6))
+    assert(font.state().current.contains("Cormorant Garamond"))
+    assert(size.state().current.isEmpty)
+    // What the author sets themselves stands, at a caret too, where the view has nothing to show of it yet.
+    fixture.select(("t0", 2), ("t0", 2))
+    assert(size.set(20.0).isRight)
+    assert(size.state().current.contains(20.0))
+    assert(font.state().current.contains("Cormorant Garamond"))
+
+  test("Bold that only the view gives shows as on, is switched off by saying so and on again"):
+    val fixture = Fixture("Hello world")
+    fixture.seen = Map("t0" -> SeenText(bold = true))
+    val off = MarkSet.of(MarkOff.of(StandardMarks.Strong))
+    fixture.selectBlock("p0")
+    assert(fixture.pressed("bold").contains("true"))
+    assert(fixture.pressed("italic").contains("false"))
+    assert(fixture.item[ToolbarAction]("bold").activate().isRight)
+    assert(fixture.pressed("bold").contains("false"))
+    assert(fixture.marks("p0") == Vector(off))
+    assert(fixture.actions.toggleMark(StandardMarks.Strong).isRight)
+    assert(fixture.pressed("bold").contains("true"))
+    assert(fixture.marks("p0") == Vector(MarkSet.empty))
+    // At a caret for what is typed next.
+    fixture.select(("t0", 2), ("t0", 2))
+    assert(fixture.pressed("bold").contains("true"))
+    assert(fixture.item[ToolbarAction]("bold").activate().isRight)
+    assert(fixture.pressed("bold").contains("false"))
+    assert(fixture.marks("p0") == Vector(MarkSet.empty))
+
+  test("Where only a part of the selection is seen in italics, all of it becomes italic"):
+    val fixture = Fixture("Hello world", "Second")
+    fixture.seen = Map("t0" -> SeenText(italic = true))
+    fixture.select(("t0", 0), ("t1", 6))
+    assert(fixture.pressed("italic").contains("mixed"))
+    assert(fixture.item[ToolbarAction]("italic").activate().isRight)
+    assert(fixture.pressed("italic").contains("true"))
+    assert(fixture.marks("p1") == Vector(MarkSet.of(StandardMarks.Emphasis)))
+    // Now off everywhere, the part the view gives among it.
+    assert(fixture.item[ToolbarAction]("italic").activate().isRight)
+    assert(fixture.pressed("italic").contains("false"))
+
+  test("What was read of the view is read anew once it is told that the view changed"):
+    val fixture = Fixture("Hello world")
+    fixture.selectBlock("p0")
+    assert(fixture.pressed("bold").contains("false"))
+    fixture.seen = Map("t0" -> SeenText(bold = true))
+    assert(fixture.pressed("bold").contains("false"))
+    fixture.actions.forget()
+    assert(fixture.pressed("bold").contains("true"))
 
   test("The size box shows the resolved size, sets a new one and refuses what is not a size"):
     val fixture = Fixture("Hello world")

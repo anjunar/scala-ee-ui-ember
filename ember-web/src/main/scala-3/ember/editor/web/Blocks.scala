@@ -1,9 +1,9 @@
 package ember.editor.web
 
 import ember.editor.core.*
-import ember.editor.format.{Color, FormatPropertyType}
+import ember.editor.format.{Color, FormatPropertyType, WordsFormat}
 import ember.editor.image.ImageNode
-import ember.editor.richtext.{HeadingNode, ParagraphNode}
+import ember.editor.richtext.{HeadingNode, ParagraphNode, StandardMarks}
 import ember.editor.table.{TableCellNode, TableNode}
 
 // The web properties of blocks and pictures (W2.2 of the add-ins' plan, 10.1). A paragraph and a heading take them from
@@ -127,15 +127,23 @@ object Flush extends FormatPropertyType[Flush]("ember.web.flush/1"):
     onlyOn(node, "Only a paragraph or a heading reaches its cell's edges.")(isText)
 
 /** How bold the words of a paragraph or a heading are, from 100 to 900 in hundreds: 400 is as text
-  * is, 700 is bold. What is marked as bold in it stays bold.
+  * is, 700 is bold. What is marked as bold in it stays bold. From 600 on its words show as bold in
+  * the tools, and words that are switched off there are as text is.
   */
-final case class TextWeight(weight: Int) extends FormatProperty:
+final case class TextWeight(weight: Int) extends WordsFormat:
   if weight < 100 || weight > 900 || weight % 100 != 0 then
     throw EditorContractViolation(s"Words are 100, 200 … 900 bold: $weight")
 
   def propertyId: PropertyId = TextWeight.propertyId
 
+  def wordMarks: MarkSet =
+    if weight >= TextWeight.Bold then MarkSet.of(StandardMarks.Strong) else MarkSet.empty
+
 object TextWeight extends FormatPropertyType[TextWeight]("ember.web.weight/1"):
+
+  /** The weight from which on words are bold, as browsers have it for their own editing. */
+  private val Bold = 600
+
   override def validate(
       property: TextWeight,
       node: FormattedNode,

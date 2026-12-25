@@ -31,15 +31,28 @@ import ember.editor.toolbar.*
   *   whether the editor takes commands now: not while read-only or while an input method composes
   * @param find
   *   the editor's find and replace (`ember-search`); without one the Editing group is left out
+  * @param look
+  *   how the editor's view shows the words
   */
 final class DocumentActions(
     session: EditorSession,
     resolver: FormatMarkResolver,
-    text: ActionText = ActionText.English,
-    history: Option[History] = None,
-    available: () => Boolean = () => true,
-    val find: Option[FindReplace] = None
+    text: ActionText,
+    history: Option[History],
+    available: () => Boolean,
+    val find: Option[FindReplace],
+    look: TextLook
 ):
+
+  /** The actions without a view: the tools show what the document says. */
+  def this(
+      session: EditorSession,
+      resolver: FormatMarkResolver,
+      text: ActionText = ActionText.English,
+      history: Option[History] = None,
+      available: () => Boolean = () => true,
+      find: Option[FindReplace] = None
+  ) = this(session, resolver, text, history, available, find, TextLook.none)
 
   private def context: FormatContext = resolver.contextOf(session.document)
 
@@ -69,7 +82,15 @@ final class DocumentActions(
   private var blocksRead: (EditorState, Vector[ResolvedBlockFormat]) | Null      = null
   private var galleryRead: (FormatContext, Vector[GalleryEntry[StyleId]]) | Null = null
 
-  /** The resolved formatting of the selection's runs: at a caret, the formatting typing would get.
+  /** Forgets what was read of the selection, after the view changed how its words look without a
+    * change of the session.
+    */
+  def forget(): Unit =
+    runsRead = null
+    blocksRead = null
+
+  /** The formatting the selection's runs show: at a caret, the formatting typing would get. What
+    * the document says, and what the view makes of it ([[TextLook]]).
     */
   def runs: Vector[ResolvedRunFormat] =
     val state = session.state
@@ -82,18 +103,56 @@ final class DocumentActions(
 
   private def runsOf(state: EditorState): Vector[ResolvedRunFormat] =
     val document = state.document
+    val context  = this.context
+    texts(state).map { (node, own) =>
+      val format = context.shownWith(document, node, own)
+      look.of(node).fold(format)(_.over(format, own))
+    }
+
+  // Where the selection has text, each with the marks it has itself: at a caret those typing would get.
+  private def texts(state: EditorState): Vector[(NodeId, MarkSet)] =
+    val document = state.document
     state.selection match
       case Some(range: RangeSelection) if range.isCollapsed =>
-        val marks = TypingMarks.marksFor(state.fields(TypingMarks), document, Some(range.focus))
-        val node  = range.focus match
+        val node = range.focus match
           case Point.Text(id, _, _)     => id
           case Point.Children(id, _, _) => id
-        Vector(context.textWith(document, node, marks))
+        Vector(
+          node -> TypingMarks.marksFor(state.fields(TypingMarks), document, Some(range.focus))
+        )
       case Some(range: RangeSelection) =>
-        RangeFormatting
-          .runsIn(document, range)
-          .map(run => context.textWith(document, run.id, run.marks))
+        RangeFormatting.runsIn(document, range).map(run => run.id -> run.marks)
       case _ => Vector.empty
+
+  /** Switches a mark at the selection, as its button and its keys do: off where all of it shows the
+    * mark, on otherwise.
+    *
+    * What only the page around the editor gives the words, the document knows nothing of. There
+    * switching off has to be said ([[MarkOff]]), and switching on again takes that back.
+    */
+  def toggleMark(mark: TextMark): Either[UpdateError, DispatchOutcome] =
+    toggling(mark)([A] =>
+      (command: EditorCommand[A], payload: A) => session.dispatch(command, payload)
+    )
+
+  // Hands the command that switches the mark, with its payload, to `send`.
+  private def toggling[R](mark: TextMark)(send: [A] => (EditorCommand[A], A) => R): R =
+    val state   = session.state
+    val context = this.context
+    val id      = mark.markId
+    // What the marks themselves say, what the document gives, what only the view gives.
+    val told = texts(state).map((node, own) =>
+      (
+        MarkOff.stated(own, id),
+        context.gives(state.document, node, id),
+        look.of(node).exists(_.gives(id))
+      )
+    )
+    val shown = told.map((stated, gives, seen) => stated.getOrElse(gives || seen))
+    if !told.exists((_, gives, seen) => seen && !gives) then send(RichText.ToggleMark, mark)
+    else if shown.forall(identity) then send(FormatCommands.SetMark, MarkOff.of(mark))
+    else if told.forall((_, gives, seen) => gives || seen) then send(FormatCommands.ClearMark, id)
+    else send(FormatCommands.SetMark, mark)
 
   /** The resolved formatting of the selection's paragraphs. */
   def blocks: Vector[ResolvedBlockFormat] =
@@ -311,7 +370,10 @@ final class DocumentActions(
           if count == 0 then "false" else if count == values.size then "true" else "mixed"
         CommandState(enabled && values.nonEmpty, Some(pressed))
       ,
-      () => command(id, RichText.ToggleMark, mark),
+      () =>
+        toggling(mark)([A] =>
+          (switch: EditorCommand[A], payload: A) => command(id, switch, payload)
+        ),
       shortLabel = Some(text(s"short-$id")),
       icon = Some(icon)
     )
@@ -346,7 +408,7 @@ final class DocumentActions(
           "font-family",
           text("font-family"),
           ValueKind.FontFamily,
-          () => (fonts ++ usedFonts).distinct.sorted,
+          () => (fonts ++ usedFonts ++ runs.flatMap(_.font).map(_.name)).distinct.sorted,
           () => ValueState(enabled, common(runs.map(_.font.fold("")(_.name))).filter(_.nonEmpty)),
           name => command("font-family", FormatCommands.SetMark, FontFamily(FontName(name))),
           identity,
