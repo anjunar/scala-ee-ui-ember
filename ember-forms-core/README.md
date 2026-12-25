@@ -37,7 +37,7 @@ browser's file picker and previews (`BrowserMediaPicker`, `BrowserMediaPreviews`
 Available from 2.1.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-forms-core" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-forms-core" % "3.9.0"
 ```
 
 ## Tests

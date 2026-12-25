@@ -26,7 +26,7 @@ uses the core with the system clipboard ([`ember-fx-input`](../ember-fx-input/RE
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-clipboard" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-clipboard" % "3.9.0"
 ```
 
 ## Wiring it up

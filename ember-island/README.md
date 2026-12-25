@@ -46,5 +46,5 @@ and `EveryPageSpec`, four pages with every node, mark and property whose JSON an
 Available from 3.8.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-island" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-island" % "3.9.0"
 ```

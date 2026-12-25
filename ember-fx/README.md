@@ -103,7 +103,7 @@ is disposed with its parent.
 Available from 2.1.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-standard" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-standard" % "3.9.0"
 ```
 
 The OpenJFX artifacts this module names are the platform-neutral ones, as in Scala EE UI's JavaFX modules: an

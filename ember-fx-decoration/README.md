@@ -30,7 +30,7 @@ the layer changes; only the blocks near the viewport, and only while the view sh
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-decoration" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-decoration" % "3.9.0"
 ```
 
 ## Tests

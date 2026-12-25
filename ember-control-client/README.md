@@ -44,5 +44,5 @@ as it is linked for the JAR.
 Available from 3.8.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-control-client" % "3.8.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-control-client" % "3.9.0"
 ```

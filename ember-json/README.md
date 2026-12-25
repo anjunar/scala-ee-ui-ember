@@ -21,7 +21,7 @@ the kernel and knows no feature node types — their codecs live in
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-json" % "3.8.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-json" % "3.9.0"
 ```
 
 ## Quick start
