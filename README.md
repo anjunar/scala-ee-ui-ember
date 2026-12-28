@@ -17,6 +17,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.7.0 | as 3.6, with an inspector beside the document for everything about what is selected, short context menus and regions that move up and down ([moving from 3.6](docs/MIGRATION-3.7.md)) | 3.9 | MIT |
 | 3.8.0 | as 3.7, with every view rendered by a server on the JVM too, and both editors, the one for web pages and the small one for Markdown, as islands of a page that may run on a server ([moving from 3.7](docs/MIGRATION-3.8.md)) | 3.9 | MIT |
 | 3.9.0 | as 3.8, with tools that show the font, the size, bold and italics as the words look on the page ([moving from 3.8](docs/MIGRATION-3.9.md)) | 3.9 | MIT |
+| 4.0.0 | JVM, Scala.js and JavaFX modules built against Scala EE UI 2.0.0 | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly

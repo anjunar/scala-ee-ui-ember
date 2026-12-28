@@ -3,10 +3,10 @@ import org.scalajs.sbtplugin.ScalaJSPlugin
 
 import scala.util.chaining.scalaUtilChainingOps
 
-version      := "3.10.0-SNAPSHOT"
+version      := "4.0.0"
 organization := "com.anjunar"
 scalaVersion := scalaV
-ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.1.0"
+ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "2.0.0"
 
 // Avoids locked inter-project jars on Windows when the persistent sbt server is used.
 // Fuer die Meta-Build gilt dasselbe eine Ebene hoeher, siehe project/build.sbt.
@@ -260,7 +260,7 @@ lazy val publishSettings = Seq(
 //
 // 1.3 goes with Scala EE Remote 0.10; the JVM rows of `viewRows` need the JVM rows it has since 1.2.
 // `-Dember.scalaEeUi.version=...` builds against another one, a snapshot for example.
-lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.3.0")
+lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "2.0.0")
 
 // Scala EE CDI, for `ember-addin-cdi` alone. It has a line of its own beside Scala EE UI's.
 lazy val scalaEeCdiV = "1.1.0"
