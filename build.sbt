@@ -263,7 +263,7 @@ lazy val publishSettings = Seq(
 lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "2.0.0")
 
 // Scala EE CDI, for `ember-addin-cdi` alone. It has a line of its own beside Scala EE UI's.
-lazy val scalaEeCdiV = "1.1.0"
+lazy val scalaEeCdiV = "2.0.0"
 
 lazy val uiCoreSettings = Seq(
   libraryDependencies ++= Seq(
