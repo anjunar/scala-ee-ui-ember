@@ -45,17 +45,17 @@ addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 enablePlugins(ScalaJSPlugin)
 
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"      % "3.9.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "3.9.0",
-  "com.anjunar" %% "scala-ee-ui-ember-html"      % "3.9.0",
-  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "3.9.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"      % "4.0.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "4.0.0",
+  "com.anjunar" %% "scala-ee-ui-ember-html"      % "4.0.0",
+  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "4.0.0"
 )
 ```
 
 The whole editor as a field of a Scala EE UI form, with Markdown as its value, is one module:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "3.9.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "4.0.0"
 ```
 
 From 2.1.0 the headless modules (see [Modules](#modules)) are also built for the JVM, under the same names with
@@ -66,9 +66,9 @@ lines:
 
 ```scala
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"             % "3.9.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "3.9.0",
-  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "3.9.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"             % "4.0.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "4.0.0",
+  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "4.0.0"
 )
 ```
 
