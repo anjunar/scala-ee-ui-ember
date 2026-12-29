@@ -1,0 +1,2 @@
+# Scala multiline literals are sensitive to checkout line endings.
+*.scala text eol=lf
