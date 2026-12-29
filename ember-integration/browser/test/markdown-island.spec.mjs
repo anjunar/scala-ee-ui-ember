@@ -294,7 +294,7 @@ test.describe('the view', () => {
     await source(page).fill('Ohne Bild')
     await view(page).selectOption('visual')
     await expect(surface(page)).toHaveText('Ohne Bild')
-    expect(await call(page, 'errors')).toEqual([])
+    await expect.poll(() => call(page, 'errors')).toEqual([])
     expect(problems).toEqual([])
   })
 })

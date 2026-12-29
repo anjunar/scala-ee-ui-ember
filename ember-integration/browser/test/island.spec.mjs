@@ -464,9 +464,12 @@ test.describe('the editor', () => {
     await page.mouse.move(to.x + 10, to.y + 8, { steps: 8 })
     await page.mouse.up()
     await expect(cells.nth(0)).toHaveCSS('background-color', 'rgba(56, 120, 255, 0.2)')
+    // WebKit can deliver the live-sheet fallback violations after the selection has painted.
+    await settle(page)
     const before = (await page.evaluate(() => window.refused)).length
     await click(page, cells.nth(0), { button: 'right' })
     await expect(page.locator('.ember-context-menu--short')).toHaveCSS('position', 'fixed')
+    await settle(page)
     expect(await page.evaluate(() => window.refused)).toHaveLength(before)
     // An installed Firefox (EMBER_FIREFOX_CHANNEL) tells what a policy refuses as an error of the page.
     expect(problems.filter((problem) => !problem.startsWith('Content-Security-Policy'))).toEqual([])
