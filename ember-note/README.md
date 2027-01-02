@@ -64,7 +64,7 @@ NoteIndex.compute(session.document).footnotes                  // Vector(the not
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-note" % "3.9.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-note" % "4.1.0"
 ```
 
 ## Tests

@@ -3,7 +3,7 @@ import org.scalajs.sbtplugin.ScalaJSPlugin
 
 import scala.util.chaining.scalaUtilChainingOps
 
-version      := "4.0.0"
+version      := "4.1.0"
 organization := "com.anjunar"
 scalaVersion := scalaV
 ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "2.0.0"
