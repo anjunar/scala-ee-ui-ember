@@ -112,7 +112,7 @@ Include `ember-toolbar.css` of [`ember-toolbar`](../ember-toolbar/README.md) and
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-document-control" % "4.1.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-document-control" % "4.2.0"
 ```
 
 ## Tests

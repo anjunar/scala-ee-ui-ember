@@ -71,7 +71,7 @@ while !next.advance(4) do ()   // or a few pages per idle slice
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-layout" % "4.1.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-layout" % "4.2.0"
 ```
 
 ## Tests

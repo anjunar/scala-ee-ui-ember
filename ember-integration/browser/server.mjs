@@ -104,7 +104,7 @@ window.ready = true
 // The control of a form as an island (docs/ISLAND.md): the page is the harness's program, and the editor's is the one of
 // the JAR. `?late`: the editor's program comes when the test asks for it, `?both`: the big editor's is there as well.
 const markdownHtml = (query) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ember Formularfeld</title><link rel="stylesheet" href="/markdown-editor.css"><link rel="stylesheet" href="/markdown-page.css"></head><body${query.has('dark') ? ' class="dark"' : ''}><div id="root"></div>${query.has('late') ? '' : '<script type="module" src="/markdown-editor.js"></script>'}${query.has('both') ? '<script src="/page-editor.js"></script>' : ''}<script type="module" src="/markdown-page.js"></script></body></html>`
-const markdownPageStyles = `body {font-family: system-ui, sans-serif; margin: 1rem; background: #fff; color: #1a2b3c; color-scheme: light} body.dark {background: #14181d; color: #e6e9ee; color-scheme: dark} form {display: grid; gap: 1rem; max-width: 60rem} .shown {margin-top: 2rem}`
+const markdownPageStyles = `body {font-family: system-ui, sans-serif; margin: 1rem; background: #fff; color: #1a2b3c; color-scheme: light} body.dark {background: #14181d; color: #e6e9ee; color-scheme: dark} form {display: grid; gap: 1rem; max-width: 80rem} .shown {margin-top: 2rem}`
 const markdownPageScript = `import { markdownFixtures } from '/main.js'
 window.markdown = markdownFixtures
 window.ready = true

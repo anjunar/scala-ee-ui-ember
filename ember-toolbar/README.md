@@ -26,7 +26,7 @@ Tab wrapped at both dialog edges and Escape handled explicitly.
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-toolbar" % "4.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-toolbar" % "4.2.0"
 ```
 
 ## Assembling a toolbar

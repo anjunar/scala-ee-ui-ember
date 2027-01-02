@@ -128,7 +128,7 @@ registry does not know passes.
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin" % "4.1.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin" % "4.2.0"
 ```
 
 ## Tests

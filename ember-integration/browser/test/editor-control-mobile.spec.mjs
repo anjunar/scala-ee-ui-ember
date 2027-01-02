@@ -218,8 +218,12 @@ test('resize, locale changes, readonly and disposal do not replace the editor se
   await activate(page.getByRole('button', { name: 'Formatting', exact: true }));
   await page.setViewportSize({ width: 900, height: 780 });
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.locator('.ember-toolbar--ribbon')).toBeVisible();
+  await expect(page.locator('.scalajs-ui-editor__menubar')).toBeVisible();
   await expect(page.locator('.scalajs-ui-editor__quickbar')).toHaveCount(0);
+  expect(await value(page)).toBe(before);
+  await page.setViewportSize({ width: 1600, height: 780 });
+  await expect(page.locator('.ember-toolbar--ribbon')).toBeVisible();
+  await expect(page.locator('.scalajs-ui-editor__menubar')).toHaveCount(0);
   expect(await value(page)).toBe(before);
   await page.setViewportSize({ width: 390, height: 780 });
   await page.getByRole('button', { name: 'Undo', exact: true }).focus();

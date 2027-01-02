@@ -19,6 +19,7 @@ hydrated editor in the browser; there is no `contenteditable` command layer unde
 | 3.9.0 | as 3.8, with tools that show the font, the size, bold and italics as the words look on the page ([moving from 3.8](docs/MIGRATION-3.9.md)) | 3.9 | MIT |
 | 4.0.0 | JVM, Scala.js and JavaFX modules built against Scala EE UI 2.0.0 | 3.9 | MIT |
 | 4.1.0 | as 4.0, with the structure of a web page in sight: the way to the caret, each level chosen and framed, and an inspector about that level alone ([moving from 4.0](docs/MIGRATION-4.1.md)) | 3.9 | MIT |
+| 4.2.0 | as 4.1, with the tools of the small editor in one row: it chooses between the ribbon, menus and the buttons for a phone by its own width ([moving from 4.1](docs/MIGRATION-4.2.md)) | 3.9 | MIT |
 
 2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.1 instead of `scalajs-ui` 1.1, and takes
 in the editor as a form control (`scalajs-ember-control` in 2.x, `scala-ee-ui-ember-control` from 3.0, formerly
@@ -46,17 +47,17 @@ addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 enablePlugins(ScalaJSPlugin)
 
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"      % "4.1.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "4.1.0",
-  "com.anjunar" %% "scala-ee-ui-ember-html"      % "4.1.0",
-  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "4.1.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"      % "4.2.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text" % "4.2.0",
+  "com.anjunar" %% "scala-ee-ui-ember-html"      % "4.2.0",
+  "com.anjunar" %% "scala-ee-ui-ember-ui"        % "4.2.0"
 )
 ```
 
 The whole editor as a field of a Scala EE UI form, with Markdown as its value, is one module:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "4.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % "4.2.0"
 ```
 
 From 2.1.0 the headless modules (see [Modules](#modules)) are also built for the JVM, under the same names with
@@ -67,9 +68,9 @@ lines:
 
 ```scala
 libraryDependencies ++= Seq(
-  "com.anjunar" %% "scala-ee-ui-ember-core"             % "4.1.0",
-  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "4.1.0",
-  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "4.1.0"
+  "com.anjunar" %% "scala-ee-ui-ember-core"             % "4.2.0",
+  "com.anjunar" %% "scala-ee-ui-ember-rich-text"        % "4.2.0",
+  "com.anjunar" %% "scala-ee-ui-ember-standard-formats" % "4.2.0"
 )
 ```
 
