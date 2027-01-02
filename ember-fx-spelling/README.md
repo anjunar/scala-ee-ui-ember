@@ -53,7 +53,7 @@ for de <- german; en <- english do
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-spelling" % "4.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-spelling" % "4.2.0"
 ```
 
 ## Tests

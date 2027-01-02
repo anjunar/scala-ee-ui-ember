@@ -43,7 +43,7 @@ all 512 combinations of readings, on Scala.js and on the JVM.
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-format" % "4.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-format" % "4.2.0"
 ```
 
 ## Quick start

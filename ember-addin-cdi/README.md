@@ -45,5 +45,5 @@ of `val` in a bean of a normal scope lets the container make a proxy of the clas
 Available from 3.6.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin-cdi" % "4.1.0"
+libraryDependencies += "com.anjunar" %%% "scala-ee-ui-ember-addin-cdi" % "4.2.0"
 ```

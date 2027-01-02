@@ -72,7 +72,7 @@ val view    = FxDocumentView.create(session, FxDocumentViews.of(profile).support
 Available from 3.5.0:
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-document" % "4.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-fx-document" % "4.2.0"
 ```
 
 ## Tests
