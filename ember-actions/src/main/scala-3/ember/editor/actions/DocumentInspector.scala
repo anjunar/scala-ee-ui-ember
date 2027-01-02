@@ -30,7 +30,12 @@ object DocumentInspector:
         pictures(parts.text, found) ++ tables(parts.text, found) ++ words(parts.text, found),
         Vector(
           new InspectorSubject(InspectorOrder.Thing, "image", () => found.pictureName),
-          new InspectorSubject(InspectorOrder.Table, "table", () => found.tableName),
+          new InspectorSubject(
+            InspectorOrder.Table,
+            "table",
+            () => found.tableName,
+            Set(LevelKind.Cell, LevelKind.Table)
+          ),
           new InspectorSubject(InspectorOrder.Text, "text_fields", () => found.textName),
           new InspectorSubject(
             InspectorOrder.Paragraph,
@@ -71,7 +76,7 @@ object DocumentInspector:
         InspectorButton("delete-row").withIcon("delete").removing,
         InspectorButton("delete-column").withIcon("delete").removing
       )
-    ),
+    ).at(LevelKind.Cell, LevelKind.GridCell),
     InspectorSection("table-cell", text("table-cell"), InspectorOrder.Table)(
       fields("table-properties", "cell-vertical", "cell-shading").withIcons(
         "cell-vertical",
@@ -83,10 +88,10 @@ object DocumentInspector:
         InspectorButton("merge-cells"),
         InspectorButton("split-cell").withIcon("split_scene")
       )
-    ),
+    ).at(LevelKind.Cell),
     InspectorSection("table-row-column", text("inspector-row-column"), InspectorOrder.Table)(
       fields("table-properties", "row-height", "row-rule", "column-width", "row-break")
-    ),
+    ).at(LevelKind.Cell),
     InspectorSection("table", text("table"), InspectorOrder.Table)(
       value("table-style"),
       fields("table-properties", "table-width", "table-place", "table-indent").withIcons(
@@ -97,7 +102,7 @@ object DocumentInspector:
       ),
       value("header-row"),
       buttons(InspectorButton("delete-table").withIcon("delete").removing)
-    )
+    ).at(LevelKind.Table)
   ).map(_.showing(found.cell.isDefined))
 
   private def words(text: ActionText, found: Found): Vector[InspectorSection] = Vector(

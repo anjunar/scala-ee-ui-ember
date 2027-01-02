@@ -199,6 +199,25 @@ final class DocumentEditor private (
       _.groups(session, options.text, () => available)
     )
 
+  /** What the document is made of around its text, where an addition knows it: the status bar shows
+    * the way to the caret, and the chosen level has a frame.
+    */
+  val structure: Option[DocumentStructure] =
+    options.additionsInUse
+      .collectFirst { case addition: StructureAddition => addition }
+      .map(_.structure(session, options.text, () => available))
+
+  // Out to the level around with Escape, back to the caret with Enter; where there is none the keys do what they do.
+  private val structureKeys = structure.fold(ChordBindings.empty) { levels =>
+    ChordBindings.of {
+      case KeyChord("Escape", false, false, false) => _ => levels.outward()
+      case KeyChord("Enter", false, false, false)  => _ => levels.inward()
+    }
+  }
+
+  // A level somebody chose has a frame, cells somebody dragged across are coloured.
+  private def isFramed: Boolean = structure.exists(_.path.isHeld)
+
   /** The spell check with the application's dictionary, if the options give one (WL4). Without one
     * the browser's own checks the surface, in the language each block and run says (`lang`).
     */
@@ -262,7 +281,18 @@ final class DocumentEditor private (
     private val painter = BrowserDecorations.attach(decorations, view, Some(surface))
 
     // A cell rectangle dragged across a table, painted as decorations (WL3).
-    private val cells = TableSelectionView.attach(session, view, selection, Some(decorations))
+    private val cells =
+      TableSelectionView.attach(session, view, selection, Some(decorations), () => !isFramed)
+
+    // What is typed or pasted goes to the caret, and so does an arrow: a chosen level is left before the browser and
+    // the editor's own keys look at the selection, which would put the text in place of a whole grid.
+    private val leaving = structure.map(levels =>
+      new LevelLeaving(
+        surface,
+        levels,
+        () => selection.write(session.selection, WriteIntent.Explicit): Unit
+      )
+    )
 
     val input: BrowserInputController = BrowserInputController.attachTo(
       session,
@@ -270,7 +300,7 @@ final class DocumentEditor private (
       selection,
       marksByIntent ++ EditorBindings.everything,
       KeyboardBindings.fromChords(
-        marksByKey ++ DocumentInput.keys ++ DocumentInput.find(
+        structureKeys ++ marksByKey ++ DocumentInput.keys ++ DocumentInput.find(
           () => showDialog("find-replace"),
           forward => actions.findAgain(forward),
           message => announce(message)
@@ -315,9 +345,13 @@ final class DocumentEditor private (
     // What the additions that draw on the view hang on it (D-WL202).
     var attached: Vector[Subscription] = Vector.empty
 
+    /** The frames of the document's levels. */
+    var frames: Option[StructureLayer] = None
+
     def attachAdditions(): Unit =
       val parts =
         new DocumentEditorView(DocumentEditor.this, view, selection, painter, container, surface)
+      frames = structure.map(new StructureLayer(parts, _, chooseLevel))
       attached = options.additionsInUse.collect { case addition: DocumentViewAddition =>
         addition.attach(parts)
       }
@@ -325,6 +359,9 @@ final class DocumentEditor private (
     def dispose(): Unit =
       attached.foreach(_.dispose())
       attached = Vector.empty
+      frames.foreach(_.dispose())
+      frames = None
+      leaving.foreach(_.dispose())
       drawn.dispose()
       holder.release()
       flowNotes.dispose()
@@ -418,7 +455,13 @@ final class DocumentEditor private (
     options.text,
     pageSupport.isDefined,
     on => showPages(on): Unit,
-    setZoom
+    setZoom,
+    structure,
+    DocumentStatusBar.Choosing(
+      chooseLevel,
+      level => if shown != null then shown.frames.foreach(_.point(level)),
+      outlineStructure
+    )
   )
 
   // What the status bar shows, read again.
@@ -554,6 +597,38 @@ final class DocumentEditor private (
     */
   def showDialog(id: String): Either[EditorError, Unit] =
     mountedChrome.fold(toolbar.showDialog(id))(_.showDialog(id))
+
+  // Runs a command about the levels from outside the document. The selection it leaves is shown at once: the browser
+  // would otherwise tell of the old one as of one somebody made.
+  private def onLevels(run: DocumentStructure => Either[EditorError, Unit]): Unit =
+    structure.foreach { levels =>
+      val focused = selection.scope.focusWithin
+      // A step of the path that had the focus is another one now: it goes on in the document.
+      val inPath =
+        statusHost.contains(container.ownerDocument.asInstanceOf[dom.HTMLDocument].activeElement)
+      if focused then selection.importPendingNative()
+      run(levels).left.foreach(error => announce(error.message))
+      if inPath then focus()
+      if focused || inPath then selection.write(session.selection, WriteIntent.Explicit): Unit
+      refreshCommands()
+    }
+
+  /** Chooses a level of the document's [[structure]], and shows it if it is out of sight. */
+  def chooseLevel(level: StructureLevel): Unit =
+    onLevels(_.choose(level))
+    level.mark
+      .flatMap((name, value) => Option(surface.querySelector(StructureLayer.selector(name, value))))
+      .foreach { element =>
+        val box   = element.getBoundingClientRect()
+        val sight = ViewLayer.visible(surface)
+        if box.bottom <= sight.top || box.top >= sight.bottom then
+          element
+            .asInstanceOf[js.Dynamic]
+            .scrollIntoView(js.Dynamic.literal(block = "nearest")): Unit
+      }
+
+  /** Shows what the whole document is made of, or only what is chosen. */
+  def outlineStructure(on: Boolean): Unit = onLevels(_.outline(on))
 
   /** Shows a message where refusals are shown: in the toolbar, or in the chrome in its place. */
   def announce(message: String): Unit =

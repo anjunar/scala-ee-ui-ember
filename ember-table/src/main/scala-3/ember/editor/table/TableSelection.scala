@@ -17,6 +17,8 @@ import ember.editor.core.*
   */
 final case class TableSelection(table: NodeId, anchor: NodeId, focus: NodeId) extends Selection:
 
+  override def ends: Vector[NodeId] = Vector(anchor, focus)
+
   /** The selected cells, row by row. Empty when the selection no longer fits the document. */
   def cells(document: DocumentRead): Vector[NodeId] =
     Tables.grid(document, table).map(_.rectangle(anchor, focus).map(_.id)).getOrElse(Vector.empty)

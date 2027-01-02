@@ -258,6 +258,42 @@ final class InspectorSpec extends AnyFunSuite:
     assert(labels(model, "notes") == Vector("Notiz"))
     assert(model.subject.contains("notes" -> "Alles"))
 
+  test("In a document with levels the sections are those of the chosen one"):
+    final class Level(val kind: String) extends StructureLevel:
+      def key: String                    = kind
+      def icon: String                   = "table"
+      def title: String                  = kind
+      def detail: Option[String]         = None
+      def subject: String                = s"Chosen: $kind"
+      def mark: Option[(String, String)] = None
+    val levels = Vector(LevelKind.Table, LevelKind.Cell, LevelKind.Content).map(new Level(_))
+    var at     = 2
+    object Levels extends EditorAddition with StructureAddition:
+      def structure(session: EditorSession, text: ActionText, available: () => Boolean) =
+        new DocumentStructure:
+          def path: StructurePath                                  = new StructurePath(levels, at)
+          def all: Vector[StructureLevel]                          = levels.init
+          def parts(level: StructureLevel): Vector[StructureLevel] = Vector.empty
+          def near: Vector[(StructureLevel, String)]               = Vector.empty
+          def choose(level: StructureLevel): Either[EditorError, Unit] = Right(())
+          def outward(): Either[UpdateError, DispatchOutcome]          =
+            session.dispatch(EditorCommand.unit("none"), ())
+          def inward(): Either[UpdateError, DispatchOutcome]  = outward()
+          def outlined: Boolean                               = false
+          def outline(on: Boolean): Either[EditorError, Unit] = Right(())
+          def pathLabel: String                               = ""
+          def outlineLabel: String                            = ""
+    val fixture = table()
+    assert(ids(inspector(fixture)).contains("table-grid"))
+    val model = inspector(fixture, additions = Vector(Levels))
+    assert(ids(model) == Vector("text", "paragraph"))
+    assert(model.subject.contains("format_paragraph" -> "Standard"))
+    at = 1
+    assert(ids(model) == Vector("table-grid", "table-cell", "table-row-column"))
+    assert(model.subject.contains("table" -> "Chosen: cell"))
+    at = 0
+    assert(ids(model) == Vector("table"))
+
   test("Nothing it offers is enabled while the editor takes no command"):
     val fixture = table()
     val model   = inspector(fixture)

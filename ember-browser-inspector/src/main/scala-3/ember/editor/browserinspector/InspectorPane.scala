@@ -63,6 +63,7 @@ final class InspectorPane private[browserinspector] (
   private val name    = make.element("h2", "name")
   private val subject = make.element("p", "subject")
   private val about   = make.span("")
+  private val levels  = make.element("div", "levels")
   private val body    = make.element("div", "body")
   private val nothing = make.element("p", "note")
   private val note    = make.element("p", "note")
@@ -92,6 +93,8 @@ final class InspectorPane private[browserinspector] (
   subject.appendChild(about)
   element.appendChild(head)
   element.appendChild(subject)
+  levels.setAttribute("role", "group")
+  element.appendChild(levels)
   element.appendChild(body)
   host.element.appendChild(element)
 
@@ -348,11 +351,45 @@ final class InspectorPane private[browserinspector] (
         make.drawIcon(subject, icon)
         write(about, text)
       }
+      showLevels()
       // The field that had the focus went with the selection it was about.
       if inside && !element.contains(document.activeElement) then host.focusDocument()
 
+  // The levels of the document around the selection, to change between: made again only when they are others, so that
+  // one keeps the focus while it is pressed.
+  private var near  = Vector.empty[(StructureLevel, String)]
+  private var chips = Vector.empty[dom.html.Button]
+
+  private def showLevels(): Unit = model.structure.foreach { structure =>
+    val next = structure.near
+    if next.map((level, word) => level.key -> word) != near.map((level, word) => level.key -> word)
+    then
+      chips = next.indices.toVector.map { at =>
+        val chip = make.button("level")(near.lift(at).foreach((level, _) => choose(level)))
+        chip.setAttribute("data-level", next(at)._1.kind)
+        chip.textContent = next(at)._2
+        chip
+      }
+      arrange(levels, chips)
+    near = next
+    val now = structure.path.current.map(_.key)
+    near.zip(chips).foreach { case ((level, _), chip) =>
+      set(chip, "aria-pressed", now.contains(level.key).toString)
+      set(chip, "title", level.subject)
+    }
+    set(levels, "aria-label", structure.pathLabel)
+    InspectorDom.hide(levels, near.length < 2)
+  }
+
+  private def choose(level: StructureLevel): Unit =
+    commit()
+    editor.chooseLevel(level)
+
+  // A panel is about the thing the selection is in, not about what stands around it.
+  private def isInContent: Boolean = model.level.forall(_.isContent)
+
   private def panelOf(addition: InspectorPanelAddition): Unit =
-    (drawn.get(addition), addition.inspectorPanel(editor)) match
+    (drawn.get(addition), addition.inspectorPanel(editor).filter(_ => isInContent)) match
       case (Some(view), Some(panel)) if view.panel.key == panel.key && view.id == panel.id =>
         view.refresh()
       case (known, wanted) =>

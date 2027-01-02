@@ -8,6 +8,8 @@ package ember.editor.core
   */
 final case class NodeSelection(nodes: Set[NodeId]) extends Selection:
 
+  override def ends: Vector[NodeId] = nodes.toVector
+
   def isEmpty: Boolean = nodes.isEmpty
 
   /** Entfernt Nachfahren bereits ausgewaehlter Vorfahren (§11). */

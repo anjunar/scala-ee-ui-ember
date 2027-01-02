@@ -335,13 +335,12 @@ private[actions] final class RibbonItems(
       write: Length => FormatProperty,
       icon: String
   ): ToolbarNumber =
-    val metric = measures.unit == "cm"
     number(
       id,
       measures.unit,
-      if metric then 0.25 else 0.1,
-      if metric then -20 else -8,
-      if metric then 50 else 20,
+      measures.by(0.25, 0.1, 8),
+      measures.by(-20, -8, -800),
+      measures.by(50, 20, 2000),
       icon,
       () => ValueState(enabled, read(actions.paragraph)),
       length => command(id, FormatCommands.SetBlockFormat, write(length))
@@ -355,10 +354,10 @@ private[actions] final class RibbonItems(
   ): ToolbarNumber =
     number(
       id,
-      "pt",
-      6,
+      measures.spacing,
+      measures.by(6, 6, 4),
       0,
-      1584,
+      measures.by(1584, 1584, 2112),
       icon,
       () => ValueState(enabled, read(actions.paragraph)),
       length => command(id, FormatCommands.SetBlockFormat, write(length))
@@ -484,9 +483,9 @@ private[actions] final class RibbonItems(
     number(
       id,
       measures.unit,
-      if measures.unit == "cm" then 0.5 else 0.2,
-      if measures.unit == "cm" then 0.1 else 0.05,
-      if measures.unit == "cm" then 55.88 else 22,
+      measures.by(0.5, 0.2, 10),
+      measures.by(0.1, 0.05, 1),
+      measures.by(55.88, 22, 4000),
       icon,
       () =>
         val image = picture
@@ -592,4 +591,5 @@ private[actions] object RibbonItems:
   def perUnit(unit: String): Int = unit match
     case "in" => Length.PerInch
     case "pt" => Length.PerPoint
+    case "px" => Length.PerPixel
     case _    => Length.PerMillimetre * 10

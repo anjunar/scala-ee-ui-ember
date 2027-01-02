@@ -131,6 +131,10 @@ PageEditorOptions(
 )
 ```
 
+A web page's editor shows what the page is made of: the way to the caret in the status bar, a frame around the band, grid
+or cell that is chosen there, with Escape or in the inspector, and "Show structure" for all of them. Whether that is on
+stays when the editor is built again, as the open tab and the folded sections do. The lengths of such a page are pixels.
+
 `enabled`, `on`, `value` and `shown` are properties: the ribbon follows them. A command runs on the page with the
 document as it was when the author used it, `editor.document` and `editor.selection`. Saving and publishing are such
 commands, or buttons of the page outside of the editor; the editor knows neither.

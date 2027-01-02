@@ -151,6 +151,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
       val result = new Open(setup, documents, parts, head, look, host, editor)
       made = Some(result)
       result.dress()
+      if tools.outlined then editor.outlineStructure(true)
       editor.refreshCommands()
       result
 
@@ -181,6 +182,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         commit.current.document.node(id).exists(_.isInstanceOf[PartNode])
       if changes.documentReplaced || (changes.created ++ changes.updated).exists(isPart) then
         soon(island.tell(Names.Parts))
+    open.editor.structure.foreach(structure => tools.outlined = structure.outlined)
     tellPlace(open.editor.session)
 
   /** Tells the page the part that is selected and the region the cursor is in, if it is another. */
@@ -204,6 +206,7 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
         "selection" -> selection(open.fold(place)(_.place)),
         "ribbon"    -> ribbon,
         "inspector" -> inspector,
+        "outlined"  -> tools.outlined,
         "page"      -> page,
         "seen"      -> seen
       )
@@ -211,6 +214,8 @@ final class PageIsland private (island: IslandElement, beside: Vector[BrowserAdd
 
   private def restore(view: String): Unit = read(view).foreach { view =>
     tools.state = (view.text("ribbon").getOrElse(""), view.text("inspector").getOrElse(""))
+    tools.outlined = view.isOn("outlined")
+    open.foreach(_.editor.outlineStructure(tools.outlined))
     page = view.text("page").getOrElse("")
     seen = view.number("seen").getOrElse(0)
     val before = view.inner("selection").flatMap(Protocol.selection)

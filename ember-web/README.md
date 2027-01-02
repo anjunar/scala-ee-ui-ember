@@ -45,6 +45,12 @@ out where another addition has them. Show the document with `DocumentViewOption.
 `WebCommands` inserts, deletes and moves a band, and makes a grid for `TableCommands.InsertFormattedTable`. What a band
 says is changed as any section's setup is, with `SectionCommands.ChangePageSetup`.
 
+`PageLevels` says what a page is made of: `path(state)` the levels a selection stands in, band, grid, cell and so on down
+to the paragraph, `all(document)` every one of them. `LevelCommands.Choose` chooses one, `Outward` the one around,
+`Inward` goes back to the caret. A chosen grid or cell is selected as its cells are, so that every command for tables is
+about it, an outer grid too, and stays chosen while commands change it. What is typed or inserted goes to the caret there
+was; Backspace and Delete take a chosen grid or band away. The choice is the session's and no step of the history.
+
 ## Other formats
 
 JSON keeps every property. DOCX and ODT have no place for them: the bands stay sections and the grids tables, and the

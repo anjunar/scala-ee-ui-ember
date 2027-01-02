@@ -28,7 +28,8 @@ import ember.editor.web.*
 final class WebAddition(media: MediaUrlPolicy = MediaUrlPolicy.default)
     extends EditorAddition
     with RibbonAddition
-    with InspectorAddition:
+    with InspectorAddition
+    with StructureAddition:
 
   override def groups(
       session: EditorSession,
@@ -68,25 +69,26 @@ final class WebAddition(media: MediaUrlPolicy = MediaUrlPolicy.default)
               Column.Tall(new Control.Grid("grid-insert", ControlSize.Large)),
               large("grid-setup")
             ),
-            group("web-looks", "palette", "looks-setup")(large("looks-setup"))
+            group("web-looks", "palette", "looks-setup")(large("looks-setup")),
+            group("structure", "select_all", "structure-outline")(large("structure-outline"))
           )
         ) -> Place.After("insert", "home")
       )
     )
 
-  /** The band and the grid at the caret, and the looks of what is selected. */
+  /** The chosen band, grid or cell, and the looks of what is selected. */
   def inspector(parts: EditorParts): InspectorFragment =
     val word = WebText.over(parts.text)
     val here = new WebActions(parts.session, parts.text, parts.available, media)
-    new InspectorFragment()
-      .withSections(WebInspector.sections(word, here)*)
-      .withSubject(
-        new InspectorSubject(
-          InspectorOrder.Around,
-          "view_column",
-          () => Option.when(here.inBand)(word("band-title"))
-        )
-      )
+    new InspectorFragment().withSections(WebInspector.sections(word, here)*)
+
+  /** The bands, the grids in them and their cells. */
+  def structure(
+      session: EditorSession,
+      text: ActionText,
+      available: () => Boolean
+  ): DocumentStructure =
+    new WebStructure(session, WebText.over(text), available)
 
 /** The items over one session. */
 final class WebActions(
@@ -222,9 +224,21 @@ final class WebActions(
     )
   )
 
-  /** The bands, the grid and the looks, as a toolbar's groups. */
+  // Shows what the whole page is made of, or only what is chosen.
+  private def outline: ToolbarAction =
+    def shown = here && session.state.fields(PageLevels).outlined
+    ToolbarAction(
+      "structure-outline",
+      text("structure-outline"),
+      () => CommandState(here, Some(shown.toString)),
+      () => session.dispatch(LevelCommands.Outline, !shown).map(_ => ()),
+      icon = Some("select_all")
+    )
+
+  /** The bands, the grid, the looks and the structure, as a toolbar's groups. */
   def groups: Vector[ToolbarGroup] = Vector(
     ToolbarGroup(text("bands"), bandItems),
     ToolbarGroup(text("grid"), gridItems),
-    ToolbarGroup(text("web-looks"), looksItems)
+    ToolbarGroup(text("web-looks"), looksItems),
+    ToolbarGroup(text("structure"), Vector(outline))
   )

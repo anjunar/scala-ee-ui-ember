@@ -222,8 +222,10 @@ object DocumentForms:
       case Some(Some(LineRule.Multiple(360)))    => ("one-and-half", "")
       case Some(Some(LineRule.Multiple(480)))    => ("double", "")
       case Some(Some(LineRule.Multiple(per240))) => ("multiple", measures.number(per240 / 240.0))
-      case Some(Some(LineRule.AtLeast(height)))  => ("at-least", measures.show(height, "pt"))
-      case Some(Some(LineRule.Exactly(height)))  => ("exactly", measures.show(height, "pt"))
+      case Some(Some(LineRule.AtLeast(height)))  =>
+        ("at-least", measures.show(height, measures.spacing))
+      case Some(Some(LineRule.Exactly(height))) =>
+        ("exactly", measures.show(height, measures.spacing))
     DialogForm(
       text("paragraph"),
       Vector(
@@ -257,8 +259,16 @@ object DocumentForms:
         FormSection(
           text("spacing"),
           Vector(
-            FormField.Text("space-before", text("space-before"), length(before.spaceBefore, "pt")),
-            FormField.Text("space-after", text("space-after"), length(before.spaceAfter, "pt")),
+            FormField.Text(
+              "space-before",
+              text("space-before"),
+              length(before.spaceBefore, measures.spacing)
+            ),
+            FormField.Text(
+              "space-after",
+              text("space-after"),
+              length(before.spaceAfter, measures.spacing)
+            ),
             FormField.Choice(
               "line-rule",
               text("line-rule"),
@@ -306,8 +316,8 @@ object DocumentForms:
       start  <- length("indent-start", unit, text("indent-start"))
       end    <- length("indent-end", unit, text("indent-end"))
       by     <- length("by", unit, text("by"))
-      spaceB <- length("space-before", "pt", text("space-before"))
-      spaceA <- length("space-after", "pt", text("space-after"))
+      spaceB <- length("space-before", measures.spacing, text("space-before"))
+      spaceA <- length("space-after", measures.spacing, text("space-after"))
       rule   <- value("line-rule") match
         case Mixed          => Right(before.lineSpacing)
         case "single"       => Right(Some(Some(LineRule.Multiple(240))))
@@ -321,7 +331,7 @@ object DocumentForms:
             .toRight(ToolbarFailure(text("not-a-number", text("at"))))
         case "at-least" | "exactly" =>
           measures
-            .parse(value("line-at"), "pt")
+            .parse(value("line-at"), measures.spacing)
             .filter(height => !height.isNegative && height != Length.zero)
             .map(height =>
               Some(
