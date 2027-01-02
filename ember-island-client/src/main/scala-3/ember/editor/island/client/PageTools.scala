@@ -26,8 +26,16 @@ private[client] final class PageTools:
   private var ribbon    = new RibbonState(tab = Some("home"))
   private var inspector = new InspectorState()
 
-  /** Whether the author has the page's structure shown. */
-  var outlined: Boolean = false
+  private var shows = PageTools.outlinedLast
+
+  /** Whether the author has the page's structure shown. It stays so in the next editor, too: a site
+    * may have an editor of its own for each device and each language.
+    */
+  def outlined: Boolean = shows
+
+  def outlined_=(on: Boolean): Unit =
+    shows = on
+    PageTools.outlinedLast = on
 
   /** Both as texts, for an editor that is built again elsewhere. */
   def state: (String, String) = (ribbon.encode, inspector.encode)
@@ -118,6 +126,9 @@ private[client] final class PageTools:
       )
 
 private[client] object PageTools:
+
+  // For as long as the browser's page is there, whatever the site shows in it.
+  private var outlinedLast = false
 
   /** What is more than text on a page ([[PageBlocks]]): a part has a region of its own, which says
     * the same in every language, and a grid arranges the regions of one layout. Who only writes

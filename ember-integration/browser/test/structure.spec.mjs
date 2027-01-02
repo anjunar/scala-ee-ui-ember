@@ -170,6 +170,27 @@ test('the whole structure shows on request, empty cells too, and a click on a na
   await expect(show).toHaveText('Show structure')
   await expect(show).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(async () => (await frames(page, 'outline').count())).toBeGreaterThan(0)
+  // So does another one in its place: a site has one for each device.
+  await page.evaluate(() => window.island.mount(document.getElementById('root'), false, null))
+  await expect(show).toHaveAttribute('aria-pressed', 'true')
+  await show.click()
+  await page.evaluate(() => window.island.mount(document.getElementById('root'), false, null))
+  await expect(show).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a site\'s own rules for its buttons leave the names and the path as they are, and a dark page has lighter frames', async ({ page }) => {
+  await open(page)
+  await page.addStyleTag({ content: 'button { min-height: 44px; min-width: 44px } :root { color-scheme: dark }' })
+  await nested(page)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await settle(page)
+  const name = page.locator('.ember-structure-name[data-look="chosen"]')
+  expect((await name.boundingBox()).height).toBe(18)
+  const step = page.locator('[data-status="path"] > button[aria-current]')
+  expect((await step.boundingBox()).height).toBeLessThan(30)
+  await expect(step).toHaveCSS('color', 'rgb(143, 179, 238)')
+  await expect(frames(page, 'chosen')).toHaveCSS('border-top-color', 'rgb(63, 116, 201)')
 })
 
 test('a frame follows the page when something moves it', async ({ page }) => {
