@@ -6,11 +6,12 @@ import ember.editor.format.ThemeExtension
 import ember.editor.html.HtmlSupport
 import ember.editor.image.MediaUrlPolicy
 import ember.editor.json.JsonSupport
+import ember.editor.richtext.RichText
 import ember.editor.section.{SectionExtension, SectionHtml, SectionJsonCodecs}
 
-/** The web properties as an extension, with the commands of [[WebCommands]] and the [[WebIndex]].
-  * It stands on the sections, whose nodes carry the bands, and on the theme, which says what all
-  * pages of a site have in common.
+/** The web properties as an extension, with the commands of [[WebCommands]], the [[WebIndex]] and
+  * the levels of a page that [[LevelCommands]] choose. It stands on the sections, whose nodes carry
+  * the bands, and on the theme, which says what all pages of a site have in common.
   */
 final class WebExtension private (generator: NodeIdGenerator) extends Extension:
 
@@ -21,7 +22,7 @@ final class WebExtension private (generator: NodeIdGenerator) extends Extension:
 
   override def contribute: ExtensionContributions =
     ExtensionContributions(
-      fields = Vector(WebIndex),
+      fields = Vector(WebIndex, PageLevels),
       properties = WebProperties.all,
       commands = Vector(
         CommandRegistration(WebCommands.InsertBand)((scope, setup) =>
@@ -33,9 +34,26 @@ final class WebExtension private (generator: NodeIdGenerator) extends Extension:
         ),
         CommandRegistration(WebCommands.InsertPiece)((scope, piece) =>
           PieceEditing.insert(scope, piece)
+        ),
+        CommandRegistration(LevelCommands.Choose)(LevelEditing.choose(_, _)),
+        CommandRegistration(LevelCommands.Outward)((scope, _) => LevelEditing.outward(scope)),
+        CommandRegistration(LevelCommands.Inward)((scope, _) => LevelEditing.inward(scope)),
+        CommandRegistration(LevelCommands.Outline)(LevelEditing.outline(_, _)),
+        CommandRegistration(
+          RichText.DeleteBackward,
+          CommandPriority.Critical,
+          (scope, _) => LevelEditing.remove(scope, generator)
+        ),
+        CommandRegistration(
+          RichText.DeleteForward,
+          CommandPriority.Critical,
+          (scope, _) => LevelEditing.remove(scope, generator)
         )
       )
     )
+
+  override def install(session: EditorSession): Subscription =
+    session.intercept(LevelEditing.Keeping)
 
 object WebExtension:
 

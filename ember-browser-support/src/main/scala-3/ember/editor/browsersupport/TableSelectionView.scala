@@ -38,7 +38,8 @@ final class TableSelectionView private (
     session: EditorSession,
     view: ProjectedView,
     port: SelectionPort,
-    shared: Option[DecorationLayer]
+    shared: Option[DecorationLayer],
+    paints: () => Boolean
 ):
 
   private var subscriptions = Vector.empty[Subscription]
@@ -54,7 +55,7 @@ final class TableSelectionView private (
         commit: Option[Commit]
     ): DecorationSet =
       state.selection match
-        case Some(cells: TableSelection) =>
+        case Some(cells: TableSelection) if paints() =>
           DecorationSet.of(
             cells.table,
             cells
@@ -153,13 +154,17 @@ object TableSelectionView:
     * @param layer
     *   a decoration layer of the session whose painter the caller attached; without one the view
     *   makes a layer and a painter of its own
+    * @param paints
+    *   whether the cells get a background now: none where the caller shows in another way what is
+    *   selected
     */
   def attach(
       session: EditorSession,
       view: ProjectedView,
       port: SelectionPort,
-      layer: Option[DecorationLayer] = None
+      layer: Option[DecorationLayer] = None,
+      paints: () => Boolean = () => true
   ): TableSelectionView =
-    val created = new TableSelectionView(session, view, port, layer)
+    val created = new TableSelectionView(session, view, port, layer, paints)
     created.attach()
     created

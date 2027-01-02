@@ -35,6 +35,7 @@ component of the application: components in the document, such as the parts of a
 | `decorations`, `find`, `spelling` | The decoration layer, the search of the Find and Replace dialog, the spell check if the options give a dictionary |
 | `view`, `pages`, `showsPages`, `canShowPages`, `showPages(on)`, `onViewSwitch` | The view shown now; pages or the continuous surface, switched with the selection, the focus and the history kept |
 | `zoom`, `setZoom(value)`, `documentStatus` | The pages' scale (10 % to 500 %, kept over a switch) and what the status bar shows |
+| `structure`, `chooseLevel(level)`, `outlineStructure(on)` | The levels the document is made of, where an addition knows them (`StructureAddition`), such as a web page's bands and grids; choosing one, and frames around all of them |
 | `dispose()` | Takes everything out of the container and ends the session |
 
 Typing follows Word: Tab types a tab character, or moves a list item; Escape, then Tab, leaves the editor. Pasted
@@ -61,8 +62,17 @@ follows the window, not a page. Keyboard users set the same in the Paragraph dia
 
 A `DocumentViewAddition` is attached to each view the editor shows. `ViewLayer` is what it takes to draw frames and labels
 over the document without writing into its elements: a layer in the page's body, drawn again when the document, the
-selection, the window or a size changes, and cut to what the editor shows ([`ember-browser-addin`](../ember-browser-addin/README.md),
+selection, the window, a size or the document's place changes, and cut to what the editor shows ([`ember-browser-addin`](../ember-browser-addin/README.md),
 [`ember-browser-sdt`](../ember-browser-sdt/README.md)).
+
+### What a document is made of
+
+With an addition that is a `StructureAddition`, as [`WebAddition`](../ember-web-actions/README.md) is for web pages, the
+status bar begins with the way to the caret, "Band · Prices › Grid › Cell 2 › Paragraph". A click on a step chooses that
+level, and the pointer on one shows where it is. In the document Escape chooses the level around, and Enter goes back to
+the caret; so does typing, an arrow or a paste, which are never about the level. The chosen level has a frame with its
+name and its cells have thin ones. "Show structure" frames all of them, empty cells too, and a click on a name chooses
+its level. The frames' colour is `--ember-handle`; their styles are in `ember-toolbar.css`.
 
 ### Another command surface
 

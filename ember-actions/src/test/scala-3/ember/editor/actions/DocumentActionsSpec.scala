@@ -397,6 +397,15 @@ final class DocumentActionsSpec extends AnyFunSuite:
     assert(measures.parse("1\"", "cm").contains(Length.emu(Length.PerInch)))
     assert(measures.show(Length.points(36), "in") == "0.5 in")
     assert(measures.parse("abc", "in").isEmpty)
+    assert(measures.spacing == "pt")
+
+  test("A web page's lengths are pixels, the spaces of its paragraphs too"):
+    val measures = Measures(ActionText.German ++ Map("length-unit" -> "px"))
+    assert(measures.unit == "px")
+    assert(measures.spacing == "px")
+    assert(measures.show(Length.pixels(24), measures.unit) == "24 px")
+    assert(measures.parse("12", "px").contains(Length.pixels(12)))
+    assert(measures.parse("12 px", "cm").contains(Length.pixels(12)))
 
   test("Numbering lists the selection, reads pressed from it, and restarts (WL3)"):
     val fixture = Fixture("one", "two", "three")

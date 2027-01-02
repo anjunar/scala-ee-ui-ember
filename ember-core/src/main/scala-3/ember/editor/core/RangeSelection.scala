@@ -10,6 +10,8 @@ package ember.editor.core
   */
 final case class RangeSelection(anchor: Point, focus: Point) extends Selection:
 
+  override def ends: Vector[NodeId] = Vector(anchor.owner, focus.owner)
+
   /** Ein Caret ist eine kollabierte Range, kein eigener Typ. */
   def isCollapsed: Boolean = anchor == focus
 

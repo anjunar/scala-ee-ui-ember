@@ -371,7 +371,7 @@ private[webactions] final class WebForms(
           text("grid"),
           Vector(
             FormField.Check("grid-on", text("grid-on"), layout.isDefined.toString),
-            field("grid-columns", sharesOf(widths, at.grid.columns)),
+            field("grid-columns", WebForms.sharesOf(widths, at.grid.columns)),
             field("grid-column-gap", show(layout.fold(GridLayout.DefaultGap)(_.columnGap))),
             field("grid-row-gap", show(layout.fold(GridLayout.DefaultGap)(_.rowGap)))
           )
@@ -444,14 +444,6 @@ private[webactions] final class WebForms(
       format: FormatSet
   ): FormatSet =
     steps.collect { case (true, step) => step }.foldLeft(format)((now, step) => step(now))
-
-  // The widths as the smallest whole numbers of the same proportion.
-  private def sharesOf(widths: Option[Vector[Length]], columns: Int): String =
-    val parts = widths.fold(Vector.fill(columns)(1))(
-      _.map(width => math.max(math.round(width.toEmu.toDouble / Length.PerPixel).toInt, 1))
-    )
-    val common = parts.map(BigInt(_)).reduceOption(_.gcd(_)).getOrElse(BigInt(1)).toInt
-    parts.map(_ / common).mkString(" : ")
 
   private def sharesIn(
       values: Map[String, String],
@@ -746,6 +738,14 @@ private[webactions] object WebForms:
 
   /** The pixels of one share of a grid's columns: a table has widths, not shares. */
   val Share: Int = 100
+
+  /** The widths of a grid's columns as the smallest whole numbers of the same proportion. */
+  def sharesOf(widths: Option[Vector[Length]], columns: Int): String =
+    val parts = widths.fold(Vector.fill(columns)(1))(
+      _.map(width => math.max(math.round(width.toEmu.toDouble / Length.PerPixel).toInt, 1))
+    )
+    val common = parts.map(BigInt(_)).reduceOption(_.gcd(_)).getOrElse(BigInt(1)).toInt
+    parts.map(_ / common).mkString(" : ")
 
   val Box: Vector[String] = Vector("looks-corners", "looks-shadow")
 

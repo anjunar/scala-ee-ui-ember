@@ -15,7 +15,8 @@ object InspectorSetup:
     *   the toolbar's groups as the editor builds them
     * @param additions
     *   the editor's additions in use; those that are [[InspectorAddition]]s bring sections, and the
-    *   items of those that are [[RibbonAddition]]s can be named
+    *   items of those that are [[RibbonAddition]]s can be named; one that is a
+    *   [[StructureAddition]] says which level the selection is about
     */
   def model(
       parts: EditorParts,
@@ -45,7 +46,10 @@ object InspectorSetup:
       items.filterNot(item => options.hidden(item.id)),
       new Binding(named, items, options.hidden, own).bound(fragments.flatMap(_.sections)),
       fragments.flatMap(_.subjects).sortBy(_.order),
-      own
+      own,
+      additions
+        .collectFirst { case addition: StructureAddition => addition }
+        .map(_.structure(named.session, text, named.available))
     )
 
   /** Sections with the items they name; what there is no item for is left out. */
@@ -150,7 +154,7 @@ object InspectorSetup:
           Some(
             new BoundButton(
               item,
-              label(item.id, item.label),
+              button.label.getOrElse(label(item.id, item.label)),
               button.icon.orElse(iconOf(item)),
               button.removes,
               own.run
@@ -192,25 +196,47 @@ private[actions] final class OwnChange:
   *
   * @param items
   *   the items the sections name theirs among; of two of one id the first counts
+  * @param structure
+  *   the document's levels, where it has any: the sections are those of the chosen one
   */
 final class InspectorModel private[actions] (
     val text: ActionText,
     val items: Vector[ToolbarItem],
     val sections: Vector[BoundSection],
     subjects: Vector[InspectorSubject],
-    own: OwnChange
+    own: OwnChange,
+    val structure: Option[DocumentStructure] = None
 ):
 
   private val forms: Vector[LiveForm] = sections.flatMap(_.forms).distinct
 
   own.onOther(() => forms.foreach(_.forget()))
 
+  /** The level of the document the sections are about; none in a document without levels. */
+  def level: Option[StructureLevel] = structure.flatMap(_.path.current)
+
+  private def isAbout(level: Option[StructureLevel], kinds: Set[String]): Boolean =
+    level.forall(found => if kinds.isEmpty then found.isContent else kinds(found.kind))
+
   /** What is selected, with its icon. */
   def subject: Option[(String, String)] =
-    subjects.iterator.flatMap(subject => subject.words().map(subject.icon -> _)).nextOption()
+    val now = level
+    now
+      .filterNot(_.isContent)
+      .map(found => found.icon -> found.subject)
+      .orElse(
+        subjects.iterator
+          .filter(subject => isAbout(now, subject.levels))
+          .flatMap(subject => subject.words().map(subject.icon -> _))
+          .nextOption()
+      )
 
-  /** The sections that have to do with the selection, in their order. */
-  def showing: Vector[BoundSection] = sections.filter(_.section.shows())
+  /** The sections that have to do with the selection, in their order: in a document with levels
+    * those of the chosen one.
+    */
+  def showing: Vector[BoundSection] =
+    val now = level
+    sections.filter(found => isAbout(now, found.section.levels) && found.section.shows())
 
   /** Reads the document again, as far as the sections that show need it. */
   def refresh(): Unit = showing.flatMap(_.forms).distinct.foreach(_.refresh())

@@ -174,8 +174,7 @@ object Sections:
 
   private def ends(selection: Selection): Vector[Point] = selection match
     case range: RangeSelection => Vector(range.anchor, range.focus)
-    case nodes: NodeSelection  => nodes.nodes.toVector.map(node => Point.childrenBefore(node, 0))
-    case _                     => Vector.empty
+    case other                 => other.ends.map(Point.childrenBefore(_, 0))
 
   private def sectionAt(
       document: DocumentRead,

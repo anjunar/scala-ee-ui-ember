@@ -9,9 +9,9 @@ import scala.scalajs.js
   * ([[DocumentViewAddition]]).
   *
   * Nothing is written into the document's elements. The layer stands in the page's body, above
-  * them, and is drawn again when the document, the selection, the window or the document's size
-  * changes, at most once per frame. A layer over pages also has to [[redraw]] when they are laid
-  * out. What it draws is cut to what the editor shows of the document.
+  * them, and is drawn again when the document, the selection, the window or the document's size or
+  * place changes, at most once per frame. A layer over pages also has to [[redraw]] when they are
+  * laid out. What it draws is cut to what the editor shows of the document.
   *
   * @param name
   *   the layer's attribute, `data-ember-<name>`
@@ -62,8 +62,17 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
     if !gone && frame == 0 then
       frame = dom.window.requestAnimationFrame { _ =>
         frame = 0
-        if !gone then draw()
+        if !gone then
+          stood = standing
+          draw()
       }
+
+  // Where the document stood when the layer was drawn last.
+  private var stood = (0.0, 0.0)
+
+  private def standing: (Double, Double) =
+    val box = surface.getBoundingClientRect()
+    (box.left, box.top)
 
   /** The element that shows a node, if the view shows it. */
   protected def elementOf(id: NodeId): Option[dom.Element] =
@@ -124,6 +133,8 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
   keep(session.onCommit(_ => redraw()))
   listen[dom.Event](owner, "scroll", capture = true)(_ => redraw())
   listen[dom.Event](owner.defaultView, "resize", capture = false)(_ => redraw())
+  // A picture that has its data pushes down what is below it.
+  listen[dom.Event](surface, "load", capture = true)(_ => redraw())
 
   // A component grows when its data is there: what is drawn follows its element.
   private val sizes =
@@ -134,9 +145,15 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
       made.observe(surface)
       Some(made)
 
+  // No event tells that the document was moved, as by a pane that opens beside it or a message that
+  // comes above it.
+  private val watching =
+    dom.window.setInterval(() => if !gone && stood != standing then redraw(), ViewLayer.Watch)
+
   def dispose(): Unit =
     if !gone then
       gone = true
+      dom.window.clearInterval(watching)
       if frame != 0 then dom.window.cancelAnimationFrame(frame)
       sizes.foreach(_.disconnect())
       listeners.foreach(_())
@@ -144,6 +161,9 @@ abstract class ViewLayer(shown: DocumentEditorView, name: String, style: String)
       if root.parentNode != null then root.parentNode.removeChild(root)
 
 object ViewLayer:
+
+  /** How often a layer looks whether the document still stands where it was, in milliseconds. */
+  private val Watch: Double = 200
 
   /** A box in the window, in pixels. */
   final case class Box(left: Double, top: Double, right: Double, bottom: Double)

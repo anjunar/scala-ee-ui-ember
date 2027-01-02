@@ -185,6 +185,24 @@
 }
 .ember-inspector__subject > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The levels of the document around the selection, to change between. */
+.ember-inspector__levels { flex: none; display: flex; flex-wrap: wrap; gap: .25rem; padding: 0 .875rem .75rem; }
+.ember-inspector .ember-inspector__level {
+  min-height: 1.5rem;
+  padding: .125rem .5rem;
+  border: 1px solid var(--ember-inspector-line);
+  border-radius: 999px;
+  font-size: .75rem;
+  line-height: 1.2;
+  background: var(--ember-inspector-field);
+}
+.ember-inspector.ember-inspector .ember-inspector__level:hover { background: var(--ember-inspector-hover); }
+.ember-inspector.ember-inspector .ember-inspector__level[aria-pressed="true"] {
+  border-color: var(--ember-inspector-accent-line);
+  font-weight: 650;
+  background: var(--ember-inspector-accent-soft);
+}
+
 /* The sections. */
 .ember-inspector__body { flex: 1 0 auto; }
 .ember-inspector .ember-inspector__section { margin: 0; padding: 0; border-top: 1px solid var(--ember-inspector-line); }

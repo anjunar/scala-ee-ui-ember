@@ -26,6 +26,9 @@ private[client] final class PageTools:
   private var ribbon    = new RibbonState(tab = Some("home"))
   private var inspector = new InspectorState()
 
+  /** Whether the author has the page's structure shown. */
+  var outlined: Boolean = false
+
   /** Both as texts, for an editor that is built again elsewhere. */
   def state: (String, String) = (ribbon.encode, inspector.encode)
 
@@ -40,7 +43,9 @@ private[client] final class PageTools:
       theme: RibbonTheme,
       session: () => Option[EditorSession]
   ): DocumentEditorOptions =
-    val words    = ActionText.forLanguage(setup.language)
+    // A web page is measured in pixels, the spaces of its paragraphs too.
+    val words = ActionText.forLanguage(setup.language) ++
+      (if setup.format.web.isDefined then Map("length-unit" -> "px") else Map.empty[String, String])
     val writes   = setup.writing == PageWriting.Content
     val pictures = setup.pictures.map(new PostedPictures(_, words))
 

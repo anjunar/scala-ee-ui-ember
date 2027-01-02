@@ -46,7 +46,9 @@ misspelt word, as one step of the history.
 its own words over them with `++`, and an addition puts its own labels beneath them with `orElse`.
 
 `Measures` shows and reads lengths as the language does: German in centimetres with a decimal comma, English in
-inches with a point, spacing in points. Typed values may name `cm`, `mm`, `in`, `"` or `pt` and use either separator.
+inches with a point, spacing in points. Typed values may name `cm`, `mm`, `in`, `"`, `pt` or `px` and use either
+separator. An editor of web pages says `ActionText.… ++ Map("length-unit" -> "px")`: all its lengths are pixels then,
+the spaces of the paragraphs too.
 
 `DocumentInput.keys` are Word's keys in the neutral chord tables both platforms read: `Ctrl+L`, `E`, `R`, `J` align,
 `Ctrl+Shift+N` sets Normal, `Ctrl+Alt+1` to `3` the headings. Placed before the standard tables they win where both
@@ -85,6 +87,7 @@ sections 5, 6 and 16); [`ember-ribbon`](../ember-ribbon/README.md) and
 | `DocumentRibbon.word`, `.mail` | The definition: Word's seven tabs and the contextual ones as far as the editor's own items go, and the one tab of a mail composer |
 | `DocumentRibbon.FileTab`, `.onFileTab` | The File tab, which Word has before Home and the editor's own definition has not: the first module or application that puts a group on it makes it (the templates and the AutoCorrect options do), the others join by its id, `file` |
 | `InspectorAddition` | What an `EditorAddition` adds to an inspector, the pane with every field of what is selected: sections that name items and the fields of their dialogs by id. `DocumentInspector.word` has the ones every document has, `InspectorSetup` binds them, all of it headless |
+| `StructureAddition` | What an `EditorAddition` knows of the levels a document is made of around its text, such as the bands and grids of a web page (`WebAddition`): a `DocumentStructure` with the way to the selection, the chosen level and every level there is. The document editor shows it in its status bar and as frames. An inspector then has the sections of the chosen level alone: `InspectorSection.at(LevelKind.Grid)` says which ones a section is about, without it is about the content |
 | `RibbonAddition` | What an `EditorAddition` adds to a ribbon: items of its own, their words, a fragment that places items. The page module's and the review's additions are such |
 | `EditorParts` | What such items are made from: the session, the actions, the words, the shell, the profile's link and media policies |
 | `RibbonOptions` | What an application says of its ribbon: icons, fragments, a last word over the definition, the state to start with and to store, the theme, the mode (`Auto`, the classic ribbon from 960 px of its own width, the single line below; or fixed) and the density |

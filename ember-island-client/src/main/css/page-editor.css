@@ -6,7 +6,8 @@ ember-page-editor:not(:defined) { min-height: 24rem; }
 ember-page-editor .ember-document-editor { gap: 0; }
 ember-page-editor .ember-document-editor__chrome { position: sticky; top: 0; z-index: 6; }
 ember-page-editor .ember-document-editor__surface { align-self: stretch; min-height: 24rem; border: 0; outline: none; overflow-wrap: anywhere; }
-ember-page-editor .ember-document-editor__status { min-height: 1.75rem; padding: .125rem .875rem; font-size: .75rem; }
+/* In sight while the page scrolls, as the commands are: it shows the way to the caret. */
+ember-page-editor .ember-document-editor__status { position: sticky; bottom: 0; z-index: 6; min-height: 1.75rem; padding: .125rem .875rem; font-size: .75rem; color: CanvasText; background: Canvas; }
 ember-page-editor [role="alert"] { margin: 0; padding: 1rem 1.25rem; }
 ember-page-editor [role="alert"]:empty { padding: 0; }
 

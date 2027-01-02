@@ -41,11 +41,15 @@ final class InspectorFragment(
   *   which of several counts, the smallest first ([[InspectorOrder]])
   * @param words
   *   the name while there is such a thing; none while there is not
+  * @param levels
+  *   the kinds of levels it is about ([[LevelKind]]), in a document that has levels; those of the
+  *   content without any
   */
 final class InspectorSubject(
     val order: Int,
     val icon: String,
-    val words: () => Option[String]
+    val words: () => Option[String],
+    val levels: Set[String] = Set.empty
 )
 
 /** Where a section stands: what is selected itself first, then what it stands in. The numbers leave
@@ -79,6 +83,8 @@ object InspectorOrder:
   *   whether the selection has to do with it
   * @param open
   *   whether it is open until someone folds it
+  * @param levels
+  *   the kinds of levels it is about ([[LevelKind]]); those of the content without any
   */
 final class InspectorSection private (
     val id: String,
@@ -86,19 +92,27 @@ final class InspectorSection private (
     val order: Int,
     val lines: Vector[InspectorLine],
     val shows: () => Boolean,
-    val open: Boolean
+    val open: Boolean,
+    val levels: Set[String]
 ):
 
   /** This section, shown only while `when` says so. */
   def showing(when: => Boolean): InspectorSection =
-    new InspectorSection(id, title, order, lines, () => when, open)
+    new InspectorSection(id, title, order, lines, () => when, open, levels)
 
   /** This section, folded until someone opens it. */
-  def folded: InspectorSection = new InspectorSection(id, title, order, lines, shows, false)
+  def folded: InspectorSection =
+    new InspectorSection(id, title, order, lines, shows, false, levels)
 
   /** This section with more lines after its own. */
   def withLines(more: InspectorLine*): InspectorSection =
-    new InspectorSection(id, title, order, lines ++ more, shows, open)
+    new InspectorSection(id, title, order, lines ++ more, shows, open, levels)
+
+  /** This section, in a document that has levels shown only while one of these kinds is the chosen
+    * one. A document without levels shows it wherever the selection has to do with it.
+    */
+  def at(kinds: String*): InspectorSection =
+    new InspectorSection(id, title, order, lines, shows, open, levels ++ kinds)
 
   /** This section with the lines of another of the same id, shown where either is. Buttons that
     * meet stand together, those that take something away last.
@@ -109,12 +123,20 @@ final class InspectorSection private (
         val (removing, others) = (mine.buttons ++ more.buttons).partition(_.removes)
         (lines.init :+ new InspectorLine.Buttons(others ++ removing)) ++ other.lines.tail
       case _ => lines ++ other.lines
-    new InspectorSection(id, title, order, both, () => shows() || other.shows(), open)
+    new InspectorSection(
+      id,
+      title,
+      order,
+      both,
+      () => shows() || other.shows(),
+      open,
+      levels ++ other.levels
+    )
 
 object InspectorSection:
 
   def apply(id: String, title: String, order: Int)(lines: InspectorLine*): InspectorSection =
-    new InspectorSection(id, title, order, lines.toVector, () => true, true)
+    new InspectorSection(id, title, order, lines.toVector, () => true, true, Set.empty)
 
 /** A line of a section. What it names and the editor does not have is left out, and so is a line
   * with nothing left and a section without lines.
@@ -181,17 +203,24 @@ object InspectorLine:
   *   an icon in place of the item's own
   * @param removes
   *   whether it takes something away, which a renderer shows in a colour of its own
+  * @param label
+  *   what it is called in this section, in place of the inspector's word for the item
   */
 final class InspectorButton private (
     val id: String,
     val icon: Option[String],
-    val removes: Boolean
+    val removes: Boolean,
+    val label: Option[String]
 ):
 
-  def withIcon(name: String): InspectorButton = new InspectorButton(id, Some(name), removes)
+  def withIcon(name: String): InspectorButton =
+    new InspectorButton(id, Some(name), removes, label)
 
-  def removing: InspectorButton = new InspectorButton(id, icon, true)
+  def withLabel(text: String): InspectorButton =
+    new InspectorButton(id, icon, removes, Some(text))
+
+  def removing: InspectorButton = new InspectorButton(id, icon, true, label)
 
 object InspectorButton:
 
-  def apply(id: String): InspectorButton = new InspectorButton(id, None, false)
+  def apply(id: String): InspectorButton = new InspectorButton(id, None, false, None)
