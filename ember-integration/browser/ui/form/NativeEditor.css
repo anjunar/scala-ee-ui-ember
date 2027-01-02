@@ -175,8 +175,35 @@
   color: var(--aj-accent-strong, #174c94);
   font-weight: 600;
 }
-/* NativeEditorToolbar switches presentation at 640px. The six touch targets occupy one
-   52px row; the native popover escapes editor/window clipping without reserving document space. */
+/* NativeEditorToolbar chooses its presentation by the room that the editor has: the ribbon where it
+   fits into one row, else its groups as menus, else the quickbar, which a window of up to 640px always
+   has. The native popover escapes editor/window clipping without reserving document space. */
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) { flex-wrap: nowrap; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) > .scalajs-ui-editor__toolbar { flex: 1 1 auto; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar { min-width: 0; align-items: center; gap: 2px; padding: 6px 8px; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-haspopup] { gap: 6px; padding-inline: 10px; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-haspopup]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-expanded="true"] { background: var(--aj-accent-muted, #e6effc); }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) > .scalajs-ui-editor__view-selector { margin-block: 4px; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) > .scalajs-ui-editor__view-selector > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__quickbar) > .scalajs-ui-editor__toolbar { flex-basis: 100%; }
+
+/* The six touch targets of the quickbar occupy one 52px row. */
 .scalajs-ui-editor__toolbar:has(.scalajs-ui-editor__quickbar) { flex: 0 0 auto; }
 .scalajs-ui-editor .scalajs-ui-editor__quickbar {
   min-width: 0;
@@ -267,6 +294,12 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
+}
+.scalajs-ui-editor__mobile-panel--menu { min-width: 192px; padding: 4px; }
+.scalajs-ui-editor__mobile-panel--menu .scalajs-ui-editor__mobile-actions button { min-height: 36px; padding-block: 6px; }
+@media (pointer: coarse) {
+  .scalajs-ui-editor .scalajs-ui-editor__menubar > button { min-width: 44px; min-height: 44px; }
+  .scalajs-ui-editor__mobile-panel--menu .scalajs-ui-editor__mobile-actions button { min-height: 44px; }
 }
 .scalajs-ui-editor__mobile-actions button:hover:not(:disabled) {
   background: var(--aj-surface-hover, #e6effc);

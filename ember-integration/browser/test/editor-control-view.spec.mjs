@@ -63,3 +63,16 @@ test('hydrates the SSR toolbar and keeps all view transitions usable', async ({ 
   await expect(page.getByRole('textbox', { name: 'body', exact: true })).toContainText('Original text');
   expect(errors).toEqual([]);
 });
+
+test('has the ribbon after all when the font of the icons arrives late', async ({ page }) => {
+  let arrives;
+  const arrived = new Promise(resolve => { arrives = resolve; });
+  await page.route('**/material.ttf', async route => { await arrived; await route.continue(); });
+  await page.goto('/editor');
+  await page.waitForFunction(() => window.fixtures);
+  await page.evaluate(() => window.fixtures.mount(document.querySelector('#root'), 'en'));
+  // Until then the names of the icons stand there as words, and the ribbon has no room.
+  await expect(page.locator('.scalajs-ui-editor__menubar')).toBeVisible();
+  arrives();
+  await expect(page.locator('.ember-toolbar--ribbon')).toBeVisible();
+});

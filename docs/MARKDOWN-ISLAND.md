@@ -128,8 +128,12 @@ the page. These properties say more, on `:root` or on any element above the edit
 | `--ember-markdown-radius`, `--ember-markdown-height` | The corners, and how high an empty text is |
 | `--ember-markdown-floating`, `--ember-markdown-floating-ink` | What opens over the page: its background, which is opaque, and its text |
 
-On a narrow page the tools are behind three buttons. The dialogs for links and pictures are `dialog` elements of the
-browser, in front of everything else on the page.
+The tools stay in one row, and the editor chooses them by its own width, not by that of the window, since it may stand in
+a narrow dialog on a wide screen. Where the ribbon has no room in one row, its groups are menus: undo, redo, bold, italic
+and code stay buttons, and "Paragraph", "Lists", "Insert" and "Table" open as lists with words. With less room than that,
+all that gives the text its form is one menu, "Aa". Where there is no room for that either, and always in a window of up
+to 640 px, the tools are behind three buttons. The dialogs for links and pictures are `dialog` elements of the browser,
+in front of everything else on the page.
 
 ## 7. When the page runs on a server
 

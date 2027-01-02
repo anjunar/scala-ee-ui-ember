@@ -61,7 +61,8 @@ async function atTheEnd(page) {
   await settle(page)
 }
 
-test.use({ viewport: { width: 1100, height: 900 } })
+// Wide enough for the ribbon with every tool.
+test.use({ viewport: { width: 1320, height: 900 } })
 
 test.describe('writing', () => {
   test('shows the text and tells the page what the author makes of it, as Markdown', async ({ page }) => {
@@ -467,6 +468,204 @@ test('needs no permission to write styles or programs into the page', async ({ p
   expect(await page.evaluate(() => window.refused.filter((one) => !one.startsWith('style-src-elem')))).toEqual([])
   // An installed Firefox (EMBER_FIREFOX_CHANNEL) tells what a policy refuses as an error of the page.
   expect(problems.filter((one) => !one.startsWith('Content-Security-Policy'))).toEqual([])
+})
+
+// The editor stands in a narrow place on a wide screen, such as a dialog.
+test.describe('in a narrow place', () => {
+  const room = async (page, width) => {
+    await page.evaluate((px) => (document.getElementById('root').style.width = `${px}px`), width)
+    await settle(page)
+    await settle(page)
+  }
+  const form = (page) =>
+    element(page).locator('.ember-toolbar').evaluate((bar) =>
+      bar.classList.contains('scalajs-ui-editor__menubar') ? (bar.querySelector('[data-command="mobile-format"]') ? 'few' : 'menus')
+        : bar.classList.contains('scalajs-ui-editor__quickbar') ? 'quick' : 'ribbon')
+  const menu = (page, name) => element(page).locator('.scalajs-ui-editor__menubar').getByRole('button', { name, exact: true })
+  const panel = (page) => page.locator('.scalajs-ui-editor__mobile-panel:popover-open')
+  const isOneRow = (page) =>
+    element(page).locator('.scalajs-ui-editor__toolbar-frame').evaluate((frame) => {
+      const inside = [...frame.querySelectorAll('.ember-toolbar > *, .scalajs-ui-editor__view-selector')]
+        .map((one) => one.getBoundingClientRect())
+        .filter((box) => box.width > 1)
+      const middle = (box) => box.top + box.height / 2
+      const bounds = frame.getBoundingClientRect()
+      return inside.every((box) => Math.abs(middle(box) - middle(inside[0])) < 2 && box.right <= bounds.right + 0.5)
+    })
+
+  test('has the groups of the ribbon as menus where they have no room in one row', async ({ page }) => {
+    const problems = await open(page, 'Ein Kaffee.')
+    await room(page, 720)
+    expect(await form(page)).toBe('menus')
+    expect(await isOneRow(page)).toBe(true)
+    // What is used all the time is one click away, as it was.
+    for (const id of ['undo', 'redo', 'bold', 'italic', 'inline-code']) await expect(tool(page, id)).toBeVisible()
+    await expect(element(page).locator('.ember-toolbar > [aria-haspopup]')).toHaveText(['Absatz', 'Listen', 'Einfügen'])
+
+    await select(page, 'Kaffee')
+    await menu(page, 'Absatz').click()
+    await expect(panel(page)).toBeVisible()
+    await expect(menu(page, 'Absatz')).toHaveAttribute('aria-expanded', 'true')
+    await expect(panel(page).getByRole('button')).toHaveText(['Absatz', 'Überschrift 1', 'Überschrift 2', 'Überschrift 3', 'Zitat', /./])
+    await panel(page).getByRole('button', { name: 'Überschrift 2' }).click()
+    await expect(panel(page)).toHaveCount(0)
+    await expect.poll(() => value(page)).toBe('## Ein Kaffee.\n')
+    // The author goes on where they were.
+    await expect(surface(page)).toBeFocused()
+    await page.keyboard.type('Tee')
+    await expect.poll(() => value(page)).toBe('## Ein Tee.\n')
+    expect(problems).toEqual([])
+  })
+
+  test('follows its own width and not that of the window', async ({ page }) => {
+    const problems = await open(page, 'Ein Kaffee.', { short: true })
+    await page.evaluate(() => {
+      window.failed = []
+      window.addEventListener('error', (event) => window.failed.push(event.message))
+    })
+    expect(await form(page)).toBe('ribbon')
+    const seen = []
+    const widths = [900, 800, 700, 600, 540, 480, 440, 400, 360, 300]
+    for (const width of [...widths, ...widths.toReversed()]) {
+      await room(page, width)
+      const now = await form(page)
+      if (now !== 'quick') expect(await isOneRow(page), `${now} at ${width}`).toBe(true)
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+    expect(seen).toEqual(['ribbon', 'menus', 'few', 'quick', 'few', 'menus', 'ribbon'])
+    expect(await page.evaluate(() => window.failed)).toEqual([])
+    expect(problems).toEqual([])
+  })
+
+  test('has one menu for the form of the text where there is less room', async ({ page }) => {
+    await open(page, 'Ein Kaffee.')
+    await room(page, 480)
+    expect(await form(page)).toBe('few')
+    expect(await isOneRow(page)).toBe(true)
+    await select(page, 'Kaffee')
+    await menu(page, 'Formatierung').click()
+    await expect(panel(page).locator('[data-command]')).toHaveCount(11)
+    await panel(page).getByRole('button', { name: 'Überschrift 1' }).click()
+    await expect.poll(() => value(page)).toBe('# Ein Kaffee.\n')
+    await menu(page, 'Einfügen').click()
+    await expect(panel(page).getByRole('button', { name: 'Horizontale Linie' })).toBeVisible()
+  })
+
+  test('comes to rest where a scrollbar comes and goes with the height of the tools', async ({ page }) => {
+    await open(page, 'Ein Kaffee.', { short: true })
+    // The width at which the ribbon gives way.
+    let least = 900
+    while (least > 400 && (await form(page)) === 'ribbon') await room(page, (least -= 4))
+    await room(page, 1000)
+    expect(await form(page)).toBe('ribbon')
+    const high = await page.locator('form').evaluate((one) => one.getBoundingClientRect().height)
+    await page.addStyleTag({ content: '#root { overflow-y: auto } #root::-webkit-scrollbar { width: 17px }' })
+    await page.evaluate((px) => (document.getElementById('root').style.height = `${px}px`), high - 4)
+    for (const width of [least + 6, least + 12, least + 18, least + 24, least + 36]) {
+      await room(page, width)
+      const first = await form(page)
+      const changes = await element(page).evaluate((root) => new Promise((resolve) => {
+        let count = 0
+        const watch = new MutationObserver((all) => (count += all.length))
+        watch.observe(root, { childList: true, subtree: true })
+        setTimeout(() => { watch.disconnect(); resolve(count) }, 250)
+      }))
+      expect(changes, `changes at ${width}`).toBe(0)
+      expect(await form(page)).toBe(first)
+    }
+  })
+
+  test('closes a menu with Escape, with its button and with a click beside it', async ({ page }) => {
+    await open(page, 'Ein Kaffee.')
+    await room(page, 720)
+    await page.evaluate(() => {
+      window.escapes = 0
+      document.addEventListener('keydown', (event) => { if (event.key === 'Escape') window.escapes++ })
+    })
+    await select(page, 'Kaffee')
+    await menu(page, 'Listen').click()
+    await expect(panel(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(menu(page, 'Listen')).toBeFocused()
+    // A dialog of the page around the editor stays open.
+    expect(await page.evaluate(() => window.escapes)).toBe(0)
+    await menu(page, 'Listen').click()
+    await expect(panel(page)).toBeVisible()
+    await menu(page, 'Listen').click()
+    await expect(panel(page)).toHaveCount(0)
+    await expect(menu(page, 'Listen')).toHaveAttribute('aria-expanded', 'false')
+    await menu(page, 'Listen').click()
+    await menu(page, 'Einfügen').click()
+    await expect(panel(page)).toHaveCount(1)
+    await expect(panel(page)).toHaveAttribute('aria-label', 'Einfügen')
+    await surface(page).click({ position: { x: 690, y: 20 } })
+    await expect(panel(page)).toHaveCount(0)
+    expect(await value(page)).toBe('Ein Kaffee.')
+  })
+
+  test('opens a menu downwards where it fits, and scrolls it where it does not', async ({ page }) => {
+    await open(page, 'Ein Kaffee.')
+    await room(page, 480)
+    const at = async (top, name) => {
+      await page.evaluate((px) => (document.getElementById('root').style.marginTop = `${px}px`), top)
+      await settle(page)
+      await menu(page, name).click()
+      return { button: await menu(page, name).boundingBox(), box: await panel(page).boundingBox() }
+    }
+    // More room above than below, and still enough below.
+    const low = await at(440, 'Einfügen')
+    expect(low.button.y).toBeGreaterThan(450)
+    expect(low.box.y).toBeGreaterThan(low.button.y)
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1320, height: 420 })
+    const cut = await at(0, 'Formatierung')
+    expect(cut.box.y + cut.box.height).toBeLessThanOrEqual(420)
+    const list = panel(page).locator('.scalajs-ui-editor__mobile-actions')
+    await list.evaluate((one) => (one.scrollTop = 60))
+    await settle(page)
+    expect(await list.evaluate((one) => one.scrollTop)).toBe(60)
+  })
+
+  test('works with the keyboard alone', async ({ page }) => {
+    await open(page, 'Ein Kaffee.')
+    await room(page, 720)
+    await select(page, 'Kaffee')
+    await menu(page, 'Listen').focus()
+    await page.keyboard.press('Enter')
+    await expect(panel(page).locator('button').first()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => value(page)).toBe('1. Ein Kaffee.\n')
+    await expect(surface(page)).toBeFocused()
+  })
+
+  test('has one tool of a group as itself, and no menu of a table outside of one', async ({ page }) => {
+    await open(page, 'Ein Kaffee.', { short: true })
+    await room(page, 560)
+    expect(await form(page)).toBe('menus')
+    await expect(element(page).locator('.ember-toolbar > [aria-haspopup]')).toHaveText(['Listen'])
+    await select(page, 'Kaffee')
+    await tool(page, 'link').click()
+    await expect(dialog(page)).toBeVisible()
+  })
+
+  test('chooses its tools when it is shown again in another width', async ({ page }) => {
+    await open(page, 'Ein Kaffee.')
+    await call(page, 'source', true)
+    await expect(source(page)).toBeVisible()
+    await room(page, 720)
+    await call(page, 'source', false)
+    await expect(surface(page)).toBeVisible()
+    await settle(page)
+    await settle(page)
+    expect(await form(page)).toBe('menus')
+    // Without the selector as well.
+    await open(page, 'Ein Kaffee.', { views: false })
+    await room(page, 560)
+    expect(await form(page)).toBe('menus')
+    expect(await isOneRow(page)).toBe(true)
+  })
 })
 
 test.describe('on a phone', () => {

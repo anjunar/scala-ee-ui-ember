@@ -112,7 +112,7 @@ ember-markdown-editor:not(:empty) + .scalajs-ui-editor { display: none; }
 ::highlight(ember-tok-comment) { color: light-dark(#6b7280, #9ca3af); }
 ::highlight(ember-tok-function), ::highlight(ember-tok-emphasis), ::highlight(ember-tok-strong) { color: light-dark(#6b3fa0, #cba6f7); }
 
-/* What opens over the page: the windows for links and pictures, and on a narrow page the tools. */
+/* What opens over the page: the windows for links and pictures, and in a narrow editor the tools. */
 .ember-markdown-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.25rem; border: 1px solid var(--_line); border-radius: calc(var(--_radius) * 1.5); background: var(--_floating); color: var(--_floating-ink); font: 400 .9375rem/1.5 system-ui, sans-serif; box-shadow: 0 1rem 3rem rgb(0 0 0 / .3); }
 .ember-markdown-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .ember-markdown-dialog h2 { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
@@ -124,6 +124,23 @@ ember-markdown-editor:not(:empty) + .scalajs-ui-editor { display: none; }
 .scalajs-ui-editor-dialog button { min-height: 2.25rem; padding: 0 .875rem; border: 1px solid var(--_line); border-radius: var(--_radius); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .scalajs-ui-editor-dialog button:hover { background: var(--_soft); }
 .scalajs-ui-editor-dialog button[type="submit"] { background: var(--_strong); font-weight: 600; }
+
+/* Where the ribbon has no room in one row, its groups are menus: what is used all the time stands beside them. */
+.scalajs-ui-editor .scalajs-ui-editor__menubar { flex-wrap: nowrap; align-items: center; gap: .125rem; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > .ember-toolbar-status { flex-basis: auto; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-haspopup]:not(.ember-ribbon-group__caption) { gap: .375rem; padding-inline: .625rem; font-family: inherit; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-haspopup]::after, .scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector::after { content: ""; width: .375rem; height: .375rem; margin-top: -.1875rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+.scalajs-ui-editor .scalajs-ui-editor__menubar > button[aria-expanded="true"] { background: var(--_strong); }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) { flex-wrap: nowrap; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__toolbar { flex-basis: auto; }
+/* The selector looks like one more menu. What it is for stays said to who does not see it. */
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector { position: relative; flex: none; font-family: inherit; font-weight: 500; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector::after { position: absolute; inset-inline-end: 1.125rem; pointer-events: none; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector > select { -webkit-appearance: none; appearance: none; field-sizing: content; padding: 0 1.625rem 0 .625rem; border-color: transparent; background: transparent; color: inherit; cursor: pointer; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector > select:hover { background: var(--_soft); }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector option { background: var(--_floating); color: var(--_floating-ink); }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__menubar) .scalajs-ui-editor__view-selector > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scalajs-ui-editor__toolbar-frame:has(.scalajs-ui-editor__quickbar) .scalajs-ui-editor__toolbar { flex-basis: 100%; }
 
 .scalajs-ui-editor .scalajs-ui-editor__quickbar { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
 .scalajs-ui-editor .scalajs-ui-editor__quickbar > button:not(.ember-ribbon-group__caption) { min-width: 2.75rem; height: 2.75rem; }
@@ -137,8 +154,16 @@ ember-markdown-editor:not(:empty) + .scalajs-ui-editor { display: none; }
 .scalajs-ui-editor__mobile-panel button[aria-pressed="true"] { background: var(--_strong); }
 .scalajs-ui-editor__mobile-panel-heading button { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; }
 .scalajs-ui-editor__mobile-actions { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* The ring is inside, where the list does not cut it off. */
+.scalajs-ui-editor__mobile-panel .scalajs-ui-editor__mobile-actions button:focus-visible { outline-offset: -2px; }
 .scalajs-ui-editor__mobile-actions button { display: flex; flex: none; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .375rem .75rem; text-align: start; }
+.scalajs-ui-editor__mobile-panel--menu { min-width: 12rem; padding: .25rem; font-family: inherit; }
+.scalajs-ui-editor__mobile-panel--menu .scalajs-ui-editor__mobile-actions button { min-height: 2.25rem; }
 
+@media (pointer: coarse) {
+  .scalajs-ui-editor .scalajs-ui-editor__menubar > button:not(.ember-ribbon-group__caption) { min-width: 2.75rem; height: 2.75rem; }
+  .scalajs-ui-editor__mobile-panel--menu .scalajs-ui-editor__mobile-actions button { min-height: 2.75rem; }
+}
 @media (max-width: 640px) {
   .scalajs-ui-editor__toolbar { flex-basis: 100%; }
   .scalajs-ui-editor__view-selector select { height: 2.75rem; }
