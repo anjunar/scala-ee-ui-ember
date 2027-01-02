@@ -49,8 +49,12 @@ final class InspectorSubject(
     val order: Int,
     val icon: String,
     val words: () => Option[String],
-    val levels: Set[String] = Set.empty
-)
+    val levels: Set[String]
+):
+
+  /** A subject of the content, in a document that has levels. */
+  def this(order: Int, icon: String, words: () => Option[String]) =
+    this(order, icon, words, Set.empty)
 
 /** Where a section stands: what is selected itself first, then what it stands in. The numbers leave
   * room between them.

@@ -154,16 +154,26 @@ object TableSelectionView:
     * @param layer
     *   a decoration layer of the session whose painter the caller attached; without one the view
     *   makes a layer and a painter of its own
-    * @param paints
-    *   whether the cells get a background now: none where the caller shows in another way what is
-    *   selected
     */
   def attach(
       session: EditorSession,
       view: ProjectedView,
       port: SelectionPort,
-      layer: Option[DecorationLayer] = None,
-      paints: () => Boolean = () => true
+      layer: Option[DecorationLayer] = None
+  ): TableSelectionView =
+    attach(session, view, port, layer, () => true)
+
+  /** The same, for a caller that shows in another way what is selected at times.
+    *
+    * @param paints
+    *   whether the cells get a background now
+    */
+  def attach(
+      session: EditorSession,
+      view: ProjectedView,
+      port: SelectionPort,
+      layer: Option[DecorationLayer],
+      paints: () => Boolean
   ): TableSelectionView =
     val created = new TableSelectionView(session, view, port, layer, paints)
     created.attach()

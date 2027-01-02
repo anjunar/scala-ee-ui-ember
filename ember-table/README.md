@@ -27,7 +27,7 @@ application opts in explicitly.
 ## Installation
 
 ```scala
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-table" % "3.9.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-table" % "4.1.0"
 ```
 
 ## Quick start
